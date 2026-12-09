@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>시안 D · 보드만</title>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #2b2a27;
+    --text: #efebe4;
+    --soft: #8d877d;
+    --b: min(calc(100vh - 120px), calc(100vw - 300px));
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 'Pretendard Variable', system-ui, sans-serif; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+  /* ---------- 게임: 보드가 곧 화면 ---------- */
+  .game { height: 100vh; display: flex; justify-content: center; align-items: center; gap: 28px; }
+  .table { display: grid; grid-template-columns: 20px var(--b); grid-template-rows: 44px var(--b) 44px; column-gap: 10px; }
+  .table > .row { grid-column: 2; }
+  .table > .row.me { grid-row: 3; }
+
+  /* 형세 막대: 흰 부분이 백의 형세. 아래가 내 쪽. 앞선 쪽 끝에 수치 */
+  .evalbar { grid-column: 1; grid-row: 2; position: relative; border-radius: 4px; overflow: hidden; background: #1b1a18; display: flex; flex-direction: column-reverse; }
+  .evalbar b { position: absolute; left: 0; right: 0; text-align: center; font-size: 10px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .evalbar b.white { bottom: 5px; color: #2b2a27; }
+  .evalbar b.black { top: 5px; color: #efebe4; }
+  .evalbar i { display: block; background: #efebe4; transition: height .4s ease; }
+  @media (prefers-reduced-motion: reduce) { .evalbar i { transition: none; } }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .row .who { font-weight: 600; }
+  .row .elo { color: var(--soft); }
+  .row .captured { display: inline-flex; position: static; }
+  .row .captured piece { position: static; display: inline-block; width: 18px; height: 18px; margin-right: -5px; }
+  .row .lead { color: var(--soft); font-size: 13px; margin-left: 6px; }
+  .row .thinking { width: 6px; height: 6px; border-radius: 50%; background: var(--text); animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+  @media (prefers-reduced-motion: reduce) { .row .thinking { animation: none; } }
+  .row .end { margin-left: auto; display: flex; gap: 2px; }
+  .row .end button { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--soft); }
+  .row .end button:hover { color: var(--text); background: rgba(255, 255, 255, .06); }
+
+  /* 보드는 자기 안에서만 층을 쌓는다: 기물이 메뉴·대화상자 위로 올라오지 않게 */
+  .board { width: var(--b); height: var(--b); isolation: isolate; }
+
+  /* 기보: 보드 오른쪽, 보드 높이에 맞춘 조용한 목록 */
+  .moves { width: 200px; height: var(--b); margin-top: 44px; margin-bottom: 44px; overflow-y: auto; font-variant-numeric: tabular-nums; scrollbar-width: thin; scrollbar-color: #4a4843 transparent; }
+  .moves ol { list-style: none; margin: 0; padding: 0; }
+  .moves li { display: grid; grid-template-columns: 32px 1fr 1fr; align-items: center; height: 30px; }
+  .moves li > span:first-child { color: var(--soft); font-size: 13px; }
+  .moves button { justify-self: start; padding: 3px 8px; border-radius: 6px; color: var(--text); }
+  .moves button:hover { background: rgba(255, 255, 255, .06); }
+  .moves button.now { background: #4a4843; font-weight: 600; }
+  .board cg-board { background-image: var(--board-bg); background-size: cover; }
+  .board cg-board square.last-move { background-color: rgba(250, 215, 110, 0.42); }
+  .board.cg-wrap coords { display: none; }
+
+  /* ⋯ 메뉴: 누를 때만 뜬다 */
+  .menu { position: relative; z-index: 100; }
+  .sheet { position: absolute; right: 0; bottom: 48px; width: 200px; padding: 6px; border-radius: 12px; background: #3a3935; box-shadow: 0 12px 32px rgba(0, 0, 0, .35); display: none; }
+  .menu.open .sheet { display: block; }
+  .row .end .sheet button { width: 100%; height: auto; color: var(--text); display: flex; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 8px; text-align: left; }
+  .row .end .sheet button:hover { background: rgba(255, 255, 255, .07); }
+  .sheet hr { border: 0; border-top: 1px solid rgba(255, 255, 255, .08); margin: 4px 6px; }
+  .sheet label { display: flex; justify-content: space-between; padding: 10px 12px; color: var(--soft); }
+
+  /* ---------- 홈: 게임 타이틀 화면 ---------- */
+  .home { height: 100vh; display: grid; place-items: center; }
+  .title { display: grid; justify-items: center; gap: 44px; }
+  .logo { font-size: 64px; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+  .menu-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; width: 280px; }
+  .menu-list a { display: block; padding: 15px 0; border-radius: 12px; background: #3a3935; color: var(--text); text-decoration: none; text-align: center; font-size: 17px; font-weight: 600; }
+  .menu-list a:hover { background: #45443f; }
+  .menu-list a:active { translate: 0 1px; }
+  .menu-list a.primary { background: var(--text); color: var(--bg); }
+  .menu-list a.primary:hover { background: #fff; }
+  .menu-list a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+</style>
+</head>
+<body>
+<main class="game">
+  <div class="table">
+    <div class="row"><span class="who">봇</span><span class="elo">1600</span><span data-cap="black"></span></div>
+    <div class="evalbar" title="형세 +0.4" aria-label="형세: 백 +0.4"><i data-eval></i><b class="white">0.4</b></div>
+    <div class="board" data-board></div>
+    <div class="row me">
+      <span class="who">나</span><span data-cap="white"></span>
+      <div class="end">
+        <button title="무르기 (Ctrl+Z)" aria-label="무르기" data-icon="undo"></button>
+        <button title="무르기 취소 (Ctrl+Y)" aria-label="무르기 취소" data-icon="redo"></button>
+        <div class="menu" data-menu>
+          <button title="메뉴" aria-label="메뉴" data-icon="more" data-menu-btn></button>
+          <div class="sheet">
+            <button data-icon="flip">보드 뒤집기</button>
+            <hr />
+            <button data-icon="draw">무승부 제안</button>
+            <button data-icon="flag">기권</button>
+            <hr />
+            <label>형세 보기 <input type="checkbox" checked /></label>
+            <button data-icon="back">나가기</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="moves" data-moves aria-label="기보"></div>
+</main>
+
+<section class="home">
+  <div class="title">
+    <div class="logo">체스</div>
+    <ul class="menu-list">
+      <li><a class="primary" href="#">이어하기</a></li>
+      <li><a href="#">봇과 플레이</a></li>
+      <li><a href="#">코치와 플레이</a></li>
+      <li><a href="#">로컬 플레이</a></li>
+      <li><a href="#">대전기록</a></li>
+    </ul>
+  </div>
+</section>
+
+<script type="module">
+  import { setBoardColors, mountBoard, capturedHtml, movePairs, fillIcons, mockSwitcher, GAME } from './shared.js';
+  setBoardColors('#efe6d6', '#8a9a6f');
+  mountBoard(document.querySelector('[data-board]'), { coords: false });
+  document.querySelectorAll('[data-cap]').forEach((el) => (el.outerHTML = capturedHtml(el.dataset.cap)));
+  const last = GAME.moves.length - 1;
+  const cell = (san, idx) => (san ? `<button${idx === last ? ' class="now"' : ''}>${san}</button>` : '<span></span>');
+  const movesEl = document.querySelector('[data-moves]');
+  movesEl.innerHTML = '<ol>' + movePairs().map(([n, w, b], i) => `<li><span>${n}</span>${cell(w, i * 2)}${cell(b, i * 2 + 1)}</li>`).join('') + '</ol>';
+  movesEl.scrollTop = movesEl.scrollHeight; // 최신 수가 보이게
+  document.querySelector('[data-eval]').style.height = GAME.evalWhitePct + '%';
+  fillIcons();
+  const menu = document.querySelector('[data-menu]');
+  document.querySelector('[data-menu-btn]').addEventListener('click', () => menu.classList.toggle('open'));
+  document.addEventListener('click', (e) => { if (!menu.contains(e.target)) menu.classList.remove('open'); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menu.classList.remove('open'); });
+  mockSwitcher('d');
+</script>
+</body>
+</html>

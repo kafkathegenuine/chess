@@ -1,0 +1,51 @@
+const ROLE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };
+
+/**
+ * 보드 위·아래의 선수 줄: 차례 점, 이름, 보조 표시(레이팅), 잡은 기물, 앞선 점수.
+ * 오른쪽 끝에 버튼을 둘 자리(.strip-end)가 있다.
+ * @param {HTMLElement} el
+ */
+export function createPlayerStrip(el) {
+  el.classList.add('player-strip');
+  el.innerHTML = `<span class="turn-dot" aria-hidden="true"></span><span class="player-name"></span><span class="player-sub"></span><span class="player-material"></span><div class="strip-end"></div>`;
+  const nameEl = el.querySelector('.player-name');
+  const subEl = el.querySelector('.player-sub');
+  const material = el.querySelector('.player-material');
+
+  return {
+    /** 버튼 등을 넣을 오른쪽 끝 자리 */
+    end: el.querySelector('.strip-end'),
+    /**
+     * @param {{ name: string, sub?: string, color: 'white'|'black', captured: string[], lead: number,
+     *   toMove?: boolean, thinking?: boolean }} p
+     *   captured: 이 선수가 잡은 상대 기물 종류, lead: 이 선수가 앞선 점수(앞서지 않으면 0 이하)
+     */
+    render({ name, sub = '', color, captured, lead, toMove = false, thinking = false }) {
+      el.classList.toggle('to-move', toMove);
+      el.classList.toggle('thinking', thinking);
+      nameEl.textContent = name;
+      subEl.textContent = sub;
+      subEl.hidden = !sub;
+
+      material.replaceChildren();
+      const caps = document.createElement('span');
+      caps.className = 'captured cg-wrap';
+      const opp = color === 'white' ? 'black' : 'white';
+      let prev = null;
+      for (const p of captured) {
+        const piece = document.createElement('piece');
+        piece.className = `${ROLE[p]} ${opp}`;
+        if (prev !== null && prev !== p) piece.classList.add('group-start');
+        prev = p;
+        caps.append(piece);
+      }
+      material.append(caps);
+      if (lead > 0) {
+        const score = document.createElement('span');
+        score.className = 'material-lead';
+        score.textContent = `+${lead}`;
+        material.append(score);
+      }
+    },
+  };
+}

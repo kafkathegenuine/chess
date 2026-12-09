@@ -1,0 +1,30 @@
+// 1.6px 선 아이콘 (24 그리드). 버튼에는 aria-label을 따로 붙인다.
+const PATHS = {
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/>',
+  redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h3"/>',
+  flip: '<path d="M8 4v16M8 4L4.5 7.5M8 4l3.5 3.5"/><path d="M16 20V4M16 20l-3.5-3.5M16 20l3.5-3.5"/>',
+  flag: '<path d="M6 21V4"/><path d="M6 4h11l-2.5 4L17 12H6"/>',
+  draw: '<circle cx="12" cy="12" r="8"/><path d="M12 4v16"/>',
+  more: '<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',
+  exit: '<path d="M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/>',
+  first: '<path d="M6 5v14"/><path d="M18 6l-7 6 7 6"/>',
+  prev: '<path d="M15 6l-6 6 6 6"/>',
+  next: '<path d="M9 6l6 6-6 6"/>',
+  last: '<path d="M18 5v14"/><path d="M6 6l7 6-7 6"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>',
+  upload: '<path d="M12 15V4M7 9l5-5 5 5"/><path d="M5 20h14"/>',
+  eval: '<rect x="9" y="3" width="6" height="18" rx="2"/><path d="M9 13h6"/>',
+  bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z"/>',
+  autoflip: '<path d="M4 12a8 8 0 0113.7-5.6L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 01-13.7 5.6L4 15"/><path d="M4 20v-5h5"/>',
+};
+
+export function icon(name, size = 20) {
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name]}</svg>`;
+}
+
+/** 아이콘 버튼 HTML. label은 툴팁과 스크린리더용 */
+export function iconButton(name, label, attrs = '') {
+  return `<button type="button" class="icon-btn" title="${label}" aria-label="${label.replace(/ \(.*\)$/, '')}" ${attrs}>${icon(name)}</button>`;
+}

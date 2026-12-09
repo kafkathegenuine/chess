@@ -1,0 +1,533 @@
+import { isTyping } from '../ui/keys.js';
+import { getGame, saveGame, deleteGame } from '../storage/games-repo.js';
+import { recordFromSession, sessionFromRecord } from '../core/record.js';
+import { getPref, setPref } from '../prefs.js';
+import { navigate } from '../router.js';
+import { startGame } from '../game-start.js';
+import { createBoardView } from '../ui/board-view.js';
+import { createMoveList } from '../ui/move-list.js';
+import { createEvalBar } from '../ui/eval-bar.js';
+import { createPlayerStrip } from '../ui/player-strip.js';
+import { createMenu } from '../ui/menu.js';
+import { iconButton } from '../ui/icons.js';
+import { showToast } from '../ui/toast.js';
+import { flashResult } from '../ui/result-overlay.js';
+import { choosePromotion } from '../ui/promotion-dialog.js';
+import { confirmDialog } from '../ui/dialog.js';
+import { COLOR_LABEL, TERMINATION_LABEL, resultTitle, myOutcome, playerParts } from '../ui/labels.js';
+import { capturedPieces, materialBalance } from '../core/material.js';
+import { createLiveEval } from '../analysis/live-eval.js';
+import { getAnalysisEngine, getPlayEngine } from '../engine/engines.js';
+import { getLevel, botAcceptsDraw } from '../bot/levels.js';
+import { createBotPlayer } from '../bot/bot-player.js';
+import { createCoachAnalyzer } from '../coach/coach-analyzer.js';
+import { evalOrder, gradesFor, lastMyMove, feedbackFor } from '../coach/coach-review.js';
+import { GRADE_LABEL } from '../analysis/classify.js';
+import { withAnalysis } from '../analysis/analysis-record.js';
+
+const FLIP_DELAY_MS = 350;
+// 봇이 수마다 '생각하는' 최소 시간(ms). 엔진 탐색 시간도 여기에 포함된다
+const BOT_THINK_MIN_MS = 500;
+const BOT_THINK_MAX_MS = 1500;
+const EXTERNAL_ENDS = ['resign', 'draw-agreed', 'abandoned'];
+const COACH_DEPTH = 16;
+const EVAL_PREF = { local: 'showEvalBar', bot: 'showEvalBarBot', coach: 'showEvalBarCoach' };
+
+export function mount(container, { id }) {
+  let disposed = false;
+  let cleanup = null;
+  getGame(id)
+    .then((record) => {
+      if (disposed) return;
+      if (!record) return mountMissing(container);
+      cleanup = mountGame(container, record);
+    })
+    .catch((err) => {
+      console.error(err);
+      if (!disposed) mountMissing(container, '기록을 불러오지 못했어요.');
+    });
+  return () => {
+    disposed = true;
+    cleanup?.();
+  };
+}
+
+function mountGame(container, initialRecord) {
+  const session = sessionFromRecord(initialRecord);
+  const isCoach = session.mode === 'coach';
+  const vsBot = session.mode === 'bot' || isCoach; // 코치 모드도 상대는 봇
+  const isLocal = session.mode === 'local';
+  const myColor = session.myColor;
+  const botColor = vsBot ? (myColor === 'white' ? 'black' : 'white') : null;
+  const evalPref = EVAL_PREF[session.mode] ?? 'showEvalBar';
+  const settings = { autoFlip: isLocal && getPref('autoFlip'), showEval: getPref(evalPref) };
+
+  const root = document.createElement('main');
+  root.className = 'play';
+  root.innerHTML = `
+    <div class="table" data-table>
+      <div class="strip-top" data-strip-top></div>
+      <div data-eval></div>
+      <div class="board-wrap" data-board-wrap><div class="board" data-board></div></div>
+      <div class="strip-bottom" data-strip-bottom></div>
+    </div>
+    <aside class="side">
+      <div class="game-result" data-result hidden>
+        <strong data-result-title></strong>
+        <span data-result-sub></span>
+        <div class="actions">
+          <a class="btn" data-review href="#/review/${session.id}/game">복기</a>
+          <button type="button" class="btn" data-new>새 게임</button>
+        </div>
+      </div>
+      <div class="coach-card" data-coach hidden aria-live="polite">
+        <div class="coach-head"><span class="grade-badge" data-grade></span><span class="coach-move" data-coach-move></span></div>
+        <p class="coach-text" data-coach-text></p>
+        <button type="button" class="btn" data-retry hidden>다시 두기</button>
+      </div>
+      <div data-moves></div>
+    </aside>`;
+  container.append(root);
+
+  const $ = (sel) => root.querySelector(sel);
+  const moveList = createMoveList($('[data-moves]'));
+  const evalBar = createEvalBar($('[data-eval]'));
+  const stripTop = createPlayerStrip($('[data-strip-top]'));
+  const stripBottom = createPlayerStrip($('[data-strip-bottom]'));
+
+  // 아래 줄 오른쪽: (힌트), 무르기, 무르기 취소, ⋯
+  stripBottom.end.innerHTML =
+    (isCoach ? iconButton('bulb', '힌트 (H)', 'data-hint') : '') +
+    iconButton('undo', '무르기 (Ctrl+Z)', 'data-undo') +
+    iconButton('redo', '무르기 취소 (Ctrl+Y)', 'data-redo');
+  const menu = createMenu(stripBottom.end, menuItems);
+
+  let disposed = false;
+  let flipTimer = null;
+  let busy = false; // 승격 선택 중
+  let thinking = false; // 봇이 수를 고르는 중
+  let drawPending = false; // 봇이 무승부 제안을 검토 중
+  let wasFinished = session.status === 'finished';
+  let liveEval = null;
+  let clearFlash = null;
+  let clearSaveError = null;
+  let hintFen = null; // 힌트를 보여 준 국면
+  let hintLevel = 0; // 0 없음, 1 움직일 기물, 2 최선의 수 화살표
+
+  const board = createBoardView($('[data-board]'), { onMove: handleMove });
+
+  // ----- 봇 -----
+  let bot = null;
+  if (vsBot) {
+    const level = getLevel(session.botElo);
+    const engine = getPlayEngine();
+    engine.cancel();
+    engine.setOptions({ UCI_LimitStrength: true, UCI_Elo: level.uciElo }).catch(() => {});
+    engine.newGame().catch(() => {});
+    bot = createBotPlayer({
+      engine,
+      level,
+      minDelayMs: () => BOT_THINK_MIN_MS + Math.random() * (BOT_THINK_MAX_MS - BOT_THINK_MIN_MS),
+      onEngineError: () => showToast('엔진을 불러오지 못해 봇이 아무 수나 두고 있어요.'),
+    });
+  }
+
+  // ----- 코치 -----
+  let coach = null;
+  if (isCoach) {
+    coach = createCoachAnalyzer({
+      engine: getAnalysisEngine(),
+      depth: COACH_DEPTH,
+      onUpdate: onCoachUpdate,
+      onError: () => showToast('엔진을 불러오지 못해 코치가 평가할 수 없어요.'),
+    });
+    const fens = session.fens;
+    (initialRecord.evals ?? []).forEach((ev, i) => coach.seed(fens[i], ev)); // 이어하기: 저장된 평가를 다시 쓴다
+  }
+  const getEval = (fen) => coach?.get(fen) ?? null;
+
+  function onCoachUpdate() {
+    if (disposed) return;
+    renderMoves();
+    renderCoach();
+    updateEval();
+    applyHint();
+    persist();
+  }
+
+  function renderCoach() {
+    if (!isCoach) return;
+    const i = lastMyMove(session.history, myColor);
+    $('[data-coach]').hidden = i < 0;
+    if (i < 0) return;
+    const fb = feedbackFor(i, session.fens, session.history, getEval);
+    const badge = $('[data-grade]');
+    badge.className = `grade-badge${fb.grade ? ` grade-${fb.grade}` : ' pending'}`;
+    badge.textContent = fb.grade ? GRADE_LABEL[fb.grade] : '평가 중';
+    const no = Math.floor(i / 2) + 1;
+    $('[data-coach-move]').textContent = `${no}${session.history[i].color === 'white' ? '.' : '...'} ${fb.san}`;
+    $('[data-coach-text]').textContent = fb.text ?? '';
+    $('[data-retry]').hidden = !(fb.grade === 'mistake' || fb.grade === 'blunder') || !canUndo();
+  }
+
+  // 힌트: 1번째는 움직일 기물, 2번째는 최선의 수 화살표. 국면이 바뀌면 사라진다.
+  function canHint() {
+    return isCoach && session.status === 'ongoing' && session.turn === myColor && !thinking && !busy;
+  }
+
+  function showHint() {
+    if (!canHint()) return;
+    if (hintFen !== session.fen) {
+      hintFen = session.fen;
+      hintLevel = 0;
+    }
+    hintLevel = Math.min(2, hintLevel + 1);
+    applyHint();
+  }
+
+  function applyHint() {
+    if (!isCoach) return;
+    if (hintFen !== session.fen || !hintLevel || !canHint()) {
+      board.setShapes([]);
+      return;
+    }
+    const best = getEval(session.fen)?.best; // 아직 평가 전이면 평가가 오면 다시 그린다
+    if (!best) return;
+    const orig = best.slice(0, 2);
+    board.setShapes(hintLevel === 1 ? [{ orig, brush: 'green' }] : [{ orig, dest: best.slice(2, 4), brush: 'green' }]);
+  }
+
+  async function maybeBotMove() {
+    if (!bot || thinking || session.status !== 'ongoing' || session.turn !== botColor) return;
+    thinking = true;
+    render();
+    const fen = session.fen;
+    const move = await bot.chooseMove(fen, session.legalMoves());
+    thinking = false;
+    if (disposed) return;
+    if (move && session.fen === fen && session.move(move.from, move.to, move.promotion)) return; // render는 이벤트로
+    render();
+  }
+
+  // ----- 메뉴 -----
+  function menuItems() {
+    const ended = session.status === 'finished';
+    const myTurn = !vsBot || session.turn === myColor;
+    return [
+      { label: '보드 뒤집기', icon: 'flip', onSelect: flip },
+      isLocal && {
+        label: '자동 뒤집기',
+        icon: 'autoflip',
+        checked: settings.autoFlip,
+        onSelect: (on) => {
+          settings.autoFlip = on;
+          setPref('autoFlip', on);
+          scheduleAutoFlip();
+        },
+      },
+      {
+        label: '형세 보기',
+        icon: 'eval',
+        checked: settings.showEval,
+        onSelect: (on) => {
+          settings.showEval = on;
+          setPref(evalPref, on);
+          updateEval();
+        },
+      },
+      { separator: true },
+      {
+        label: vsBot ? '무승부 제안' : '무승부',
+        icon: 'draw',
+        disabled: busy || ended || drawPending || (vsBot && (!myTurn || thinking)),
+        onSelect: offerDraw,
+      },
+      { label: '기권', icon: 'flag', disabled: busy || ended, onSelect: resign },
+      { separator: true },
+      { label: '나가기', icon: 'exit', onSelect: () => navigate('#/') },
+    ];
+  }
+
+  // ----- 사람의 수 -----
+  async function handleMove(from, to) {
+    if (session.isPromotion(from, to)) {
+      busy = true;
+      render();
+      const piece = await choosePromotion(session.turn);
+      busy = false;
+      if (piece) session.move(from, to, piece);
+      render(); // 취소했으면 보드를 원래 위치로 되돌린다
+      return;
+    }
+    if (!session.move(from, to)) render();
+  }
+
+  // ----- 무르기 / 무르기 취소 -----
+  // 봇 대전에서는 내 차례로 돌아가도록 봇의 응수와 내 수를 함께 되돌린다.
+  // 봇이 생각 중이면(내 수만 둔 상태) 생각을 멈추고 내 수만 되돌린다.
+  function canUndo() {
+    if (busy || EXTERNAL_ENDS.includes(session.termination)) return false;
+    if (!vsBot) return session.history.length > 0;
+    return session.history.some((m) => m.color === myColor); // 봇의 첫 수만 있으면 무를 게 없다
+  }
+
+  function canRedo() {
+    return !busy && !thinking && session.canRedo;
+  }
+
+  function doUndo() {
+    if (!canUndo()) return;
+    if (thinking) bot.cancel();
+    if (isCoach) record = { ...record, coach: { retries: (record.coach?.retries ?? 0) + 1 } };
+    session.takeBack(vsBot && session.turn === myColor ? 2 : 1);
+  }
+
+  function doRedo() {
+    if (!canRedo()) return;
+    session.replay(vsBot ? 2 : 1); // 봇 대전: 내 수와 봇의 응수를 함께
+  }
+
+  // ----- 무승부·기권 -----
+  async function offerDraw() {
+    if (!vsBot) {
+      if (await confirmDialog({ title: '무승부로 끝낼까요?', okText: '무승부' })) session.agreeDraw();
+      return;
+    }
+    // 봇: 현재 국면을 평가해 봇이 불리하지 않으면 거절, 동등하거나 불리하면 수락
+    drawPending = true;
+    render();
+    const fen = session.fen;
+    let line = getEval(fen);
+    if (!line) {
+      try {
+        line = (await getAnalysisEngine().analyze({ fen, depth: 12 }))?.lines[0] ?? null;
+      } catch {
+        line = null;
+      }
+    }
+    drawPending = false;
+    if (disposed || session.fen !== fen || session.status !== 'ongoing') return render();
+    if (line && botAcceptsDraw(line, botColor)) {
+      session.agreeDraw();
+    } else {
+      showToast(line ? '봇이 무승부 제안을 거절했어요.' : '봇이 답하지 않았어요. 다시 제안해 보세요.');
+      render();
+    }
+  }
+
+  async function resign() {
+    if (vsBot) {
+      if (await confirmDialog({ title: '기권할까요?', message: '패배로 기록돼요.', okText: '기권' })) {
+        session.resign(myColor);
+      }
+      return;
+    }
+    const who = COLOR_LABEL[session.turn];
+    if (await confirmDialog({ title: `${who}이 기권할까요?`, message: '둘 차례인 쪽이 기권해요.', okText: '기권' })) {
+      session.resign(session.turn);
+    }
+  }
+
+  async function newGame() {
+    if (!isLocal) return navigate(`#/setup/${session.mode}`);
+    const id = await startGame({ mode: 'local' });
+    if (id) navigate(`#/game/${id}`);
+  }
+
+  // ----- 그리기 -----
+  function applyOrientation(color) {
+    board.setOrientation(color);
+    evalBar.setOrientation(color);
+    renderStrips();
+  }
+
+  function flip() {
+    clearTimeout(flipTimer);
+    applyOrientation(board.orientation === 'white' ? 'black' : 'white');
+  }
+
+  function scheduleAutoFlip() {
+    clearTimeout(flipTimer);
+    if (!settings.autoFlip || session.status === 'finished') return;
+    if (board.orientation === session.turn) return;
+    flipTimer = setTimeout(() => applyOrientation(session.turn), FLIP_DELAY_MS);
+  }
+
+  function renderStrips() {
+    const caps = capturedPieces(session.history);
+    const balance = materialBalance(session.fen);
+    const ongoing = session.status === 'ongoing';
+    const info = (color) => ({
+      ...playerParts(session, color),
+      color,
+      captured: caps[color],
+      lead: color === 'white' ? balance : -balance,
+      toMove: ongoing && session.turn === color,
+      thinking: thinking && color === botColor,
+    });
+    const bottom = board.orientation;
+    stripBottom.render(info(bottom));
+    stripTop.render(info(bottom === 'white' ? 'black' : 'white'));
+  }
+
+  /** 기보. 코치 모드는 내 수에만 ?!·?·?? 표시 */
+  function renderMoves() {
+    if (!isCoach) return moveList.render(session.history);
+    const grades = gradesFor(session.fens, session.history, getEval);
+    moveList.render(session.history, { grades: grades.map((g, i) => (session.history[i].color === myColor ? g : null)) });
+  }
+
+  function endTitle() {
+    return myOutcome(session) ?? resultTitle(session);
+  }
+
+  function renderResult() {
+    const ended = session.status === 'finished';
+    $('[data-result]').hidden = !ended;
+    if (!ended) return;
+    $('[data-result-title]').textContent = endTitle();
+    $('[data-result-sub]').textContent = session.termination ? TERMINATION_LABEL[session.termination] : '';
+  }
+
+  function updateEval() {
+    const on = settings.showEval;
+    $('[data-eval]').hidden = !on;
+    $('[data-table]').classList.toggle('eval-off', !on);
+    if (!on) {
+      liveEval?.stop();
+      liveEval = null;
+      return;
+    }
+    if (isCoach) {
+      if (session.status === 'finished') return evalBar.set({ result: session.result });
+      const ev = getEval(session.fen);
+      if (ev) evalBar.set({ cp: ev.cp, mate: ev.mate, depth: ev.depth });
+      return;
+    }
+    if (!liveEval) {
+      evalBar.reset();
+      liveEval = createLiveEval(getAnalysisEngine(), { depth: 18, onUpdate: (v) => evalBar.set(v) });
+    }
+    liveEval.update(session);
+  }
+
+  function render() {
+    if (disposed) return;
+    const ended = session.status === 'finished';
+    const myTurn = !vsBot || session.turn === myColor;
+    if (busy) board.lock();
+    else board.sync(session, { interactive: myTurn && !thinking });
+    renderMoves();
+    renderStrips();
+    renderResult();
+    if (isCoach) coach.want(evalOrder(session.fens, session.history, myColor));
+    renderCoach();
+    applyHint();
+
+    $('[data-undo]').disabled = !canUndo();
+    $('[data-redo]').disabled = !canRedo();
+    if (isCoach) $('[data-hint]').disabled = !canHint();
+    scheduleAutoFlip();
+    if (!busy) updateEval();
+
+    if (ended && !wasFinished) {
+      bot?.cancel();
+      menu.close();
+      clearFlash = flashResult($('[data-board-wrap]'), {
+        title: endTitle(),
+        subtitle: session.termination ? TERMINATION_LABEL[session.termination] : '',
+      });
+    } else if (!ended && wasFinished) {
+      clearFlash?.(); // 무르기로 게임이 다시 열리면 바로 지운다
+    }
+    wasFinished = ended;
+    maybeBotMove();
+  }
+
+  // 변경마다 기록을 갱신해 순서대로 저장한다. 수 없이 끝난 게임은 남기지 않는다.
+  let record = initialRecord;
+  let saveChain = Promise.resolve();
+  function persist() {
+    record = recordFromSession(session, record);
+    if (isCoach) record = withCoachEvals(record);
+    const snapshot = record;
+    saveChain = saveChain
+      .then(() =>
+        snapshot.status === 'finished' && snapshot.evals.length === 1 ? deleteGame(snapshot.id) : saveGame(snapshot),
+      )
+      .then(() => {
+        clearSaveError?.();
+        clearSaveError = null;
+      })
+      .catch((err) => {
+        console.error('저장 실패', err);
+        if (!disposed && !clearSaveError) {
+          clearSaveError = showToast('저장하지 못했어요. 새로고침하면 이 게임이 사라질 수 있어요.', { persist: true });
+        }
+      });
+  }
+
+  /** 코치가 평가한 값으로 evals·grades·정확도를 채운다(design.md 5장) */
+  function withCoachEvals(r) {
+    const evals = session.fens.map((fen, i) => getEval(fen) ?? r.evals[i] ?? null);
+    return withAnalysis(r, session.history, evals);
+  }
+
+  const offRender = session.on(render);
+  const offPersist = session.on(persist);
+
+  $('[data-undo]').addEventListener('click', doUndo);
+  $('[data-redo]').addEventListener('click', doRedo);
+  $('[data-new]').addEventListener('click', newGame);
+  $('[data-retry]').addEventListener('click', doUndo);
+  if (isCoach) $('[data-hint]').addEventListener('click', showHint);
+
+  const onKey = (e) => {
+    if (isTyping(e) || document.querySelector('.modal-overlay')) return;
+    if (e.key === 'f' && !e.ctrlKey && !e.metaKey) flip();
+    if (e.key === 'h' && !e.ctrlKey && !e.metaKey) showHint();
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const key = e.key.toLowerCase();
+    if (key === 'y' || (key === 'z' && e.shiftKey)) {
+      e.preventDefault();
+      doRedo();
+    } else if (key === 'z') {
+      e.preventDefault();
+      doUndo();
+    }
+  };
+  document.addEventListener('keydown', onKey);
+
+  const initial = vsBot ? myColor : settings.autoFlip ? session.turn : 'white';
+  board.setOrientation(initial);
+  evalBar.setOrientation(initial);
+  render();
+
+  return () => {
+    disposed = true;
+    clearTimeout(flipTimer);
+    clearFlash?.();
+    clearSaveError?.();
+    bot?.cancel();
+    coach?.stop();
+    liveEval?.stop();
+    menu.destroy();
+    document.removeEventListener('keydown', onKey);
+    offRender();
+    offPersist();
+    board.destroy();
+  };
+}
+
+function mountMissing(container, message = '삭제되었거나 없는 게임이에요.') {
+  const root = document.createElement('main');
+  root.className = 'home';
+  root.innerHTML = `
+    <div class="home-inner">
+      <h1>게임을 찾을 수 없어요</h1>
+      <p class="muted"></p>
+      <a class="btn btn-primary" href="#/">홈으로</a>
+    </div>`;
+  root.querySelector('p').textContent = message;
+  container.append(root);
+}

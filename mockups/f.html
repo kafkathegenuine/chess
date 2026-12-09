@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>시안 F · 세로 한 줄</title>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #e9edf3;
+    --card: #ffffff;
+    --ink: #1d2433;
+    --soft: #7b8598;
+    --blue: #4a63d8;
+    --b: min(calc(100vh - 200px), calc(100vw - 32px), 640px);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4 'Pretendard Variable', system-ui, sans-serif; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+  /* ---------- 게임: 한 줄 ---------- */
+  .game { height: 100vh; display: grid; place-items: center; }
+  .col { width: var(--b); display: grid; gap: 8px; }
+  .seat { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 4px; }
+  .seat .who { font-weight: 700; }
+  .seat .elo { color: var(--soft); font-weight: 500; }
+  .seat .captured { display: inline-flex; position: static; margin-left: auto; }
+  .seat .captured piece { position: static; display: inline-block; width: 18px; height: 18px; margin-right: -5px; }
+  .seat .lead { color: var(--soft); font-size: 13px; margin-left: 6px; }
+  .seat.on .who::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 8px; border-radius: 50%; background: var(--blue); vertical-align: 2px; }
+
+  .strip { display: flex; gap: 4px; overflow: hidden; height: 28px; align-items: center; font-variant-numeric: tabular-nums; color: var(--soft); mask-image: linear-gradient(to right, transparent, #000 20%); justify-content: flex-end; white-space: nowrap; }
+  .strip b { font-weight: 500; margin-left: 6px; }
+  .strip .now { color: var(--ink); font-weight: 700; }
+
+  .board { width: var(--b); height: var(--b); border-radius: 10px; overflow: hidden; }
+  .board cg-board { background-image: var(--board-bg); background-size: cover; }
+  .board cg-board square.last-move { background-color: rgba(255, 214, 92, 0.55); }
+  .board.cg-wrap coords coord { color: #3e4f8a; opacity: .6; font-size: 11px; font-weight: 700; text-shadow: none; }
+  .board.cg-wrap coords.ranks { left: auto; right: 4px; top: 3px; width: 10px; }
+  .board.cg-wrap coords.files { bottom: 1px; left: 5px; text-align: left; }
+
+  .bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 4px; }
+  .bar button { height: 56px; border-radius: 14px; background: var(--card); display: grid; place-items: center; gap: 0; padding-top: 4px; color: var(--ink); }
+  .bar button:hover { background: #f5f7fb; }
+  .bar button span { font-size: 11px; color: var(--soft); margin-top: -6px; }
+
+  /* ---------- 결과 ---------- */
+  .over { position: relative; }
+  .over .veil { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(233, 237, 243, .72); backdrop-filter: blur(2px); border-radius: 10px; }
+  .result { width: 280px; padding: 28px 24px 22px; border-radius: 22px; background: var(--card); text-align: center; box-shadow: 0 20px 50px rgba(29, 36, 51, .18); }
+  .result h2 { margin: 0; font-size: 40px; font-weight: 800; letter-spacing: -.03em; }
+  .result p { margin: 4px 0 22px; color: var(--soft); }
+  .result .pri { display: block; width: 100%; padding: 14px; border-radius: 14px; background: var(--blue); color: #fff; font-weight: 700; font-size: 16px; }
+  .result .sec { display: block; width: 100%; padding: 12px; margin-top: 6px; color: var(--soft); font-weight: 600; }
+
+  /* ---------- 홈 ---------- */
+  .home { height: 100vh; display: grid; place-items: center; }
+  .home .col { width: min(400px, 92vw); gap: 12px; }
+  .logo { font-size: 28px; font-weight: 800; letter-spacing: -.03em; margin: 0 4px 12px; }
+  .play { padding: 22px; border-radius: 22px; background: var(--card); display: grid; gap: 18px; }
+  .play h2 { margin: 0; font-size: 20px; }
+  .stepper { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; text-align: center; }
+  .stepper button { width: 48px; height: 48px; border-radius: 50%; background: var(--bg); font-size: 22px; font-weight: 700; }
+  .stepper strong { font-size: 36px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .stepper small { display: block; color: var(--soft); font-size: 13px; font-weight: 600; }
+  .opts { display: flex; justify-content: space-between; align-items: center; }
+  .seg { display: flex; padding: 3px; border-radius: 12px; background: var(--bg); }
+  .seg button { padding: 7px 14px; border-radius: 9px; font-weight: 600; color: var(--soft); }
+  .seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+  .coach { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--soft); }
+  .switch { width: 40px; height: 24px; border-radius: 999px; background: var(--blue); position: relative; }
+  .switch::after { content: ''; position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+  .play .go { padding: 16px; border-radius: 16px; background: var(--blue); color: #fff; font-size: 18px; font-weight: 800; }
+  .row-link { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px; border-radius: 18px; background: var(--card); text-decoration: none; color: var(--ink); font-weight: 700; }
+  .row-link span { color: var(--soft); font-weight: 500; }
+</style>
+</head>
+<body>
+<main class="game">
+  <div class="col">
+    <div class="seat"><span class="who">봇</span><span class="elo">1600</span><span data-cap="black"></span></div>
+    <div class="board" data-board></div>
+    <div class="seat on"><span class="who">나</span><span data-cap="white"></span></div>
+    <div class="strip" data-strip></div>
+    <div class="bar">
+      <button aria-label="무르기" data-icon="undo"><span>무르기</span></button>
+      <button aria-label="되돌리기 취소" data-icon="redo"><span>다시</span></button>
+      <button aria-label="뒤집기" data-icon="flip"><span>뒤집기</span></button>
+      <button aria-label="메뉴" data-icon="more"><span>메뉴</span></button>
+    </div>
+  </div>
+</main>
+
+<main class="game">
+  <div class="col">
+    <div class="seat"><span class="who">봇</span><span class="elo">1600</span></div>
+    <div class="over">
+      <div class="board" data-board2></div>
+      <div class="veil">
+        <div class="result">
+          <h2>승리</h2>
+          <p>체크메이트, 4수</p>
+          <button class="pri">복기하기</button>
+          <button class="sec">한 판 더</button>
+        </div>
+      </div>
+    </div>
+    <div class="seat"><span class="who">나</span></div>
+  </div>
+</main>
+
+<section class="home">
+  <div class="col">
+    <div class="logo">체스</div>
+    <a class="row-link" href="#">이어하기 <span>봇 1600, 12수째</span></a>
+    <div class="play">
+      <div class="stepper"><button aria-label="낮추기">−</button><div><strong>1600</strong><small>중상급</small></div><button aria-label="높이기">+</button></div>
+      <div class="opts">
+        <div class="seg"><button class="on">백</button><button>?</button><button>흑</button></div>
+        <span class="coach">코치 <span class="switch" role="switch" aria-checked="true"></span></span>
+      </div>
+      <button class="go">봇과 대국</button>
+    </div>
+    <a class="row-link" href="#">둘이서 두기 <span></span></a>
+    <a class="row-link" href="#">기록 <span>32판</span></a>
+  </div>
+</section>
+
+<script type="module">
+  import { setBoardColors, mountBoard, capturedHtml, fillIcons, mockSwitcher, GAME } from './shared.js';
+  setBoardColors('#e6ebf7', '#8b9fd4');
+  mountBoard(document.querySelector('[data-board]'));
+  mountBoard(document.querySelector('[data-board2]'), {
+    fen: 'r1bqkb1r/pppp1Qpp/2n2n2/4p3/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 0 4',
+    lastMove: ['h5', 'f7'],
+    viewOnly: true,
+  });
+  document.querySelectorAll('[data-cap]').forEach((el) => (el.outerHTML = capturedHtml(el.dataset.cap)));
+  const last = GAME.moves.length - 1;
+  document.querySelector('[data-strip]').innerHTML = GAME.moves
+    .map((m, i) => `${i % 2 === 0 ? `<b>${i / 2 + 1}.</b>` : ''}<span${i === last ? ' class="now"' : ''}>${m}</span>`)
+    .join(' ');
+  fillIcons();
+  mockSwitcher('f');
+</script>
+</body>
+</html>

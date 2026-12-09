@@ -1,0 +1,329 @@
+import { isTyping } from '../ui/keys.js';
+import { getGame, saveGame } from '../storage/games-repo.js';
+import { createGameAnalyzer } from '../analysis/game-analyzer.js';
+import { GRADE_LABEL } from '../analysis/classify.js';
+import { feedbackFor } from '../coach/coach-review.js';
+import { showToast } from '../ui/toast.js';
+import { buildPositions } from '../core/replay.js';
+import { exportPgn } from '../core/pgn.js';
+import { capturedPieces, materialBalance } from '../core/material.js';
+import { createLiveEval } from '../analysis/live-eval.js';
+import { getAnalysisEngine } from '../engine/engines.js';
+import { createBoardView } from '../ui/board-view.js';
+import { createMoveList } from '../ui/move-list.js';
+import { createEvalBar } from '../ui/eval-bar.js';
+import { createPlayerStrip } from '../ui/player-strip.js';
+import { createMenu } from '../ui/menu.js';
+import { icon, iconButton } from '../ui/icons.js';
+import { downloadText } from '../ui/download.js';
+import { navigate } from '../router.js';
+import { getPref, setPref } from '../prefs.js';
+import { playerParts, TERMINATION_LABEL, resultTitle, myOutcome, formatDateTime } from '../ui/labels.js';
+
+/** 판에서 끝난 종료 사유: 마지막 국면은 평가하지 않고 결과를 보여준다 */
+const BOARD_ENDS = ['checkmate', 'stalemate', 'threefold', 'fifty-move', 'insufficient'];
+const ANALYSIS_DEPTH = 16;
+
+export function mount(container, { id, from }) {
+  let disposed = false;
+  let cleanup = null;
+  getGame(id)
+    .then((record) => {
+      if (disposed) return;
+      if (!record) return mountMissing(container);
+      cleanup = mountReview(container, record, { fromGame: from === 'game' });
+    })
+    .catch((err) => {
+      console.error(err);
+      if (!disposed) mountMissing(container);
+    });
+  return () => {
+    disposed = true;
+    cleanup?.();
+  };
+}
+
+function mountReview(container, initialRecord, { fromGame }) {
+  let record = initialRecord;
+  const { history, positions } = buildPositions(record);
+  const fens = positions.map((p) => p.fen);
+  let analyzer = null; // 분석 중이면 game-analyzer
+  let progress = null; // { done, total }
+  let showBest = getPref('showBestArrow');
+  const last = positions.length - 1;
+  let ply = last;
+  let showEval = getPref('showEvalBar');
+
+  // 게임 화면에서 왔으면 게임으로, 아니면 대전기록으로 돌아간다
+  const backHref = fromGame ? `#/game/${record.id}` : '#/history';
+  const backLabel = fromGame ? '게임으로' : '대전기록';
+
+  const root = document.createElement('main');
+  root.className = 'play review';
+  root.innerHTML = `
+    <a class="icon-btn top-back" href="${backHref}" title="${backLabel}" aria-label="${backLabel}">${icon('back')}</a>
+    <div class="table" data-table>
+      <div class="strip-top" data-strip-top></div>
+      <div data-eval></div>
+      <div class="board-wrap"><div class="board" data-board></div></div>
+      <div class="strip-bottom" data-strip-bottom></div>
+    </div>
+    <aside class="side">
+      <div class="game-result">
+        <strong data-result-title></strong>
+        <span data-result-sub></span>
+      </div>
+      <div class="analysis" data-analysis></div>
+      <div class="coach-card" data-card hidden>
+        <div class="coach-head"><span class="grade-badge" data-grade></span><span class="coach-move" data-card-move></span></div>
+        <p class="coach-text" data-card-text></p>
+      </div>
+      <div data-moves></div>
+    </aside>`;
+  container.append(root);
+
+  const $ = (sel) => root.querySelector(sel);
+  const outcome = myOutcome(record);
+  $('[data-result-title]').textContent = outcome ?? resultTitle(record);
+  const term = record.termination ? `${TERMINATION_LABEL[record.termination]}, ` : '';
+  $('[data-result-sub]').textContent = `${term}${formatDateTime(record.createdAt)}`;
+
+  const board = createBoardView($('[data-board]'), { onMove: () => {} });
+  const moveList = createMoveList($('[data-moves]'));
+  const evalBar = createEvalBar($('[data-eval]'));
+  const stripTop = createPlayerStrip($('[data-strip-top]'));
+  const stripBottom = createPlayerStrip($('[data-strip-bottom]'));
+  let liveEval = null;
+
+  stripBottom.end.innerHTML =
+    iconButton('first', '처음 (Home)', 'data-nav="first"') +
+    iconButton('prev', '이전 수 (←)', 'data-nav="prev"') +
+    iconButton('next', '다음 수 (→)', 'data-nav="next"') +
+    iconButton('last', '마지막 (End)', 'data-nav="last"');
+  const menu = createMenu(stripBottom.end, () => [
+    { label: '보드 뒤집기', icon: 'flip', onSelect: flip },
+    {
+      label: '형세 보기',
+      icon: 'eval',
+      checked: showEval,
+      onSelect: (on) => {
+        showEval = on;
+        setPref('showEvalBar', on);
+        updateEval();
+      },
+    },
+    {
+      label: '최선의 수 화살표',
+      icon: 'bulb',
+      checked: showBest,
+      onSelect: (on) => {
+        showBest = on;
+        setPref('showBestArrow', on);
+        renderArrow();
+      },
+    },
+    { label: 'PGN 내보내기', icon: 'download', onSelect: exportGame },
+    { separator: true },
+    { label: backLabel === '게임으로' ? '게임으로 돌아가기' : '대전기록으로', icon: 'exit', onSelect: () => navigate(backHref) },
+  ]);
+
+  function renderStrips() {
+    const pos = positions[ply];
+    const caps = capturedPieces(history.slice(0, ply));
+    const balance = materialBalance(pos.fen);
+    const info = (color) => ({
+      ...playerParts(record, color),
+      color,
+      captured: caps[color],
+      lead: color === 'white' ? balance : -balance,
+    });
+    const bottom = board.orientation;
+    stripBottom.render(info(bottom));
+    stripTop.render(info(bottom === 'white' ? 'black' : 'white'));
+  }
+
+  const evalAt = (i) => record.evals?.[i] ?? null;
+  const getEval = (fen) => evalAt(fens.indexOf(fen));
+
+  function updateEval() {
+    $('[data-eval]').hidden = !showEval;
+    $('[data-table]').classList.toggle('eval-off', !showEval);
+    const boardEnded = ply === last && BOARD_ENDS.includes(record.termination);
+    const stored = evalAt(ply);
+    // 저장된 평가가 있거나 분석 중이면(엔진을 분석이 쓰고 있다) 실시간 평가를 끈다
+    if (!showEval || stored || boardEnded || analyzer) {
+      liveEval?.stop();
+      liveEval = null;
+      if (!showEval) return;
+      if (boardEnded) evalBar.set({ result: record.result });
+      else if (stored) evalBar.set(stored);
+      else evalBar.reset();
+      return;
+    }
+    if (!liveEval) {
+      evalBar.reset();
+      liveEval = createLiveEval(getAnalysisEngine(), { depth: 18, onUpdate: (v) => evalBar.set(v) });
+    }
+    liveEval.update({ fen: positions[ply].fen, status: 'ongoing' });
+  }
+
+  /** 분석 상태: 버튼 / 진행률 / 정확도 */
+  function renderAnalysis() {
+    const box = $('[data-analysis]');
+    const a = record.analysis ?? {};
+    if (analyzer) {
+      const pct = progress ? Math.floor((progress.done / progress.total) * 100) : 0;
+      box.innerHTML = `
+        <div class="analysis-progress"><span>분석 중 ${pct}%</span><button type="button" class="btn" data-stop>멈추기</button></div>
+        <div class="progress"><div style="width:${pct}%"></div></div>`;
+      box.querySelector('[data-stop]').addEventListener('click', stopAnalysis);
+      return;
+    }
+    if (a.state === 'complete' && a.accuracy) {
+      box.innerHTML = `
+        <div class="accuracy">
+          <div><span class="accuracy-value">${a.accuracy.white ?? '-'}</span><span class="muted">백 정확도</span></div>
+          <div><span class="accuracy-value">${a.accuracy.black ?? '-'}</span><span class="muted">흑 정확도</span></div>
+        </div>`;
+      return;
+    }
+    if (record.status !== 'finished' || history.length === 0) {
+      box.innerHTML = '';
+      return;
+    }
+    box.innerHTML = `<button type="button" class="btn btn-primary btn-wide" data-analyze>${
+      a.state === 'partial' ? '이어서 분석하기' : '게임 분석하기'
+    }</button>`;
+    box.querySelector('[data-analyze]').addEventListener('click', startAnalysis);
+  }
+
+  /** 방금 둔 수(ply번째 국면으로 온 수)의 등급과 설명 */
+  function renderCard() {
+    const card = $('[data-card]');
+    const fb = ply > 0 ? feedbackFor(ply - 1, fens, history, getEval) : null;
+    card.hidden = !fb?.grade;
+    if (card.hidden) return;
+    const badge = $('[data-grade]');
+    badge.className = `grade-badge grade-${fb.grade}`;
+    badge.textContent = GRADE_LABEL[fb.grade];
+    const m = history[ply - 1];
+    $('[data-card-move]').textContent = `${Math.floor((ply - 1) / 2) + 1}${m.color === 'white' ? '.' : '...'} ${m.san}`;
+    $('[data-card-text]').textContent = fb.text;
+  }
+
+  /** 지금 국면에서 엔진이 고른 최선의 수 */
+  function renderArrow() {
+    const best = showBest ? evalAt(ply)?.best : null;
+    board.setShapes(best ? [{ orig: best.slice(0, 2), dest: best.slice(2, 4), brush: 'green' }] : []);
+  }
+
+  async function startAnalysis() {
+    if (analyzer) return;
+    liveEval?.stop();
+    liveEval = null;
+    const a = createGameAnalyzer({
+      engine: getAnalysisEngine(),
+      depth: ANALYSIS_DEPTH,
+      save: saveGame,
+      onProgress: (p) => {
+        if (analyzer !== a) return;
+        record = p.record;
+        progress = p;
+        render();
+      },
+    });
+    analyzer = a;
+    progress = { done: record.evals?.filter(Boolean).length ?? 0, total: positions.length };
+    render();
+    try {
+      const done = await a.run(record);
+      if (done && analyzer === a) record = done;
+    } catch (err) {
+      console.error(err);
+      if (analyzer === a) showToast('엔진을 불러오지 못해 분석할 수 없어요.');
+    }
+    if (analyzer !== a) return;
+    analyzer = null;
+    progress = null;
+    render();
+  }
+
+  function stopAnalysis() {
+    const a = analyzer;
+    analyzer = null;
+    progress = null;
+    a?.stop();
+    render();
+  }
+
+  function render() {
+    const pos = positions[ply];
+    board.sync({ ...pos, status: 'finished' }, { interactive: false });
+    moveList.render(history, { current: ply, onSelect: go, grades: record.grades });
+    renderStrips();
+    $('[data-nav="first"]').disabled = $('[data-nav="prev"]').disabled = ply === 0;
+    $('[data-nav="last"]').disabled = $('[data-nav="next"]').disabled = ply === last;
+    updateEval();
+    renderAnalysis();
+    renderCard();
+    renderArrow();
+  }
+
+  function go(target) {
+    const next = Math.max(0, Math.min(last, target));
+    if (next === ply) return;
+    ply = next;
+    render();
+  }
+
+  function flip() {
+    const o = board.orientation === 'white' ? 'black' : 'white';
+    board.setOrientation(o);
+    evalBar.setOrientation(o);
+    renderStrips();
+  }
+
+  function exportGame() {
+    const date = formatDateTime(record.createdAt).slice(0, 10).replaceAll('.', '-');
+    downloadText(`chess-${date}-${record.id.slice(0, 8)}.pgn`, exportPgn(record));
+  }
+
+  const NAV = { first: () => go(0), prev: () => go(ply - 1), next: () => go(ply + 1), last: () => go(last) };
+  root.querySelectorAll('[data-nav]').forEach((b) => b.addEventListener('click', NAV[b.dataset.nav]));
+
+  const onKey = (e) => {
+    if (isTyping(e) || document.querySelector('.modal-overlay') || menu.isOpen) return;
+    const keys = { ArrowLeft: NAV.prev, ArrowRight: NAV.next, Home: NAV.first, End: NAV.last, f: flip };
+    if (keys[e.key]) {
+      e.preventDefault();
+      keys[e.key]();
+    }
+  };
+  document.addEventListener('keydown', onKey);
+
+  const orientation = record.myColor ?? 'white';
+  board.setOrientation(orientation);
+  evalBar.setOrientation(orientation);
+  render();
+
+  return () => {
+    analyzer?.stop(); // 채운 데까지는 저장돼 있어 다음에 이어서 분석한다
+    analyzer = null;
+    liveEval?.stop();
+    menu.destroy();
+    document.removeEventListener('keydown', onKey);
+    board.destroy();
+  };
+}
+
+function mountMissing(container) {
+  const root = document.createElement('main');
+  root.className = 'home';
+  root.innerHTML = `
+    <div class="home-inner">
+      <h1>게임을 찾을 수 없어요</h1>
+      <p class="muted">삭제되었거나 없는 게임이에요.</p>
+      <a class="btn btn-primary" href="#/history">대전기록으로</a>
+    </div>`;
+  container.append(root);
+}
