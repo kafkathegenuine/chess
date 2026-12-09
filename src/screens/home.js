@@ -1,13 +1,14 @@
 import { getOngoingGame } from '../storage/games-repo.js';
 import { navigate } from '../router.js';
 import { startGame } from '../game-start.js';
+import logoUrl from '../assets/logo.png';
 
 export function mount(container) {
   const root = document.createElement('main');
   root.className = 'home';
   root.innerHTML = `
     <div class="home-inner">
-      <h1 class="logo">체스</h1>
+      <h1 class="logo"><img src="${logoUrl}" alt="" width="70" height="96" />Archess</h1>
       <nav class="home-menu">
         <a class="btn btn-primary" data-resume hidden>이어하기</a>
         <a class="btn" href="#/setup/bot">봇과 플레이</a>

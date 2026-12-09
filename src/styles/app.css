@@ -116,7 +116,8 @@ button { font: inherit; color: inherit; }
 /* ---------- 홈 ---------- */
 .home { min-height: 100vh; display: grid; place-items: center; padding: 40px 0; }
 .home-inner { display: grid; justify-items: center; gap: 44px; }
-.logo { font-size: 64px; font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+.logo { display: grid; justify-items: center; gap: 14px; font-size: 56px; font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+.logo img { display: block; }
 .home-menu { width: 280px; display: grid; gap: 10px; }
 .home-menu .btn { padding: 15px 0; font-size: 17px; }
 
