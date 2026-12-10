@@ -8,6 +8,7 @@ import { parseInfo, parseBestmove } from './uci-parse.js';
 export class EngineClient {
   /** @param {() => Worker} createWorker */
   constructor(createWorker) {
+    this._multipv = 1; // 엔진에 지금 걸려 있는 MultiPV
     this._worker = createWorker();
     this._worker.onmessage = (e) => {
       for (const line of String(e.data).split('\n')) if (line) this._onLine(line);
@@ -33,7 +34,8 @@ export class EngineClient {
   }
 
   /**
-   * @param {{ fen: string, depth?: number, movetime?: number, onInfo?: (line) => void }} opts
+   * @param {{ fen: string, depth?: number, movetime?: number, multipv?: number, onInfo?: (line) => void }} opts
+   *   multipv: 볼 후보 수 개수(기본 1). lines[0]이 최선, lines[1]이 두 번째 후보
    * @returns {Promise<{ bestmove: string|null, lines: Array } | null>} 취소되면 null
    */
   analyze(opts) {
@@ -89,6 +91,12 @@ export class EngineClient {
       return;
     }
     job.turn = job.fen.split(' ')[1] === 'b' ? 'black' : 'white';
+    // 탐색 사이(엔진이 쉬는 동안)에만 옵션을 바꾼다
+    const multipv = job.multipv ?? 1;
+    if (multipv !== this._multipv) {
+      this._send(`setoption name MultiPV value ${multipv}`);
+      this._multipv = multipv;
+    }
     this._send(`position fen ${job.fen}`);
     this._send(job.movetime ? `go movetime ${job.movetime}` : `go depth ${job.depth ?? 16}`);
   }

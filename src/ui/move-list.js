@@ -1,7 +1,37 @@
-const MARK = { inaccuracy: '?!', mistake: '?', blunder: '??' };
+import { gradeIcon, ICON_IN_MOVES } from './grade-icons.js';
+import { GRADE_LABEL } from '../analysis/classify.js';
 
 /**
- * 수 목록(기보). 한 줄에 "번호. 백 흑".
+ * 기물 아이콘 표기(피규린). 백은 속이 찬 모양, 흑은 테두리 모양(어두운 배경에서 백·흑이 갈린다).
+ * 폰은 글자가 없으니 그대로 둔다.
+ */
+const FIGURINE = {
+  white: { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞' },
+  black: { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘' },
+};
+
+/** SAN의 기물 글자를 아이콘으로: "Nxf7" → [♞]["xf7"], "e8=Q+" → ["e8="][♛]["+"] */
+function sanParts(san, color) {
+  const fig = FIGURINE[color];
+  const parts = [];
+  let text = '';
+  for (let i = 0; i < san.length; i++) {
+    const ch = san[i];
+    // 캐슬링(O-O)은 글자 그대로. 기물 글자는 맨 앞이나 승격(=) 뒤에만 온다
+    if (fig[ch] && (i === 0 || san[i - 1] === '=')) {
+      if (text) parts.push({ text });
+      text = '';
+      parts.push({ piece: fig[ch] });
+    } else {
+      text += ch;
+    }
+  }
+  if (text) parts.push({ text });
+  return parts;
+}
+
+/**
+ * 수 목록(기보). 한 줄에 "번호. 백 흑". 수마다 [등급 아이콘][기물 아이콘 표기], 글자는 등급 색.
  * @param {HTMLElement} el
  */
 export function createMoveList(el) {
@@ -9,10 +39,10 @@ export function createMoveList(el) {
   return {
     /**
      * @param {Array<{ san: string, color: 'white'|'black' }>} history
-     * @param {{ current?: number, onSelect?: (ply: number) => void }} opts
+     * @param {{ current?: number, onSelect?: (ply: number) => void, grades?: Array<string|null> }} opts
      *   current: 강조할 수(1부터, 0이면 없음, 기본은 마지막 수)
      *   onSelect: 있으면 수를 눌러 그 국면으로 이동
-     *   grades: 수마다 등급(없으면 null). 부정확·실수·블런더에 ?!·?·?? 표시
+     *   grades: 수마다 등급(없으면 null)
      */
     render(history, { current = history.length, onSelect, grades } = {}) {
       el.replaceChildren();
@@ -34,16 +64,28 @@ export function createMoveList(el) {
           ol.append(li);
         }
         const ply = i + 1;
+        const grade = grades?.[i] ?? null;
         const cell = document.createElement(onSelect ? 'button' : 'span');
-        cell.className = ply === current ? 'move current' : 'move';
-        cell.textContent = history[i].san;
-        const mark = MARK[grades?.[i]];
-        if (mark) {
-          const m = document.createElement('span');
-          m.className = `grade-mark grade-${grades[i]}`;
-          m.textContent = mark;
-          cell.append(m);
+        cell.className = `move${ply === current ? ' current' : ''}${grade ? ` g-${grade}` : ''}`;
+
+        const icon = document.createElement('span');
+        icon.className = 'move-icon';
+        if (grade && ICON_IN_MOVES.has(grade)) icon.innerHTML = gradeIcon(grade);
+        const san = document.createElement('span');
+        san.className = 'san';
+        for (const p of sanParts(history[i].san, history[i].color)) {
+          if (p.piece) {
+            const f = document.createElement('span');
+            f.className = 'fig';
+            f.textContent = p.piece;
+            san.append(f);
+          } else {
+            san.append(p.text);
+          }
         }
+        cell.append(icon, san);
+        cell.setAttribute('aria-label', grade ? `${history[i].san}, ${GRADE_LABEL[grade]}` : history[i].san);
+
         if (onSelect) {
           cell.type = 'button';
           cell.addEventListener('click', () => onSelect(ply));

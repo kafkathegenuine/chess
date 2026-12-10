@@ -2,7 +2,8 @@ import { isTyping } from '../ui/keys.js';
 import { getGame, saveGame, deleteGame } from '../storage/games-repo.js';
 import { recordFromSession, sessionFromRecord } from '../core/record.js';
 import { getPref, setPref } from '../prefs.js';
-import { navigate } from '../router.js';
+import { navigate, setLeaveGuard } from '../router.js';
+import { getProfile } from '../profile.js';
 import { startGame } from '../game-start.js';
 import { createBoardView } from '../ui/board-view.js';
 import { createMoveList } from '../ui/move-list.js';
@@ -14,7 +15,8 @@ import { showToast } from '../ui/toast.js';
 import { flashResult } from '../ui/result-overlay.js';
 import { choosePromotion } from '../ui/promotion-dialog.js';
 import { confirmDialog, askDialog } from '../ui/dialog.js';
-import { createHomeLogo } from '../ui/home-logo.js';
+import { stripPortrait } from '../ui/portrait.js';
+import { playMoveSound } from '../ui/sound.js';
 import { COLOR_LABEL, TERMINATION_LABEL, resultTitle, myOutcome, playerParts } from '../ui/labels.js';
 import { capturedPieces, materialBalance } from '../core/material.js';
 import { createLiveEval } from '../analysis/live-eval.js';
@@ -23,7 +25,8 @@ import { getLevel, botAcceptsDraw } from '../bot/levels.js';
 import { createBotPlayer } from '../bot/bot-player.js';
 import { createCoachAnalyzer } from '../coach/coach-analyzer.js';
 import { evalOrder, gradesFor, lastMyMove, feedbackFor } from '../coach/coach-review.js';
-import { GRADE_LABEL } from '../analysis/classify.js';
+import { GRADE_LABEL, BAD_GRADES } from '../analysis/classify.js';
+import { loadOpenings } from '../analysis/openings.js';
 import { withAnalysis } from '../analysis/analysis-record.js';
 
 const FLIP_DELAY_MS = 350;
@@ -37,8 +40,9 @@ const EVAL_PREF = { local: 'showEvalBar', bot: 'showEvalBarBot', coach: 'showEva
 export function mount(container, { id }) {
   let disposed = false;
   let cleanup = null;
-  getGame(id)
-    .then((record) => {
+  // 오프닝 데이터는 코치의 '이론' 판정에 쓴다(불러오지 못해도 게임은 연다)
+  Promise.all([getGame(id), loadOpenings()])
+    .then(([record]) => {
       if (disposed) return;
       if (!record) return mountMissing(container);
       cleanup = mountGame(container, record);
@@ -88,7 +92,6 @@ function mountGame(container, initialRecord) {
       </div>
       <div data-moves></div>
     </aside>`;
-  root.prepend(createHomeLogo({ beforeLeave: leaveGame }));
   container.append(root);
 
   const $ = (sel) => root.querySelector(sel);
@@ -169,7 +172,7 @@ function mountGame(container, initialRecord) {
     const no = Math.floor(i / 2) + 1;
     $('[data-coach-move]').textContent = `${no}${session.history[i].color === 'white' ? '.' : '...'} ${fb.san}`;
     $('[data-coach-text]').textContent = fb.text ?? '';
-    $('[data-retry]').hidden = !(fb.grade === 'mistake' || fb.grade === 'blunder') || !canUndo();
+    $('[data-retry]').hidden = !BAD_GRADES.has(fb.grade) || !canUndo();
   }
 
   // 힌트: 1번째는 움직일 기물, 2번째는 최선의 수 화살표. 국면이 바뀌면 사라진다.
@@ -250,6 +253,10 @@ function mountGame(container, initialRecord) {
 
   // ----- 사람의 수 -----
   async function handleMove(from, to) {
+    if (session.isPromotion(from, to) && getPref('autoQueen')) {
+      session.move(from, to, 'q');
+      return;
+    }
     if (session.isPromotion(from, to)) {
       busy = true;
       render();
@@ -329,7 +336,7 @@ function mountGame(container, initialRecord) {
   }
 
   /**
-   * 홈 로고를 눌렀을 때. 대전 중이면 저장할지 묻는다.
+   * 사이드바로 다른 화면에 갈 때. 대전 중이면 저장할지 묻는다.
    * 네: 이미 저장된 그대로 나간다(홈의 이어하기). 아니요: 이 게임을 지우고 나간다.
    * @returns {Promise<boolean>} 홈으로 갈지
    */
@@ -375,8 +382,10 @@ function mountGame(container, initialRecord) {
     const caps = capturedPieces(session.history);
     const balance = materialBalance(session.fen);
     const ongoing = session.status === 'ongoing';
+    const profile = getProfile();
     const info = (color) => ({
-      ...playerParts(session, color),
+      ...playerParts(session, color, profile.nickname),
+      portrait: stripPortrait(session, color, profile.avatar),
       color,
       captured: caps[color],
       lead: color === 'white' ? balance : -balance,
@@ -490,11 +499,21 @@ function mountGame(container, initialRecord) {
   /** 코치가 평가한 값으로 evals·grades·정확도를 채운다(design.md 5장) */
   function withCoachEvals(r) {
     const evals = session.fens.map((fen, i) => getEval(fen) ?? r.evals[i] ?? null);
-    return withAnalysis(r, session.history, evals);
+    return withAnalysis(r, session.history, evals, session.fens);
   }
 
   const offRender = session.on(render);
   const offPersist = session.on(persist);
+  const offGuard = setLeaveGuard(leaveGame); // 사이드바로 나갈 때 저장할지 묻는다
+  window.addEventListener('profile-changed', renderStrips);
+
+  // 착수 소리: 수가 하나 늘었을 때만(무르기·되돌리기는 조용히)
+  let soundPlies = session.history.length;
+  const offSound = session.on(() => {
+    const n = session.history.length;
+    if (n === soundPlies + 1 && getPref('moveSound')) playMoveSound({ capture: Boolean(session.history[n - 1].captured) });
+    soundPlies = n;
+  });
 
   $('[data-undo]').addEventListener('click', doUndo);
   $('[data-redo]').addEventListener('click', doRedo);
@@ -535,6 +554,9 @@ function mountGame(container, initialRecord) {
     document.removeEventListener('keydown', onKey);
     offRender();
     offPersist();
+    offGuard();
+    offSound();
+    window.removeEventListener('profile-changed', renderStrips);
     board.destroy();
   };
 }

@@ -64,3 +64,13 @@ describe('games-repo', () => {
     expect(await listGames()).toHaveLength(2);
   });
 });
+
+describe('deleteAllGames', () => {
+  it('removes every record', async () => {
+    const { deleteAllGames } = await import('../../src/storage/games-repo.js');
+    await saveGame(rec('2026-12-01T00:00:00.000Z'));
+    await saveGame(rec('2026-12-02T00:00:00.000Z', { finished: true }));
+    await deleteAllGames();
+    expect(await listGames()).toEqual([]);
+  });
+});

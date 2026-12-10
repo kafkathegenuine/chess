@@ -50,3 +50,19 @@ describe('withAnalysis', () => {
     expect(r.analysis).toMatchObject({ state: 'complete', depth: 16, accuracy: null });
   });
 });
+
+describe('evalFromSearch', () => {
+  it('keeps the second candidate when the engine gave two lines', async () => {
+    const { evalFromSearch } = await import('../../src/analysis/analysis-record.js');
+    const res = {
+      bestmove: 'e2e4',
+      lines: [
+        { cp: 40, mate: null, pv: ['e2e4', 'e7e5'], depth: 16 },
+        { cp: 10, mate: null, pv: ['d2d4'], depth: 16 },
+      ],
+    };
+    expect(evalFromSearch(res)).toEqual({ cp: 40, mate: null, best: 'e2e4', pv: ['e2e4', 'e7e5'], depth: 16, second: { cp: 10, mate: null, move: 'd2d4' } });
+    expect(evalFromSearch({ bestmove: 'e2e4', lines: [res.lines[0]] }).second).toBeUndefined();
+    expect(evalFromSearch(null)).toBeNull();
+  });
+});

@@ -30,7 +30,7 @@ describe('createGameAnalyzer', () => {
     const a = createGameAnalyzer({ engine, depth: 16, save: async (r) => saved.push(r), onProgress: (p) => progress.push(p.done) });
     const out = await a.run(record);
     expect(engine.analyze).toHaveBeenCalledTimes(4); // 메이트 국면은 엔진 없이
-    expect(engine.analyze.mock.calls[0][0]).toEqual({ fen: buildPositions(record).positions[0].fen, depth: 16 });
+    expect(engine.analyze.mock.calls[0][0]).toEqual({ fen: buildPositions(record).positions[0].fen, depth: 16, multipv: 2 });
     expect(saved).toHaveLength(5);
     expect(progress).toEqual([1, 2, 3, 4, 5]);
     expect(out.analysis.state).toBe('complete');

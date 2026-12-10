@@ -9,6 +9,11 @@ const DEFAULTS = {
   showEvalBarCoach: true, // 코치 모드는 배우는 자리라 기본으로 켬
   botElo: 800,
   botColor: 'white', // 'white' | 'black' | 'random'
+  boardTheme: 'green', // ui/board-themes.js
+  showCoords: true,
+  moveSound: true,
+  autoQueen: false, // 폰 승격 때 묻지 않고 퀸
+  sidebarCollapsed: false, // 넓은 화면에서 사이드바를 접어 둠
 };
 
 /** @param {keyof typeof DEFAULTS} name */

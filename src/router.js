@@ -28,6 +28,33 @@ export function navigate(hash) {
   else location.hash = hash;
 }
 
+/**
+ * 화면을 떠나기 전 확인(대전 중인 게임). 화면이 등록하고, 해제 함수를 돌려받는다.
+ * guard()가 false를 돌려주면 이동하지 않는다.
+ */
+let leaveGuard = null;
+let guarding = false;
+export function setLeaveGuard(fn) {
+  leaveGuard = fn;
+  return () => {
+    if (leaveGuard === fn) leaveGuard = null;
+  };
+}
+
+/** 사이드바 등 앱 안의 이동. 지금 화면이면 아무것도 하지 않는다 */
+export async function go(hash) {
+  if (location.hash === hash || guarding) return;
+  if (leaveGuard) {
+    guarding = true;
+    try {
+      if (!(await leaveGuard())) return;
+    } finally {
+      guarding = false;
+    }
+  }
+  navigate(hash);
+}
+
 export function startRouter(container, routes, notFound) {
   let unmount = null;
   const render = () => {

@@ -54,7 +54,8 @@ describe('gradesFor / feedbackFor', () => {
   const get = (fen) => evals.get(fen) ?? null;
 
   it('grades every move whose two positions are known', () => {
-    expect(gradesFor(f, s.history, get)).toEqual(['best', 'best', 'best', 'mistake', 'mistake']);
+    // 흑의 a6가 실수였는데 백 a3로 이득을 돌려줬다: 놓친 수
+    expect(gradesFor(f, s.history, get)).toEqual(['best', 'best', 'best', 'mistake', 'miss']);
     expect(gradesFor(f, s.history, (fen) => (fen === f[5] ? null : get(fen))).at(-1)).toBeNull();
   });
 
@@ -62,8 +63,8 @@ describe('gradesFor / feedbackFor', () => {
     expect(feedbackFor(4, f, s.history, get)).toEqual({
       ply: 4,
       san: 'a3',
-      grade: 'mistake',
-      text: '폰을 잡을 수 있었어요: Nxe5',
+      grade: 'miss',
+      text: '상대의 실수를 살릴 기회를 놓쳤어요. 더 좋은 수: Nxe5',
       best: 'f3e5',
     });
     expect(feedbackFor(4, f, s.history, (fen) => (fen === f[5] ? null : get(fen)))).toEqual({ ply: 4, san: 'a3', grade: null });

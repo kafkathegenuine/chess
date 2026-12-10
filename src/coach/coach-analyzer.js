@@ -1,4 +1,4 @@
-import { terminalEval } from '../analysis/analysis-record.js';
+import { terminalEval, evalFromSearch, ANALYSIS_MULTIPV } from '../analysis/analysis-record.js';
 
 /**
  * 코치용 국면 평가기. 분석용 엔진으로 국면을 하나씩 평가해 FEN별로 기억한다.
@@ -33,13 +33,13 @@ export function createCoachAnalyzer({ engine, depth = 16, onUpdate, onError }) {
   function search(fen) {
     running = fen;
     engine
-      .analyze({ fen, depth })
+      .analyze({ fen, depth, multipv: ANALYSIS_MULTIPV })
       .then((res) => {
         running = null;
         if (stopped) return;
-        const line = res?.lines?.[0];
-        if (line) {
-          cache.set(fen, { cp: line.cp, mate: line.mate, best: res.bestmove ?? null, pv: line.pv ?? [], depth: line.depth });
+        const ev = evalFromSearch(res);
+        if (ev) {
+          cache.set(fen, ev);
           onUpdate(fen);
         }
         pump(); // 취소돼 결과가 없으면 같은 국면을 다시 시도한다

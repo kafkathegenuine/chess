@@ -25,7 +25,7 @@ describe('createCoachAnalyzer', () => {
     const coach = createCoachAnalyzer({ engine, depth: 16, onUpdate });
     coach.want([A, B]);
     expect(engine.calls.map((c) => c.fen)).toEqual([A]);
-    expect(engine.analyze).toHaveBeenCalledWith({ fen: A, depth: 16 });
+    expect(engine.analyze).toHaveBeenCalledWith({ fen: A, depth: 16, multipv: 2 });
     engine.calls[0].resolve(result(30, 'e2e4'));
     await tick();
     expect(coach.get(A)).toEqual({ cp: 30, mate: null, best: 'e2e4', pv: ['e2e4'], depth: 16 });

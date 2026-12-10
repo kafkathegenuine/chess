@@ -1,4 +1,5 @@
 import { Chessground } from 'chessground';
+import { getPref } from '../prefs.js';
 
 /**
  * chessground 래핑. 게임 규칙은 모르고, GameSession 상태를 그대로 그린다.
@@ -7,7 +8,7 @@ import { Chessground } from 'chessground';
  */
 export function createBoardView(el, { onMove }) {
   const cg = Chessground(el, {
-    coordinates: true,
+    coordinates: getPref('showCoords'),
     animation: { enabled: true, duration: 180 },
     highlight: { lastMove: true, check: true },
     premovable: { enabled: false },

@@ -1,5 +1,6 @@
 import { navigate } from '../router.js';
-import { createHomeLogo } from '../ui/home-logo.js';
+import { botPortrait, coachPortrait } from '../ui/portrait.js';
+import { coachFor } from '../coach/coaches.js';
 import { getPref, setPref } from '../prefs.js';
 import { startGame } from '../game-start.js';
 import { BOT_LEVELS } from '../bot/levels.js';
@@ -24,10 +25,9 @@ export function mount(container, { mode }) {
     <div class="setup-inner">
       <h1>${TITLE[mode]}</h1>
       <div class="option-row colors" role="radiogroup" aria-label="내 색" data-colors></div>
-      <div class="option-row levels" role="radiogroup" aria-label="봇 레이팅" data-levels></div>
+      <div class="option-row levels" role="radiogroup" aria-label="${mode === 'coach' ? '코치' : '봇 레이팅'}" data-levels></div>
       <button type="button" class="btn btn-primary btn-wide" data-start>시작</button>
     </div>`;
-  root.prepend(createHomeLogo());
   container.append(root);
 
   let color = getPref('botColor');
@@ -45,11 +45,7 @@ export function mount(container, { mode }) {
   );
   radioGroup(
     root.querySelector('[data-levels]'),
-    BOT_LEVELS.map((l) => ({
-      value: l.elo,
-      label: `${l.elo} ${LEVEL_NAMES[l.elo]}`,
-      html: `<strong>${l.elo}</strong><small>${LEVEL_NAMES[l.elo]}</small>`,
-    })),
+    BOT_LEVELS.map((l) => levelOption(mode, l.elo)),
     elo,
     (v) => {
       elo = v;
@@ -68,6 +64,23 @@ export function mount(container, { mode }) {
       btn.disabled = false;
     }
   });
+}
+
+/** 레벨 선택지: 봇은 기물 초상화와 레이팅, 코치는 모노그램 초상화와 이름 */
+function levelOption(mode, elo) {
+  if (mode === 'coach') {
+    const name = coachFor(elo).name;
+    return {
+      value: elo,
+      label: `${name} 코치 ${elo} ${LEVEL_NAMES[elo]}`,
+      html: `${coachPortrait(elo)}<strong class="option-name">${name}</strong><small>${elo} · ${LEVEL_NAMES[elo]}</small>`,
+    };
+  }
+  return {
+    value: elo,
+    label: `${elo} ${LEVEL_NAMES[elo]}`,
+    html: `${botPortrait(elo)}<strong>${elo}</strong><small>${LEVEL_NAMES[elo]}</small>`,
+  };
 }
 
 /**

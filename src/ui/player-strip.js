@@ -7,20 +7,24 @@ const ROLE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };
  */
 export function createPlayerStrip(el) {
   el.classList.add('player-strip');
-  el.innerHTML = `<span class="turn-dot" aria-hidden="true"></span><span class="player-name"></span><span class="player-sub"></span><span class="player-material"></span><div class="strip-end"></div>`;
+  el.innerHTML = `<span class="turn-dot" aria-hidden="true"></span><span class="player-portrait"></span><span class="player-name"></span><span class="player-sub"></span><span class="player-material"></span><div class="strip-end"></div>`;
   const nameEl = el.querySelector('.player-name');
   const subEl = el.querySelector('.player-sub');
+  const portraitEl = el.querySelector('.player-portrait');
   const material = el.querySelector('.player-material');
 
   return {
     /** 버튼 등을 넣을 오른쪽 끝 자리 */
     end: el.querySelector('.strip-end'),
     /**
-     * @param {{ name: string, sub?: string, color: 'white'|'black', captured: string[], lead: number,
+     * @param {{ name: string, sub?: string, portrait?: string, color: 'white'|'black', captured: string[], lead: number,
      *   toMove?: boolean, thinking?: boolean }} p
+     *   portrait: 초상화 HTML(ui/portrait.js), 없으면 비운다
      *   captured: 이 선수가 잡은 상대 기물 종류, lead: 이 선수가 앞선 점수(앞서지 않으면 0 이하)
      */
-    render({ name, sub = '', color, captured, lead, toMove = false, thinking = false }) {
+    render({ name, sub = '', portrait = '', color, captured, lead, toMove = false, thinking = false }) {
+      if (portraitEl.innerHTML !== portrait) portraitEl.innerHTML = portrait;
+      portraitEl.hidden = !portrait;
       el.classList.toggle('to-move', toMove);
       el.classList.toggle('thinking', thinking);
       nameEl.textContent = name;

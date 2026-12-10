@@ -1,5 +1,5 @@
 import { buildPositions } from '../core/replay.js';
-import { terminalEval, withAnalysis } from './analysis-record.js';
+import { terminalEval, withAnalysis, evalFromSearch, ANALYSIS_MULTIPV } from './analysis-record.js';
 
 /**
  * 저장된 게임 전체 분석 (design.md 4장).
@@ -14,7 +14,8 @@ export function createGameAnalyzer({ engine, depth = 16, save, onProgress }) {
   async function run(record) {
     const { history, positions } = buildPositions(record);
     const evals = positions.map((_, i) => record.evals?.[i] ?? null);
-    let current = withAnalysis(record, history, evals);
+    const fens = positions.map((p) => p.fen);
+    let current = withAnalysis(record, history, evals, fens);
     const total = evals.length;
     let done = evals.filter(Boolean).length;
 
@@ -24,17 +25,16 @@ export function createGameAnalyzer({ engine, depth = 16, save, onProgress }) {
       let ev = terminalEval(positions[i].fen);
       if (!ev) {
         searching = true;
-        const res = await engine.analyze({ fen: positions[i].fen, depth }).finally(() => {
+        const res = await engine.analyze({ fen: positions[i].fen, depth, multipv: ANALYSIS_MULTIPV }).finally(() => {
           searching = false;
         });
         if (stopped) return null;
-        const line = res?.lines?.[0];
-        if (!line) return null; // 다른 곳에서 엔진을 취소함: 저장된 데까지만
-        ev = { cp: line.cp, mate: line.mate, best: res.bestmove ?? null, pv: line.pv ?? [], depth: line.depth };
+        ev = evalFromSearch(res);
+        if (!ev) return null; // 다른 곳에서 엔진을 취소함: 저장된 데까지만
       }
       evals[i] = ev;
       done += 1;
-      current = withAnalysis(current, history, [...evals]);
+      current = withAnalysis(current, history, [...evals], fens);
       await save(current);
       onProgress?.({ done, total, record: current });
     }

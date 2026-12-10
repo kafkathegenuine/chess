@@ -1,4 +1,4 @@
-import { classifyMove } from '../analysis/classify.js';
+import { gradeMoves } from '../analysis/classify.js';
 import { explainMove } from '../analysis/explain.js';
 
 /**
@@ -31,18 +31,9 @@ export function evalOrder(fens, history, myColor) {
   return order;
 }
 
-function gradeAt(i, fens, history, getEval) {
-  return classifyMove({
-    before: getEval(fens[i]),
-    after: getEval(fens[i + 1]),
-    mover: history[i].color,
-    played: history[i].lan,
-  });
-}
-
-/** @returns {Array<string|null>} 수마다 등급, 평가가 모자라면 null */
+/** @returns {Array<string|null>} 수마다 등급, 평가가 모자라면 null (코치 게임은 표준 시작 국면) */
 export function gradesFor(fens, history, getEval) {
-  return history.map((_, i) => gradeAt(i, fens, history, getEval));
+  return gradeMoves(history, fens.map(getEval), fens);
 }
 
 /**
@@ -51,7 +42,7 @@ export function gradesFor(fens, history, getEval) {
  */
 export function feedbackFor(i, fens, history, getEval) {
   const move = history[i];
-  const grade = gradeAt(i, fens, history, getEval);
+  const grade = gradesFor(fens.slice(0, i + 2), history.slice(0, i + 1), getEval)[i]; // 앞 수까지만 보면 된다
   if (!grade) return { ply: i, san: move.san, grade: null };
   const before = getEval(fens[i]);
   const text = explainMove({
@@ -63,5 +54,5 @@ export function feedbackFor(i, fens, history, getEval) {
     before,
     after: getEval(fens[i + 1]),
   });
-  return { ply: i, san: move.san, grade, text, best: before.best };
+  return { ply: i, san: move.san, grade, text, best: before?.best ?? null };
 }

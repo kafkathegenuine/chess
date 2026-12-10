@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { classifyMove, winFor, GRADE_LABEL } from '../../src/analysis/classify.js';
+import { classifyMove, gradeMoves, winFor, GRADES, GRADE_LABEL } from '../../src/analysis/classify.js';
+import { setOpeningData, positionKey } from '../../src/analysis/openings.js';
+import { GameSession } from '../../src/core/game-session.js';
+import { Chess } from 'chess.js';
 
 // 백 승률 w(0~100)가 되는 센티폰 (winPercent의 역함수)
 const cpFor = (w) => Math.round(-Math.log(2 / ((w - 50) / 50 + 1) - 1) / 0.00368208);
@@ -19,10 +22,12 @@ describe('classifyMove', () => {
     classifyMove({ before: ev(0, 'e2e4'), after: ev(cpFor(50 - lossWhite)), mover: 'white', played });
 
   it('grades by the mover’s win-chance loss', () => {
-    expect(grade(1)).toBe('best');
-    expect(grade(3)).toBe('good');
+    expect(grade(0.5)).toBe('best');
+    expect(grade(2)).toBe('excellent');
+    expect(grade(4)).toBe('good');
     expect(grade(7)).toBe('inaccuracy');
     expect(grade(12)).toBe('mistake');
+    expect(grade(17)).toBe('mistake');
     expect(grade(30)).toBe('blunder');
   });
 
@@ -39,7 +44,7 @@ describe('classifyMove', () => {
 
   it('treats a missed mate that still wins easily as best or good', () => {
     const g = classifyMove({ before: { cp: null, mate: 3, best: 'd1d8' }, after: ev(1200), mover: 'white', played: 'h2h3' });
-    expect(['best', 'good']).toContain(g);
+    expect(['best', 'excellent', 'good']).toContain(g);
   });
 
   it('returns null when an eval is missing', () => {
@@ -48,6 +53,66 @@ describe('classifyMove', () => {
   });
 
   it('has a Korean label for every grade', () => {
-    expect(GRADE_LABEL).toEqual({ best: '최선', good: '좋음', inaccuracy: '부정확', mistake: '실수', blunder: '블런더' });
+    expect(Object.keys(GRADE_LABEL)).toEqual(GRADES);
+    expect(GRADE_LABEL.best).toBe('최고');
+    expect(GRADE_LABEL.miss).toBe('놓친 수');
+  });
+
+  it('calls a best move that gives up a piece brilliant', () => {
+    // 룩을 c4로: d5 폰이 공짜로 잡을 수 있다
+    const fenBefore = '4k3/8/8/3p4/8/8/8/2R1K3 w - - 0 1';
+    const fenAfter = '4k3/8/8/3p4/2R5/8/8/4K3 b - - 1 1';
+    const p = { before: ev(300, 'c1c4'), after: ev(300), mover: 'white', played: 'c1c4', fenBefore, fenAfter };
+    expect(classifyMove(p)).toBe('brilliant');
+    expect(classifyMove({ ...p, before: ev(-300, 'c1c4'), after: ev(-300) })).toBe('best'); // 지는 국면이면 아니다
+  });
+
+  it('calls the only good move great', () => {
+    const only = { ...ev(100, 'd1h5'), second: { cp: -250, mate: null, move: 'a2a3' } }; // 다른 수는 크게 나빠짐
+    expect(classifyMove({ before: only, after: ev(100), mover: 'white', played: 'd1h5' })).toBe('great');
+    const many = { ...ev(100, 'd1h5'), second: { cp: 80, mate: null, move: 'a2a3' } }; // 비슷한 대안이 있음
+    expect(classifyMove({ before: many, after: ev(100), mover: 'white', played: 'd1h5' })).toBe('best');
+    expect(classifyMove({ before: ev(100, 'd1h5'), after: ev(100), mover: 'white', played: 'd1h5' })).toBe('best'); // 후보 정보 없음
+    expect(classifyMove({ before: only, after: ev(100), mover: 'white', played: 'd1h5', recapture: true })).toBe('best'); // 되잡기
+  });
+
+  it('counts a piece left hanging as a sacrifice for brilliant', () => {
+    // h8 룩이 이미 f7 나이트에게 잡힐 수 있는데 지키지 않고 d5
+    const fenBefore = 'r1b1kb1r/ppppqNpp/2n2n2/4p3/2B1P3/8/PPPP1PPP/RNBQK2R b KQkq - 0 5';
+    const fenAfter = 'r1b1kb1r/ppp1qNpp/2n2n2/3pp3/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq d6 0 6';
+    const p = { before: ev(0, 'd7d5'), after: ev(0), mover: 'black', played: 'd7d5', fenBefore, fenAfter, prevTo: 'f7' };
+    expect(classifyMove(p)).toBe('brilliant');
+    // 상대가 방금 움직인 기물이 노린 게 아니면(예전부터·디스커버드) 희생이 아니다
+    expect(classifyMove({ ...p, prevTo: 'a2' })).toBe('best');
+  });
+
+  it('calls failing to punish the opponent’s error a miss', () => {
+    const prev = { before: ev(0), after: ev(300) }; // 흑이 크게 실수함
+    expect(classifyMove({ before: ev(300, 'd1h5'), after: ev(10), mover: 'white', played: 'a2a3', prev })).toBe('miss');
+    // 상대 실수 전보다 훨씬 나빠졌으면 그냥 블런더
+    expect(classifyMove({ before: ev(300, 'd1h5'), after: ev(-400), mover: 'white', played: 'a2a3', prev })).toBe('blunder');
+  });
+
+  it('marks book moves even before the engine has spoken', () => {
+    expect(classifyMove({ before: null, after: null, mover: 'white', played: 'e2e4', book: true })).toBe('book');
+  });
+});
+
+describe('gradeMoves', () => {
+  it('stops calling moves book once the game leaves the opening list', () => {
+    const s = new GameSession();
+    const c = new Chess();
+    for (const san of ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5', 'a6', 'Nf3']) {
+      const m = c.move(san);
+      s.move(m.from, m.to);
+    }
+    const fens = s.fens;
+    // 1~7번째 국면과 (일부러) 마지막 Nf3 뒤 국면을 정석에 넣는다: ...a6에서 벗어났으니 마지막 수도 이론이 아니다
+    setOpeningData({ book: [1, 2, 3, 4, 5, 6, 7, 9].map((i) => positionKey(fens[i]).toString(36)).join(',') });
+    const evals = fens.map(() => ev(20, 'x'));
+    // 처음 6반수는 이론이어도 엔진 등급, 7번째(4.Ng5)부터 이론
+    expect(gradeMoves(s.history, evals, fens)).toEqual(['best', 'best', 'best', 'best', 'best', 'best', 'book', 'best', 'best']);
+    expect(gradeMoves(s.history, evals, fens, { standardStart: false })[6]).not.toBe('book');
+    setOpeningData({});
   });
 });

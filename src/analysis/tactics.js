@@ -48,3 +48,40 @@ export function captureOf(fen, uci) {
 export function uciToSan(fen, uci) {
   return tryMove(fen, uci)?.san ?? null;
 }
+
+/**
+ * 이 수로 새로 걸린 mover 쪽 기물 (맞교환으로 잡은 기물이 더 비싸거나 같으면 옮긴 기물은 빼고)
+ * @returns 비싼 기물부터
+ */
+export function newlyHanging({ fenBefore, fenAfter, mover, played }) {
+  const before = new Set(hangingPieces(fenBefore, mover).map((h) => h.square + h.type));
+  const captured = captureOf(fenBefore, played);
+  const to = played.slice(2, 4);
+  return hangingPieces(fenAfter, mover).filter((h) => {
+    if (before.has(h.square + h.type)) return false;
+    if (h.square === to && captured && PIECE_VALUE[captured] >= PIECE_VALUE[h.type]) return false;
+    return true;
+  });
+}
+
+/**
+ * 희생: 이 수 뒤에 폰보다 비싼 기물(나이트 이상)이 상대에게 잡힐 수 있다. '탁월' 판정에 쓴다.
+ * 두 가지:
+ *   - 이 수로 새로 걸린 기물 (newlyHanging)
+ *   - 상대가 방금 움직인 기물(prevTo 칸)이 직접 노린 기물을 지키지 않고 내줌 (예: 프라이드 리버의 ...d5로 h8 룩)
+ * 그 전부터 걸려 있던 기물이나, 길이 열려서 걸린 기물(디스커버드)을 내버려 두는 것은 치지 않는다.
+ * 방금 잡은 기물보다 싸거나 같은 기물이 다시 잡히는 것(맞교환)과 체크를 피하는 수도 뺀다.
+ * @param {{ fenBefore, fenAfter, mover, played, prevTo?: string }} p prevTo: 상대 직전 수가 도착한 칸
+ */
+export function isSacrifice({ fenBefore, fenAfter, mover, played, prevTo }) {
+  if (new Chess(fenBefore).inCheck()) return false;
+  const big = (h) => PIECE_VALUE[h.type] >= 3;
+  if (newlyHanging({ fenBefore, fenAfter, mover, played }).some(big)) return true;
+  if (!prevTo) return false;
+  const after = new Chess(fenAfter);
+  const them = SIDE[mover] === 'w' ? 'b' : 'w';
+  const wasHanging = new Set(hangingPieces(fenBefore, mover).map((h) => h.square + h.type));
+  return hangingPieces(fenAfter, mover).some(
+    (h) => big(h) && wasHanging.has(h.square + h.type) && after.attackers(h.square, them).includes(prevTo),
+  );
+}

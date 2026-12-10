@@ -15,7 +15,8 @@ function lastMove(sans, fen) {
 
 describe('explainMove', () => {
   it('praises best and good moves briefly', () => {
-    expect(explainMove({ grade: 'best' })).toBe('최선의 수예요.');
+    expect(explainMove({ grade: 'best' })).toBe('최고의 수예요.');
+    expect(explainMove({ grade: 'book' })).toBe('정석(이론)에 있는 수예요.');
     expect(explainMove({ grade: 'good' })).toBe('좋은 수예요.');
   });
 

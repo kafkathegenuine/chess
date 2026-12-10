@@ -8,19 +8,24 @@ import { icon } from './icons.js';
  *   checked가 boolean이면 켜고 끄는 항목(누르면 onSelect(!checked), 메뉴는 열린 채로 둔다)
  * @param {HTMLElement} host 버튼을 넣을 요소
  * @param {() => Array<object>} getItems
- * @param {{ placement?: 'up'|'down', align?: 'left'|'right', label?: string }} opts
+ * @param {{ placement?: 'up'|'down', align?: 'left'|'right', label?: string, trigger?: string, triggerClass?: string }} opts
+ *   trigger: ⋯ 대신 버튼 안에 넣을 HTML (예: 프로필)
  */
-export function createMenu(host, getItems, { placement = 'up', align = 'right', label = '메뉴' } = {}) {
+export function createMenu(
+  host,
+  getItems,
+  { placement = 'up', align = 'right', label = '메뉴', trigger = null, triggerClass = 'icon-btn' } = {},
+) {
   const wrap = document.createElement('div');
   wrap.className = 'menu';
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = 'icon-btn';
+  btn.className = triggerClass;
   btn.title = label;
   btn.setAttribute('aria-label', label);
   btn.setAttribute('aria-haspopup', 'menu');
   btn.setAttribute('aria-expanded', 'false');
-  btn.innerHTML = icon('more');
+  btn.innerHTML = trigger ?? icon('more');
   const pop = document.createElement('div');
   pop.className = `menu-pop ${placement} ${align}`;
   pop.setAttribute('role', 'menu');
@@ -91,6 +96,7 @@ export function createMenu(host, getItems, { placement = 'up', align = 'right', 
   btn.addEventListener('click', () => (pop.hidden ? open() : close()));
 
   return {
+    button: btn,
     close,
     get isOpen() {
       return !pop.hidden;

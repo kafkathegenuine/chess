@@ -1,0 +1,139 @@
+import { getPref, setPref } from '../prefs.js';
+import { listGames, importGames, deleteAllGames } from '../storage/games-repo.js';
+import { exportPgns, parsePgns } from '../core/pgn.js';
+import { confirmDialog, alertDialog } from '../ui/dialog.js';
+import { downloadText, datedFilename } from '../ui/download.js';
+import { BOARD_THEMES, applyBoardTheme } from '../ui/board-themes.js';
+import { icon } from '../ui/icons.js';
+
+const SWITCHES = {
+  play: [
+    ['moveSound', '착수 소리'],
+    ['autoQueen', '폰 승격 시 퀸 자동 선택'],
+  ],
+  eval: [
+    ['showEvalBarBot', '봇 대전'],
+    ['showEvalBarCoach', '코치 대전'],
+    ['showEvalBar', '로컬 대전·복기'],
+  ],
+};
+
+export function mount(container) {
+  const root = document.createElement('main');
+  root.className = 'settings';
+  root.innerHTML = `
+    <div class="settings-inner">
+      <h1>설정</h1>
+      <section>
+        <h2>보드</h2>
+        <div class="set-row"><span>보드 색</span><div class="swatches" role="radiogroup" aria-label="보드 색" data-themes></div></div>
+        <div data-board-switches></div>
+      </section>
+      <section>
+        <h2>플레이</h2>
+        <div data-play-switches></div>
+      </section>
+      <section>
+        <h2>형세 막대 기본값</h2>
+        <div data-eval-switches></div>
+      </section>
+      <section>
+        <h2>데이터</h2>
+        <div class="set-actions">
+          <button type="button" class="btn" data-import>${icon('upload', 18)}PGN 가져오기</button>
+          <button type="button" class="btn" data-export>${icon('download', 18)}모두 내보내기</button>
+          <button type="button" class="btn btn-danger" data-clear>${icon('trash', 18)}기록 전체 삭제</button>
+        </div>
+        <input type="file" accept=".pgn,text/plain" multiple hidden data-file>
+      </section>
+    </div>`;
+  container.append(root);
+  const $ = (sel) => root.querySelector(sel);
+
+  // ----- 보드 색 -----
+  function renderThemes() {
+    const current = getPref('boardTheme');
+    const wrap = $('[data-themes]');
+    wrap.replaceChildren();
+    for (const t of BOARD_THEMES) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'swatch';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(t.id === current));
+      b.setAttribute('aria-label', t.name);
+      b.title = t.name;
+      b.style.setProperty('--l', t.light);
+      b.style.setProperty('--d', t.dark);
+      b.addEventListener('click', () => {
+        setPref('boardTheme', t.id);
+        applyBoardTheme(t.id);
+        renderThemes();
+      });
+      wrap.append(b);
+    }
+  }
+
+  // ----- 켜고 끄는 항목 -----
+  function switchRow(pref, label) {
+    const row = document.createElement('label');
+    row.className = 'set-row';
+    row.innerHTML = `<span></span><button type="button" role="switch" class="switch-btn"><span class="switch" aria-hidden="true"></span></button>`;
+    row.querySelector('span').textContent = label;
+    const btn = row.querySelector('button');
+    const paint = () => {
+      const on = Boolean(getPref(pref));
+      btn.setAttribute('aria-checked', String(on));
+      btn.firstElementChild.classList.toggle('on', on);
+    };
+    btn.addEventListener('click', () => {
+      setPref(pref, !getPref(pref));
+      paint();
+    });
+    paint();
+    return row;
+  }
+  $('[data-board-switches]').append(switchRow('showCoords', '좌표 표시'));
+  $('[data-play-switches]').append(...SWITCHES.play.map(([p, l]) => switchRow(p, l)));
+  $('[data-eval-switches]').append(...SWITCHES.eval.map(([p, l]) => switchRow(p, l)));
+
+  // ----- 데이터 -----
+  $('[data-import]').addEventListener('click', () => $('[data-file]').click());
+  $('[data-file]').addEventListener('change', async (e) => {
+    const files = [...e.target.files];
+    e.target.value = '';
+    if (!files.length) return;
+    let records = [];
+    let failed = 0;
+    for (const f of files) {
+      const r = parsePgns(await f.text());
+      records = records.concat(r.records);
+      failed += r.failed;
+    }
+    const { added, skipped } = await importGames(records);
+    const parts = [`${added}개를 가져왔어요.`];
+    if (skipped) parts.push(`이미 있는 ${skipped}개는 건너뛰었어요.`);
+    if (failed) parts.push(`읽지 못한 게임 ${failed}개가 있어요.`);
+    await alertDialog({ title: 'PGN 가져오기', message: parts.join(' ') });
+  });
+
+  $('[data-export]').addEventListener('click', async () => {
+    const games = await listGames();
+    if (!games.length) return alertDialog({ title: '내보낼 게임이 없어요' });
+    // 오래된 게임부터 쓰면 파일을 읽을 때 시간 순서가 자연스럽다
+    downloadText(datedFilename('chess-games'), exportPgns(games.reverse()));
+  });
+
+  $('[data-clear]').addEventListener('click', async () => {
+    const ok = await confirmDialog({
+      title: '기록을 모두 삭제할까요?',
+      message: '진행 중인 게임을 포함해 모든 게임이 지워지고, 되돌릴 수 없어요.',
+      okText: '모두 삭제',
+    });
+    if (!ok) return;
+    await deleteAllGames();
+    await alertDialog({ title: '기록을 모두 삭제했어요' });
+  });
+
+  renderThemes();
+}

@@ -1,9 +1,15 @@
 import { openDb } from './db.js';
 
+/** 기록이 바뀌면 알린다(사이드바 목록 갱신용). 테스트(node)에는 window가 없다 */
+function notifyChanged() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('games-changed'));
+}
+
 /** 저장하면서 updatedAt을 찍는다. @returns 저장한 기록 */
 export async function saveGame(record) {
   const saved = { ...record, updatedAt: new Date().toISOString() };
   await (await openDb()).put('games', saved);
+  notifyChanged();
   return saved;
 }
 
@@ -27,6 +33,12 @@ export async function getOngoingGame() {
 
 export async function deleteGame(id) {
   await (await openDb()).delete('games', id);
+  notifyChanged();
+}
+
+export async function deleteAllGames() {
+  await (await openDb()).clear('games');
+  notifyChanged();
 }
 
 /** 같은 id가 이미 있으면 건너뛴다. @returns {{ added: number, skipped: number }} */
@@ -43,5 +55,6 @@ export async function importGames(records) {
     }
   }
   await tx.done;
+  notifyChanged();
   return { added, skipped };
 }

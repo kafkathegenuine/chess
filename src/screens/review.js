@@ -1,7 +1,8 @@
 import { isTyping } from '../ui/keys.js';
-import { getGame, saveGame } from '../storage/games-repo.js';
+import { getGame, saveGame, deleteGame } from '../storage/games-repo.js';
 import { createGameAnalyzer } from '../analysis/game-analyzer.js';
-import { GRADE_LABEL } from '../analysis/classify.js';
+import { GRADE_LABEL, gradeMoves } from '../analysis/classify.js';
+import { loadOpenings, openingName } from '../analysis/openings.js';
 import { feedbackFor } from '../coach/coach-review.js';
 import { showToast } from '../ui/toast.js';
 import { buildPositions } from '../core/replay.js';
@@ -16,7 +17,9 @@ import { createPlayerStrip } from '../ui/player-strip.js';
 import { createMenu } from '../ui/menu.js';
 import { icon, iconButton } from '../ui/icons.js';
 import { downloadText } from '../ui/download.js';
-import { createHomeLogo } from '../ui/home-logo.js';
+import { confirmDialog } from '../ui/dialog.js';
+import { stripPortrait } from '../ui/portrait.js';
+import { getProfile } from '../profile.js';
 import { navigate } from '../router.js';
 import { getPref, setPref } from '../prefs.js';
 import { playerParts, TERMINATION_LABEL, resultTitle, myOutcome, formatDateTime } from '../ui/labels.js';
@@ -28,8 +31,8 @@ const ANALYSIS_DEPTH = 16;
 export function mount(container, { id, from }) {
   let disposed = false;
   let cleanup = null;
-  getGame(id)
-    .then((record) => {
+  Promise.all([getGame(id), loadOpenings()])
+    .then(([record]) => {
       if (disposed) return;
       if (!record) return mountMissing(container);
       cleanup = mountReview(container, record, { fromGame: from === 'game' });
@@ -48,21 +51,26 @@ function mountReview(container, initialRecord, { fromGame }) {
   let record = initialRecord;
   const { history, positions } = buildPositions(record);
   const fens = positions.map((p) => p.fen);
+  // 등급은 저장된 평가에서 다시 매긴다: 예전 기준으로 분석한 게임도 지금 등급(이론·탁월 등)으로 보인다
+  record = {
+    ...record,
+    grades: gradeMoves(history, positions.map((_, i) => record.evals?.[i] ?? null), fens, { standardStart: !record.startFen }),
+  };
   let analyzer = null; // 분석 중이면 game-analyzer
   let progress = null; // { done, total }
   let showBest = getPref('showBestArrow');
   const last = positions.length - 1;
   let ply = last;
   let showEval = getPref('showEvalBar');
+  let deleted = false;
 
-  // 게임 화면에서 왔으면 게임으로, 아니면 대전기록으로 돌아간다
-  const backHref = fromGame ? `#/game/${record.id}` : '#/history';
-  const backLabel = fromGame ? '게임으로' : '대전기록';
+  // 게임 화면에서 왔으면 게임으로 돌아가는 화살표를 둔다(기록은 사이드바에 있다)
+  const backHref = `#/game/${record.id}`;
 
   const root = document.createElement('main');
   root.className = 'play review';
   root.innerHTML = `
-    <a class="icon-btn top-back beside-logo" href="${backHref}" title="${backLabel}" aria-label="${backLabel}">${icon('back')}</a>
+    ${fromGame ? `<a class="icon-btn top-back" href="${backHref}" title="게임으로" aria-label="게임으로">${icon('back')}</a>` : ''}
     <div class="table" data-table>
       <div class="strip-top" data-strip-top></div>
       <div data-eval></div>
@@ -73,6 +81,7 @@ function mountReview(container, initialRecord, { fromGame }) {
       <div class="game-result">
         <strong data-result-title></strong>
         <span data-result-sub></span>
+        <span class="opening" data-opening hidden></span>
       </div>
       <div class="analysis" data-analysis></div>
       <div class="coach-card" data-card hidden>
@@ -81,7 +90,6 @@ function mountReview(container, initialRecord, { fromGame }) {
       </div>
       <div data-moves></div>
     </aside>`;
-  root.prepend(createHomeLogo());
   container.append(root);
 
   const $ = (sel) => root.querySelector(sel);
@@ -89,6 +97,11 @@ function mountReview(container, initialRecord, { fromGame }) {
   $('[data-result-title]').textContent = outcome ?? resultTitle(record);
   const term = record.termination ? `${TERMINATION_LABEL[record.termination]}, ` : '';
   $('[data-result-sub]').textContent = `${term}${formatDateTime(record.createdAt)}`;
+  const opening = record.startFen ? null : openingName(fens);
+  if (opening) {
+    $('[data-opening]').textContent = opening;
+    $('[data-opening]').hidden = false;
+  }
 
   const board = createBoardView($('[data-board]'), { onMove: () => {} });
   const moveList = createMoveList($('[data-moves]'));
@@ -126,7 +139,8 @@ function mountReview(container, initialRecord, { fromGame }) {
     },
     { label: 'PGN 내보내기', icon: 'download', onSelect: exportGame },
     { separator: true },
-    { label: backLabel === '게임으로' ? '게임으로 돌아가기' : '대전기록으로', icon: 'exit', onSelect: () => navigate(backHref) },
+    fromGame && { label: '게임으로 돌아가기', icon: 'exit', onSelect: () => navigate(backHref) },
+    { label: '이 게임 삭제', icon: 'trash', onSelect: removeGame },
   ]);
 
   function renderStrips() {
@@ -134,7 +148,8 @@ function mountReview(container, initialRecord, { fromGame }) {
     const caps = capturedPieces(history.slice(0, ply));
     const balance = materialBalance(pos.fen);
     const info = (color) => ({
-      ...playerParts(record, color),
+      ...playerParts(record, color, getProfile().nickname),
+      portrait: stripPortrait(record, color, getProfile().avatar),
       color,
       captured: caps[color],
       lead: color === 'white' ? balance : -balance,
@@ -226,7 +241,7 @@ function mountReview(container, initialRecord, { fromGame }) {
     const a = createGameAnalyzer({
       engine: getAnalysisEngine(),
       depth: ANALYSIS_DEPTH,
-      save: saveGame,
+      save: (r) => (deleted ? Promise.resolve(r) : saveGame(r)), // 삭제한 뒤에는 다시 저장하지 않는다
       onProgress: (p) => {
         if (analyzer !== a) return;
         record = p.record;
@@ -285,6 +300,16 @@ function mountReview(container, initialRecord, { fromGame }) {
     renderStrips();
   }
 
+  async function removeGame() {
+    const ok = await confirmDialog({ title: '이 게임을 삭제할까요?', message: '삭제하면 되돌릴 수 없어요.', okText: '삭제' });
+    if (!ok) return;
+    deleted = true;
+    analyzer?.stop();
+    analyzer = null;
+    await deleteGame(record.id);
+    navigate('#/');
+  }
+
   function exportGame() {
     const date = formatDateTime(record.createdAt).slice(0, 10).replaceAll('.', '-');
     downloadText(`chess-${date}-${record.id.slice(0, 8)}.pgn`, exportPgn(record));
@@ -325,7 +350,7 @@ function mountMissing(container) {
     <div class="home-inner">
       <h1>게임을 찾을 수 없어요</h1>
       <p class="muted">삭제되었거나 없는 게임이에요.</p>
-      <a class="btn btn-primary" href="#/history">대전기록으로</a>
+      <a class="btn btn-primary" href="#/">새 게임</a>
     </div>`;
   container.append(root);
 }

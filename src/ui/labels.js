@@ -1,3 +1,5 @@
+import { coachFor } from '../coach/coaches.js';
+
 export const COLOR_LABEL = { white: '백', black: '흑' };
 
 export const MODE_LABEL = { local: '로컬', bot: '봇', coach: '코치', imported: '가져온 게임' };
@@ -40,11 +42,39 @@ export function myOutcome(g) {
   return null;
 }
 
+/** 상대 이름: 봇은 "봇", 코치는 코치 이름 */
+export function opponentName(g) {
+  if (g.mode === 'coach') return coachFor(g.botElo)?.name ?? '코치';
+  return '봇';
+}
+
 /** 선수 줄용: 이름과 보조 표시(봇·코치 레이팅) */
-export function playerParts(g, color) {
+export function playerParts(g, color, nickname = '나') {
   if (!g.myColor || g.mode === 'local' || g.mode === 'imported') return { name: COLOR_LABEL[color], sub: '' };
-  if (color === g.myColor) return { name: '나', sub: '' };
-  return { name: '봇', sub: g.botElo ? String(g.botElo) : '' }; // 코치 모드도 상대는 봇
+  if (color === g.myColor) return { name: nickname, sub: '' };
+  return { name: opponentName(g), sub: g.botElo ? String(g.botElo) : '' };
+}
+
+/** 사이드바 기록 줄의 대진: "봇 800 vs 닉네임", "다온 vs 닉네임", "백 vs 흑" */
+export function matchLabel(g, nickname) {
+  if (g.mode === 'local') return '백 vs 흑';
+  if (g.mode === 'imported' || !g.myColor) return '가져온 게임';
+  const opp = g.mode === 'bot' && g.botElo ? `봇 ${g.botElo}` : opponentName(g);
+  return `${opp} vs ${nickname}`;
+}
+
+/**
+ * 사이드바 기록 줄의 짧은 결과와 색 구분
+ * @returns {{ text: string, tone: 'win'|'loss'|'draw'|'muted' }}
+ */
+export function shortOutcome(g) {
+  if (g.status === 'ongoing') return { text: '진행 중', tone: 'muted' };
+  if (g.termination === 'abandoned' || g.result === '*') return { text: '중단', tone: 'muted' };
+  const mine = myOutcome(g);
+  if (mine === '승리') return { text: '승', tone: 'win' };
+  if (mine === '패배') return { text: '패', tone: 'loss' };
+  if (g.result === '1/2-1/2') return { text: '무', tone: 'draw' };
+  return { text: g.result === '1-0' ? '백 승' : '흑 승', tone: 'draw' };
 }
 
 /** 반수(ply) 개수 → 기보 번호 기준 수 (e4 e5 = 1수) */

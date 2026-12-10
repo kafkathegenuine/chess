@@ -1,5 +1,4 @@
-import { hangingPieces, captureOf, uciToSan } from './tactics.js';
-import { PIECE_VALUE } from '../core/material.js';
+import { newlyHanging, captureOf, uciToSan } from './tactics.js';
 
 /**
  * 코치 설명: 템플릿 문장 하나. 우선순위대로 처음 맞는 것을 쓴다 (design.md 4장).
@@ -21,31 +20,24 @@ function mateFor(ev, color) {
   return color === 'white' ? ev.mate : -ev.mate;
 }
 
-/** 이 수로 새로 걸린 기물 (맞교환으로 잡은 기물이 더 비싸거나 같으면 옮긴 기물은 빼고) */
-function newlyHanging({ fenBefore, fenAfter, mover, played }) {
-  const before = new Set(hangingPieces(fenBefore, mover).map((h) => h.square + h.type));
-  const captured = captureOf(fenBefore, played);
-  const to = played.slice(2, 4);
-  return hangingPieces(fenAfter, mover).filter((h) => {
-    if (before.has(h.square + h.type)) return false;
-    if (h.square === to && captured && PIECE_VALUE[captured] >= PIECE_VALUE[h.type]) return false;
-    return true;
-  });
-}
-
 /**
  * @param {{
- *   grade: 'best'|'good'|'inaccuracy'|'mistake'|'blunder',
+ *   grade: classify.js의 GRADES 중 하나,
  *   mover?: 'white'|'black', fenBefore?: string|null, fenAfter?: string, played?: string,
  *   before?: { cp, mate, best }, after?: { cp, mate },
  * }} p played·before.best는 UCI
  * @returns {string}
  */
 export function explainMove({ grade, mover, fenBefore, fenAfter, played, before, after }) {
-  if (grade === 'best') return '최선의 수예요.';
+  if (grade === 'book') return '정석(이론)에 있는 수예요.';
+  if (grade === 'brilliant') return '탁월한 수예요! 기물을 내주고 더 큰 것을 노려요.';
+  if (grade === 'great') return '상대의 실수를 바로 응징한 수예요.';
+  if (grade === 'best') return '최고의 수예요.';
+  if (grade === 'excellent') return '훌륭한 수예요.';
   if (grade === 'good') return '좋은 수예요.';
 
   const bestSan = fenBefore && before?.best ? uciToSan(fenBefore, before.best) : null;
+  if (grade === 'miss') return bestSan ? `상대의 실수를 살릴 기회를 놓쳤어요. 더 좋은 수: ${bestSan}` : '상대의 실수를 살릴 기회를 놓쳤어요.';
   if (!bestSan) return '더 좋은 수가 있었어요.';
   const better = `더 좋은 수: ${bestSan}`;
 

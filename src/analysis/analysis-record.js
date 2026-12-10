@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js';
-import { classifyMove, winFor } from './classify.js';
+import { gradeMoves, winFor } from './classify.js';
 
 /**
  * 기록의 평가값(evals)에서 등급·정확도·분석 상태를 만든다. 코치 모드와 게임 분석이 함께 쓴다.
@@ -23,16 +23,32 @@ export function terminalEval(fen) {
 
 const round1 = (x) => Math.round(x * 10) / 10;
 
+/** 분석·코치가 엔진에 요청하는 후보 수 개수: 두 번째 후보로 '매우 좋음'(버티는 수가 하나뿐)을 판정한다 */
+export const ANALYSIS_MULTIPV = 2;
+
+/**
+ * 엔진 탐색 결과 → 저장할 평가값(백 기준).
+ * second: 두 번째 후보 { cp, mate, move } (후보가 하나뿐이면 없음)
+ * @returns {object|null} 결과가 없으면(취소) null
+ */
+export function evalFromSearch(res) {
+  const line = res?.lines?.[0];
+  if (!line) return null;
+  const ev = { cp: line.cp, mate: line.mate, best: res.bestmove ?? null, pv: line.pv ?? [], depth: line.depth };
+  const alt = res.lines[1];
+  if (alt?.pv?.length) ev.second = { cp: alt.cp, mate: alt.mate, move: alt.pv[0] };
+  return ev;
+}
+
 /**
  * @param {object} record
  * @param {Array<{ color, lan }>} history 수 목록
  * @param {Array<object|null>} evals 국면별 평가(길이 = 수 + 1)
+ * @param {string[]} [fens] 국면 목록(길이 = 수 + 1). 있으면 이론·탁월까지 판정한다
  * @returns {object} evals·grades·analysis를 채운 새 기록
  */
-export function withAnalysis(record, history, evals) {
-  const grades = history.map((m, i) =>
-    classifyMove({ before: evals[i], after: evals[i + 1], mover: m.color, played: m.lan }),
-  );
+export function withAnalysis(record, history, evals, fens = null) {
+  const grades = gradeMoves(history, evals, fens, { standardStart: !record.startFen });
   const known = evals.filter(Boolean);
   const state = known.length === evals.length ? 'complete' : known.length ? 'partial' : 'none';
   const depths = known.map((e) => e.depth).filter((d) => d > 0);
