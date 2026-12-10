@@ -73,8 +73,23 @@ button { font: inherit; color: inherit; }
 .icon-btn:hover:not(:disabled) { color: var(--text); background: var(--line); }
 .icon-btn:disabled { opacity: 0.3; cursor: default; }
 
-/* 화면 왼쪽 위의 뒤로 가기 */
+/* 화면 왼쪽 위의 로고(홈으로)와 뒤로 가기 */
+.home-logo {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  z-index: 5;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  opacity: 0.85;
+}
+.home-logo:hover { opacity: 1; background: var(--line); }
+.home-logo img { display: block; }
 .top-back { position: fixed; top: 16px; left: 16px; z-index: 5; }
+.top-back.beside-logo { left: 64px; }
 
 /* ---------- 메뉴 (⋯) ---------- */
 .menu { position: relative; z-index: 200; }
@@ -353,7 +368,7 @@ button.move:hover:not(.current) { background: var(--line); }
 @media (max-width: 760px) {
   /* 보드가 너무 작아지지 않게: 세로가 모자라면 화면을 스크롤한다 */
   :root { --board-size: min(calc(100vw - 56px), max(calc(100vh - 2 * var(--strip-h) - 200px), 280px)); }
-  .play { flex-direction: column; align-items: center; gap: 8px; }
+  .play { flex-direction: column; align-items: center; gap: 8px; padding-top: 64px; }
   .side { width: calc(var(--board-size) + 30px); height: 160px; }
 }
 

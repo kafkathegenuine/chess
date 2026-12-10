@@ -13,7 +13,8 @@ import { iconButton } from '../ui/icons.js';
 import { showToast } from '../ui/toast.js';
 import { flashResult } from '../ui/result-overlay.js';
 import { choosePromotion } from '../ui/promotion-dialog.js';
-import { confirmDialog } from '../ui/dialog.js';
+import { confirmDialog, askDialog } from '../ui/dialog.js';
+import { createHomeLogo } from '../ui/home-logo.js';
 import { COLOR_LABEL, TERMINATION_LABEL, resultTitle, myOutcome, playerParts } from '../ui/labels.js';
 import { capturedPieces, materialBalance } from '../core/material.js';
 import { createLiveEval } from '../analysis/live-eval.js';
@@ -87,6 +88,7 @@ function mountGame(container, initialRecord) {
       </div>
       <div data-moves></div>
     </aside>`;
+  root.prepend(createHomeLogo({ beforeLeave: leaveGame }));
   container.append(root);
 
   const $ = (sel) => root.querySelector(sel);
@@ -243,8 +245,6 @@ function mountGame(container, initialRecord) {
         onSelect: offerDraw,
       },
       { label: '기권', icon: 'flag', disabled: busy || ended, onSelect: resign },
-      { separator: true },
-      { label: '나가기', icon: 'exit', onSelect: () => navigate('#/') },
     ];
   }
 
@@ -326,6 +326,24 @@ function mountGame(container, initialRecord) {
     if (await confirmDialog({ title: `${who}이 기권할까요?`, message: '둘 차례인 쪽이 기권해요.', okText: '기권' })) {
       session.resign(session.turn);
     }
+  }
+
+  /**
+   * 홈 로고를 눌렀을 때. 대전 중이면 저장할지 묻는다.
+   * 네: 이미 저장된 그대로 나간다(홈의 이어하기). 아니요: 이 게임을 지우고 나간다.
+   * @returns {Promise<boolean>} 홈으로 갈지
+   */
+  async function leaveGame() {
+    if (session.status === 'finished') return true;
+    const save = await askDialog({ title: '대전이 진행 중입니다.', message: '저장하시겠습니까?' });
+    if (save === null || disposed) return false;
+    if (!save) {
+      discarded = true; // 지운 뒤에 봇의 수 등으로 다시 저장되지 않게
+      bot?.cancel();
+      await saveChain.catch(() => {});
+      await deleteGame(session.id).catch((err) => console.error('게임을 지우지 못했어요', err));
+    }
+    return true;
   }
 
   async function newGame() {
@@ -447,7 +465,9 @@ function mountGame(container, initialRecord) {
   // 변경마다 기록을 갱신해 순서대로 저장한다. 수 없이 끝난 게임은 남기지 않는다.
   let record = initialRecord;
   let saveChain = Promise.resolve();
+  let discarded = false; // 나가면서 이 게임을 지웠다
   function persist() {
+    if (discarded) return;
     record = recordFromSession(session, record);
     if (isCoach) record = withCoachEvals(record);
     const snapshot = record;

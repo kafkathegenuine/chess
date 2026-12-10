@@ -60,6 +60,28 @@ export function confirmDialog({ title, message = '', okText = '확인', cancelTe
   );
 }
 
+/**
+ * 네/아니요 질문. 바깥을 누르거나 Esc로 닫으면 null(아무것도 하지 않음).
+ * @returns {Promise<boolean | null>}
+ */
+export function askDialog({ title, message = '', yesText = '네', noText = '아니요' }) {
+  return openModal(
+    (box, close) => {
+      const h = document.createElement('h2');
+      h.textContent = title;
+      const p = document.createElement('p');
+      p.textContent = message;
+      const actions = document.createElement('div');
+      actions.className = 'modal-actions';
+      const yes = button(yesText, 'btn btn-primary', () => close(true));
+      yes.dataset.autofocus = '';
+      actions.append(button(noText, 'btn', () => close(false)), yes);
+      box.append(h, ...(message ? [p] : []), actions);
+    },
+    { dismissValue: null },
+  );
+}
+
 /** @returns {Promise<void>} */
 export function alertDialog({ title, message = '', okText = '확인' }) {
   return openModal(

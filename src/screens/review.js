@@ -16,6 +16,7 @@ import { createPlayerStrip } from '../ui/player-strip.js';
 import { createMenu } from '../ui/menu.js';
 import { icon, iconButton } from '../ui/icons.js';
 import { downloadText } from '../ui/download.js';
+import { createHomeLogo } from '../ui/home-logo.js';
 import { navigate } from '../router.js';
 import { getPref, setPref } from '../prefs.js';
 import { playerParts, TERMINATION_LABEL, resultTitle, myOutcome, formatDateTime } from '../ui/labels.js';
@@ -61,7 +62,7 @@ function mountReview(container, initialRecord, { fromGame }) {
   const root = document.createElement('main');
   root.className = 'play review';
   root.innerHTML = `
-    <a class="icon-btn top-back" href="${backHref}" title="${backLabel}" aria-label="${backLabel}">${icon('back')}</a>
+    <a class="icon-btn top-back beside-logo" href="${backHref}" title="${backLabel}" aria-label="${backLabel}">${icon('back')}</a>
     <div class="table" data-table>
       <div class="strip-top" data-strip-top></div>
       <div data-eval></div>
@@ -80,6 +81,7 @@ function mountReview(container, initialRecord, { fromGame }) {
       </div>
       <div data-moves></div>
     </aside>`;
+  root.prepend(createHomeLogo());
   container.append(root);
 
   const $ = (sel) => root.querySelector(sel);

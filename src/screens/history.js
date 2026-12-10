@@ -1,9 +1,10 @@
 import { listGames, deleteGame, importGames } from '../storage/games-repo.js';
+import { createHomeLogo } from '../ui/home-logo.js';
 import { exportPgns, parsePgns } from '../core/pgn.js';
 import { confirmDialog, alertDialog } from '../ui/dialog.js';
 import { downloadText, datedFilename } from '../ui/download.js';
 import { createMenu } from '../ui/menu.js';
-import { icon, iconButton } from '../ui/icons.js';
+import { iconButton } from '../ui/icons.js';
 import { TERMINATION_LABEL, resultTitle, myOutcome, formatDateTime, moveCountLabel } from '../ui/labels.js';
 
 /** 목록에 보일 상대: "봇 1600", "로컬 플레이" */
@@ -18,7 +19,6 @@ export function mount(container) {
   const root = document.createElement('main');
   root.className = 'history';
   root.innerHTML = `
-    <a class="icon-btn top-back" href="#/" title="홈" aria-label="홈">${icon('back')}</a>
     <div class="history-inner">
       <div class="history-head">
         <h1>대전기록</h1>
@@ -27,6 +27,7 @@ export function mount(container) {
       </div>
       <div data-list></div>
     </div>`;
+  root.prepend(createHomeLogo());
   container.append(root);
 
   let disposed = false;

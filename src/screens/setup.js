@@ -1,8 +1,8 @@
 import { navigate } from '../router.js';
+import { createHomeLogo } from '../ui/home-logo.js';
 import { getPref, setPref } from '../prefs.js';
 import { startGame } from '../game-start.js';
 import { BOT_LEVELS } from '../bot/levels.js';
-import { icon } from '../ui/icons.js';
 
 const LEVEL_NAMES = { 400: '입문', 800: '초급', 1200: '중급', 1600: '중상급', 2000: '고급', 2400: '마스터' };
 const TITLE = { bot: '봇과 플레이', coach: '코치와 플레이' };
@@ -21,13 +21,13 @@ export function mount(container, { mode }) {
   const root = document.createElement('main');
   root.className = 'setup';
   root.innerHTML = `
-    <a class="icon-btn top-back" href="#/" title="홈" aria-label="홈">${icon('back')}</a>
     <div class="setup-inner">
       <h1>${TITLE[mode]}</h1>
       <div class="option-row colors" role="radiogroup" aria-label="내 색" data-colors></div>
       <div class="option-row levels" role="radiogroup" aria-label="봇 레이팅" data-levels></div>
       <button type="button" class="btn btn-primary btn-wide" data-start>시작</button>
     </div>`;
+  root.prepend(createHomeLogo());
   container.append(root);
 
   let color = getPref('botColor');
