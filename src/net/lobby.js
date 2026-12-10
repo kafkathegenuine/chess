@@ -10,7 +10,8 @@ import { getProfile, DEFAULT_PROFILE } from '../profile.js';
  * userId는 브라우저마다 고정이라(같은 브라우저의 탭끼리는 같다) 새로고침해도 같은 사람으로 본다.
  */
 const APP_ID = 'archess.chess.kafkathegenuine';
-const ROOM_ID = 'lobby';
+// 개발 서버는 다른 방을 써서 배포된 사이트의 접속자 목록에 섞이지 않게 한다
+const ROOM_ID = import.meta.env.DEV ? 'lobby-dev' : 'lobby';
 const PHOTO_MAX_CHARS = 40000; // 사진 프로필이 너무 크면 로고로 보낸다
 const NICK_MAX = 20;
 
@@ -161,4 +162,10 @@ export function onMessage(t, fn) {
 export function sendTo(userId, t, data = {}) {
   if (!msgAction || !userId) return Promise.resolve();
   return msgAction.send({ ...data, t }, { target: userId }).catch((err) => console.warn('보내지 못했어요', t, err));
+}
+
+/** 방에 있는 모두에게 보낸다 */
+export function sendAll(t, data = {}) {
+  if (!msgAction) return Promise.resolve();
+  return msgAction.send({ ...data, t }).catch((err) => console.warn('보내지 못했어요', t, err));
 }

@@ -97,6 +97,12 @@ function mountGame(container, initialRecord) {
         <button type="button" class="btn" data-retry hidden>다시 두기</button>
       </div>
       <div data-moves></div>
+      ${isOnline ? `<section class="chat" data-chat aria-label="채팅">
+        <ol class="chat-log" data-chat-log aria-live="polite"></ol>
+        <form class="chat-form" data-chat-form>
+          <input type="text" class="chat-input" data-chat-input maxlength="${online.CHAT_MAX}" autocomplete="off" placeholder="메시지 보내기" aria-label="채팅 메시지" />
+        </form>
+      </section>` : ''}
     </aside>`;
   container.append(root);
 
@@ -210,7 +216,7 @@ function mountGame(container, initialRecord) {
   }
 
   async function maybeBotMove() {
-    if (!bot || thinking || session.status !== 'ongoing' || session.turn !== botColor) return;
+    if (!bot || thinking || discarded || session.status !== 'ongoing' || session.turn !== botColor) return;
     thinking = true;
     render();
     const fen = session.fen;
@@ -559,7 +565,66 @@ function mountGame(container, initialRecord) {
 
   $('[data-undo]')?.addEventListener('click', doUndo);
   $('[data-redo]')?.addEventListener('click', doRedo);
-  const offOnline = isOnline ? online.onOnlineChange(render) : () => {};
+  const offOnline = isOnline
+    ? online.onOnlineChange(() => {
+        render();
+        renderChat();
+      })
+    : () => {};
+
+  // ----- 채팅(온라인) -----
+  let chatShown = 0;
+  function renderChat() {
+    if (!isOnline || disposed) return;
+    const msgs = online.getChat(session.id) ?? initialRecord.chat ?? [];
+    const log = $('[data-chat-log]');
+    if (msgs.length < chatShown) {
+      log.replaceChildren();
+      chatShown = 0;
+    }
+    const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 24;
+    for (const m of msgs.slice(chatShown)) {
+      const li = document.createElement('li');
+      li.className = m.mine ? 'chat-msg mine' : 'chat-msg';
+      li.textContent = m.text;
+      li.title = new Date(m.at).toLocaleTimeString();
+      log.append(li);
+    }
+    if (msgs.length > chatShown && (atBottom || msgs[msgs.length - 1]?.mine || chatShown === 0)) {
+      log.scrollTop = log.scrollHeight;
+    }
+    chatShown = msgs.length;
+    if (!msgs.length && !log.children.length) {
+      const li = document.createElement('li');
+      li.className = 'chat-empty';
+      li.textContent = '상대에게 인사해 보세요.';
+      log.append(li);
+    } else {
+      log.querySelector('.chat-empty')?.remove();
+    }
+    const input = $('[data-chat-input]');
+    const can = online.canChat(session.id);
+    input.disabled = !can;
+    input.placeholder = can ? '메시지 보내기' : '상대가 접속해 있지 않아요';
+  }
+  if (isOnline) {
+    $('[data-chat-form]').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = $('[data-chat-input]');
+      if (online.sendChat(session.id, input.value)) input.value = '';
+    });
+    renderChat();
+  }
+
+  // 대국 신청을 수락하며 이 게임(봇·코치·로컬)을 끝냈다: 더 두거나 저장하지 않는다
+  const onGameClosed = (e) => {
+    if (e.detail !== session.id || isOnline) return;
+    discarded = true;
+    bot?.cancel();
+    coach?.stop();
+    board.lock();
+  };
+  window.addEventListener('game-closed', onGameClosed);
   $('[data-new]').addEventListener('click', newGame);
   $('[data-retry]').addEventListener('click', doUndo);
   if (isCoach) $('[data-hint]').addEventListener('click', showHint);
@@ -600,6 +665,7 @@ function mountGame(container, initialRecord) {
     offGuard();
     offSound();
     offOnline();
+    window.removeEventListener('game-closed', onGameClosed);
     window.removeEventListener('profile-changed', renderStrips);
     board.destroy();
   };

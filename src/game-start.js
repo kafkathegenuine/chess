@@ -37,6 +37,8 @@ export async function closeOngoingGame() {
     okText: '새로 시작',
   });
   if (!ok) return false;
+  // 이 게임 화면이 열려 있으면(대국 신청을 수락한 경우) 더 두거나 저장하지 않게 알린다
+  window.dispatchEvent(new CustomEvent('game-closed', { detail: ongoing.id }));
   if (isLocal) session.abandon();
   else session.resign(session.myColor);
   await saveGame(recordFromSession(session, ongoing));

@@ -57,6 +57,7 @@ export function recordFromSession(session, prev) {
     grades: keepPrefix(prev?.grades, same, plies),
     analysis: prev?.analysis ?? emptyAnalysis(),
     coach: prev?.coach ?? { retries: 0 },
+    ...(prev?.chat ? { chat: prev.chat } : {}), // 온라인 대국 채팅
   };
 }
 

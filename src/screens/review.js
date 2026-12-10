@@ -89,10 +89,23 @@ function mountReview(container, initialRecord, { fromGame }) {
         <p class="coach-text" data-card-text></p>
       </div>
       <div data-moves></div>
+      ${record.chat?.length ? '<section class="chat chat-readonly" aria-label="대국 채팅 기록"><ol class="chat-log" data-chat-log></ol></section>' : ''}
     </aside>`;
   container.append(root);
 
   const $ = (sel) => root.querySelector(sel);
+  // 온라인 대국의 채팅 기록(읽기만)
+  if (record.chat?.length) {
+    const log = $('[data-chat-log]');
+    for (const m of record.chat) {
+      const li = document.createElement('li');
+      li.className = m.mine ? 'chat-msg mine' : 'chat-msg';
+      li.textContent = String(m.text ?? '');
+      if (m.at) li.title = new Date(m.at).toLocaleString();
+      log.append(li);
+    }
+    log.scrollTop = log.scrollHeight;
+  }
   const outcome = myOutcome(record);
   $('[data-result-title]').textContent = outcome ?? resultTitle(record);
   const term = record.termination ? `${TERMINATION_LABEL[record.termination]}, ` : '';

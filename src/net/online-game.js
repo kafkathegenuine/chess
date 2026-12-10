@@ -3,11 +3,11 @@ import { recordFromSession, sessionFromRecord } from '../core/record.js';
 import { saveGame, getGame, deleteGame, getOngoingGame } from '../storage/games-repo.js';
 import { navigate } from '../router.js';
 import { closeOngoingGame } from '../game-start.js';
-import { openModal, button, askDialog } from '../ui/dialog.js';
+import { openModal, button } from '../ui/dialog.js';
 import { showToast } from '../ui/toast.js';
 import { avatarPortrait } from '../ui/portrait.js';
 import { onMessage, sendTo, setBusy, isOnline, findPerson, publicName } from './lobby.js';
-import { compareMoves, parseLan } from './sync.js';
+import { compareMoves, parseLan, cleanChat, CHAT_MAX } from './sync.js';
 
 /**
  * 온라인 대국. 진행 중인 온라인 게임 하나(current)를 화면과 상관없이 여기서 들고 있는다.
@@ -21,10 +21,13 @@ import { compareMoves, parseLan } from './sync.js';
  *  end {gameId, termination, result}   기권·중단
  *  draw {gameId} / draw-re {gameId, accept}   무승부 제안과 답
  *  sync {gameId, moves, end, reply}    다시 만났을 때 서로의 수 목록을 맞춘다
+ *  chat {gameId, text}           대국 중 채팅(끝난 뒤에도 다음 게임 전까지 가능)
  */
 const CHALLENGE_TIMEOUT_MS = 30000;
+export { CHAT_MAX };
+const CHAT_KEEP = 300; // 게임마다 남기는 메시지 수
 
-let current = null; // { session, record, opponent, saveChain, known, remote, discarded, drawOut, off }
+let current = null; // { session, record, opponent, saveChain, known, remote, discarded, drawOut, drawIn, chat, off }
 const listeners = new Set();
 let outgoing = null; // { cid, userId, close, timer }
 let incoming = null; // { cid, from, close, timer, cancelled }
@@ -69,7 +72,9 @@ function adopt(record) {
     known: session.history.length,
     remote: false,
     discarded: false,
-    drawOut: false,
+    drawOut: false, // 내가 무승부를 제안하고 답을 기다리는 중
+    drawIn: null, // 상대의 무승부 제안 창 { close }
+    chat: Array.isArray(record.chat) ? record.chat : [],
     off: null,
   };
   current.off = session.on(onSessionChange);
@@ -86,18 +91,27 @@ function onSessionChange(session) {
   if (h.length === c.known + 1 && !c.remote && h[h.length - 1].color === session.myColor) {
     sendTo(c.opponent.userId, 'move', { gameId: session.id, ply: h.length - 1, lan: h[h.length - 1].lan });
   }
+  // 수가 바뀌면 걸려 있던 무승부 제안은 없던 일이 된다
+  if (h.length !== c.known) clearDraws(c);
   c.known = h.length;
   if (session.status === 'finished') {
     setBusy(false);
-    c.drawOut = false;
+    clearDraws(c);
   }
   persist(c);
   notify();
 }
 
+function clearDraws(c) {
+  c.drawOut = false;
+  const d = c.drawIn;
+  c.drawIn = null;
+  d?.close('withdrawn');
+}
+
 function persist(c) {
   if (c.discarded) return;
-  c.record = recordFromSession(c.session, c.record);
+  c.record = { ...recordFromSession(c.session, c.record), chat: c.chat };
   const snapshot = c.record;
   c.saveChain = c.saveChain
     // 한 수도 없이 끝난 게임(신청 직후 취소 등)은 남기지 않는다
@@ -224,10 +238,23 @@ async function onDraw(data, from) {
   if (!mine(data, from)) return;
   const c = current;
   const s = c.session;
-  if (s.status !== 'ongoing') return;
+  if (s.status !== 'ongoing' || c.drawIn) return;
   const fen = s.fen;
-  const yes = await askDialog({ title: `${oppName(c)}님이 무승부를 제안했어요`, yesText: '수락', noText: '거절' });
-  const ok = Boolean(yes) && current === c && s.status === 'ongoing' && s.fen === fen;
+  const modal = challengeModal({
+    title: `${oppName(c)}님이 무승부를 제안했어요`,
+    message: '수락하면 무승부로 끝나요.',
+    avatar: c.opponent?.avatar,
+    actions: [
+      { text: '거절', value: false },
+      { text: '수락', value: true, primary: true },
+    ],
+  });
+  const mineDialog = { close: modal.close };
+  c.drawIn = mineDialog;
+  const answer = await modal.promise;
+  if (answer === 'withdrawn') return; // 수가 바뀌었거나 상대가 나갔다: 답하지 않는다
+  if (c.drawIn === mineDialog) c.drawIn = null;
+  const ok = answer === true && current === c && s.status === 'ongoing' && s.fen === fen;
   sendTo(from, 'draw-re', { gameId: s.id, accept: ok });
   if (ok) applyRemote(() => s.agreeDraw());
 }
@@ -300,11 +327,49 @@ function onUserLeave(_, userId) {
     showToast('상대가 나갔어요.');
   }
   if (current && current.opponent?.userId === userId) {
+    clearDraws(current); // 답을 받을 수 없으니 제안을 거둔다
     if (current.session.status === 'ongoing' && viewing(current.session.id)) {
       showToast(`${oppName()}님의 연결이 끊겼어요.`);
     }
     notify();
   }
+}
+
+// ----- 채팅 -----
+
+/** 이 게임의 채팅 메시지 [{ mine, text, at }] */
+export function getChat(id) {
+  return current?.session.id === id ? current.chat : null;
+}
+
+/** 이 게임에서 지금 채팅할 수 있는지(상대가 접속해 있고, 다음 게임을 시작하기 전) */
+export function canChat(id) {
+  return opponentConnected(id);
+}
+
+function addChat(c, msg) {
+  c.chat = [...c.chat, msg].slice(-CHAT_KEEP);
+  persist(c);
+  notify();
+}
+
+/** @returns 보냈으면 true */
+export function sendChat(id, text) {
+  const c = current;
+  const t = cleanChat(text);
+  if (!t || !c || c.session.id !== id || !canChat(id)) return false;
+  sendTo(c.opponent.userId, 'chat', { gameId: id, text: t });
+  addChat(c, { mine: true, text: t, at: Date.now() });
+  return true;
+}
+
+
+function onChat(data, from) {
+  if (!mine(data, from)) return;
+  const t = cleanChat(data.text);
+  if (!t) return;
+  addChat(current, { mine: false, text: t, at: Date.now() });
+  if (!viewing(current.session.id)) showToast(`${oppName()}: ${t}`);
 }
 
 // ----- 대국 신청 -----
@@ -496,6 +561,7 @@ export function startOnline() {
   onMessage('end', onEnd);
   onMessage('draw', onDraw);
   onMessage('draw-re', onDrawReply);
+  onMessage('chat', onChat);
   onMessage('sync', onSync);
   onMessage('sync-req', (data, from) => {
     if (mine(data, from)) sendSync(true);

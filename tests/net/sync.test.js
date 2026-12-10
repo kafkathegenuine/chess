@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compareMoves, parseLan } from '../../src/net/sync.js';
+import { compareMoves, parseLan, cleanChat, CHAT_MAX, cleanLobbyMessage, mergeLobbyChat } from '../../src/net/sync.js';
 
 describe('compareMoves', () => {
   it('같은 수 목록', () => expect(compareMoves(['e2e4'], ['e2e4'])).toBe('same'));
@@ -16,5 +16,43 @@ describe('parseLan', () => {
     expect(parseLan('e9e8')).toBeNull();
     expect(parseLan(null)).toBeNull();
     expect(parseLan('e2e4x')).toBeNull();
+  });
+});
+
+describe('cleanChat', () => {
+  it('앞뒤 공백을 지운다', () => expect(cleanChat('  안녕  ')).toBe('안녕'));
+  it('줄바꿈·제어 문자는 공백으로', () => expect(cleanChat('a\nb\u0000c')).toBe('a b c'));
+  it('길이를 자른다', () => expect(cleanChat('x'.repeat(500))).toHaveLength(CHAT_MAX));
+  it('빈 값은 빈 문자열', () => {
+    expect(cleanChat(null)).toBe('');
+    expect(cleanChat('   ')).toBe('');
+  });
+});
+
+describe('로비 채팅', () => {
+  const msg = (id, at, extra = {}) => ({ id, from: 'u1', name: '닉', text: `t${id}`, at, ...extra });
+
+  it('올바른 메시지만 받는다', () => {
+    expect(cleanLobbyMessage(msg('a', 1))).toEqual(msg('a', 1));
+    expect(cleanLobbyMessage(msg('a', 1, { text: '   ' }))).toBeNull();
+    expect(cleanLobbyMessage(msg('a', 'x'))).toBeNull();
+    expect(cleanLobbyMessage(msg('', 1))).toBeNull();
+    expect(cleanLobbyMessage(null)).toBeNull();
+  });
+
+  it('이름과 글자 수를 자른다', () => {
+    const m = cleanLobbyMessage(msg('a', 1, { name: 'n'.repeat(50), text: 'x'.repeat(500) }));
+    expect(m.name).toHaveLength(20);
+    expect(m.text).toHaveLength(CHAT_MAX);
+  });
+
+  it('id로 중복을 없애고 시간순으로 합친다', () => {
+    const merged = mergeLobbyChat([msg('b', 2), msg('c', 3)], [msg('a', 1), msg('b', 2)]);
+    expect(merged.map((m) => m.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('최근 keep개만 남긴다', () => {
+    const many = Array.from({ length: 10 }, (_, i) => msg(`m${i}`, i));
+    expect(mergeLobbyChat(many, [], 3).map((m) => m.id)).toEqual(['m7', 'm8', 'm9']);
   });
 });

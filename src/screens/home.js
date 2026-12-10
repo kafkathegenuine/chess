@@ -4,6 +4,8 @@ import { getProfile, setProfile, cleanNickname, NICKNAME_MAX } from '../profile.
 import { onPeopleChange, getStatus, getSelfId, publicName } from '../net/lobby.js';
 import { challenge, inOnlineGame } from '../net/online-game.js';
 import { avatarPortrait } from '../ui/portrait.js';
+import { onLobbyChat, sendLobbyChat, canLobbyChat } from '../net/lobby-chat.js';
+import { CHAT_MAX } from '../net/sync.js';
 import logoUrl from '../assets/logo.png';
 
 /** 새 게임: 봇과·코치와·로컬 중 고르고, 지금 접속한 사람에게 대국을 신청한다(이어하기는 사이드바에) */
@@ -23,6 +25,13 @@ export function mount(container) {
           <header class="lobby-head"><span>지금 접속 중</span><span class="lobby-count" data-count></span></header>
           <div class="lobby-me" data-me></div>
           <ul class="lobby-list" data-people></ul>
+          <div class="chat lobby-chat" aria-label="로비 채팅">
+            <div class="lobby-head"><span>로비 채팅</span></div>
+            <ol class="chat-log" data-chat-log aria-live="polite"></ol>
+            <form class="chat-form" data-chat-form>
+              <input type="text" class="chat-input" data-chat-input maxlength="${CHAT_MAX}" autocomplete="off" placeholder="모두에게 메시지 보내기" aria-label="로비 채팅 메시지" />
+            </form>
+          </div>
         </section>
       </div>
     </div>`;
@@ -143,9 +152,58 @@ export function mount(container) {
     }
   }
 
+  // ----- 로비 채팅 -----
+  const log = $('[data-chat-log]');
+  let shownIds = [];
+  function renderChat(msgs) {
+    const self = getSelfId();
+    const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 24;
+    const ids = msgs.map((m) => m.id);
+    // 끝에 붙기만 했으면 새 것만 그리고, 아니면(앞쪽 기록이 합쳐짐) 다시 그린다
+    const appendOnly = shownIds.length > 0 && shownIds.every((id, i) => ids[i] === id);
+    if (!appendOnly) log.replaceChildren();
+    const fresh = appendOnly ? msgs.slice(shownIds.length) : msgs;
+    let prevFrom = appendOnly ? msgs[shownIds.length - 1]?.from : null;
+    for (const m of fresh) {
+      const li = document.createElement('li');
+      const mine = m.from === self;
+      li.className = mine ? 'chat-msg mine' : 'chat-msg';
+      if (!mine && m.from !== prevFrom) {
+        const who = document.createElement('span');
+        who.className = 'chat-who';
+        who.textContent = m.name;
+        li.append(who);
+      }
+      li.append(document.createTextNode(m.text));
+      li.title = new Date(m.at).toLocaleString();
+      log.append(li);
+      prevFrom = m.from;
+    }
+    if (!msgs.length) {
+      const li = document.createElement('li');
+      li.className = 'chat-empty';
+      li.textContent = '아직 대화가 없어요.';
+      log.append(li);
+    }
+    if (fresh.length && (!appendOnly || atBottom || fresh[fresh.length - 1].from === self)) log.scrollTop = log.scrollHeight;
+    shownIds = ids;
+  }
+  function renderChatInput() {
+    const input = $('[data-chat-input]');
+    input.disabled = !canLobbyChat();
+    input.placeholder = input.disabled ? '연결하는 중…' : '모두에게 메시지 보내기';
+  }
+  $('[data-chat-form]').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = $('[data-chat-input]');
+    if (sendLobbyChat(input.value)) input.value = '';
+  });
+  const offChat = onLobbyChat(renderChat);
+
   renderMe();
   const offPeople = onPeopleChange((people) => {
     renderPeople(people);
+    renderChatInput();
     if (!editing) renderMe(); // 연결되면 'guest xxxx' 이름이 정해진다
   });
   const onProfile = () => {
@@ -155,6 +213,7 @@ export function mount(container) {
 
   return () => {
     offPeople();
+    offChat();
     window.removeEventListener('profile-changed', onProfile);
   };
 }

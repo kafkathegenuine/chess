@@ -136,3 +136,20 @@ describe('GameSession.abandon', () => {
     expect(s.undo()).toBeNull();
   });
 });
+
+describe('온라인 기록', () => {
+  it('상대 정보와 채팅을 이어받는다', () => {
+    const opponent = { userId: 'u1', nickname: '상대', avatar: { type: 'logo' } };
+    const s = new GameSession({ mode: 'online', myColor: 'white', opponent });
+    const first = { ...recordFromSession(s), chat: [{ mine: true, text: '안녕', at: 1 }] };
+    s.move('e2', 'e4');
+    const next = recordFromSession(s, first);
+    expect(next.opponent).toEqual(opponent);
+    expect(next.chat).toEqual(first.chat);
+    expect(sessionFromRecord(next).opponent).toEqual(opponent);
+  });
+
+  it('채팅이 없으면 필드를 만들지 않는다', () => {
+    expect('chat' in recordFromSession(new GameSession())).toBe(false);
+  });
+});

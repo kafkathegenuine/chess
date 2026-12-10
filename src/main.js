@@ -10,6 +10,7 @@ import { createSidebar } from './ui/sidebar.js';
 import { applyBoardTheme } from './ui/board-themes.js';
 import { startLobby } from './net/lobby.js';
 import { startOnline } from './net/online-game.js';
+import { startLobbyChat } from './net/lobby-chat.js';
 import * as home from './screens/home.js';
 import * as setup from './screens/setup.js';
 import * as play from './screens/play.js';
@@ -44,6 +45,7 @@ const notFound = {
 applyBoardTheme();
 createSidebar(document.getElementById('sidebar'));
 startOnline();
+startLobbyChat();
 // 다른 탭에서 프로필을 바꾸면 이 탭도 따라간다(사이드바·접속자 목록의 닉네임)
 window.addEventListener('storage', (e) => {
   if (e.key === 'chess.profile') window.dispatchEvent(new Event('profile-changed'));

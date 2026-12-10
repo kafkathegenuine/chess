@@ -148,6 +148,22 @@ button { font: inherit; color: inherit; }
 .challenge-modal .modal-actions { justify-content: center; }
 .player-sub.offline { color: var(--loss); }
 
+/* ---------- 채팅 (온라인 대국) ---------- */
+.chat { flex: 0 0 42%; min-height: 0; display: flex; flex-direction: column; border-radius: 12px; background: var(--surface); overflow: hidden; }
+.chat-log { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 10px; display: flex; flex-direction: column; gap: 6px; scrollbar-width: thin; scrollbar-color: #4a4843 transparent; }
+.chat-msg { align-self: flex-start; max-width: 85%; padding: 6px 10px; border-radius: 12px 12px 12px 4px; background: var(--surface-hover); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.chat-msg.mine { align-self: flex-end; border-radius: 12px 12px 4px 12px; background: var(--text); color: var(--bg); }
+.chat-empty { margin: auto; color: var(--soft); font-size: 13px; }
+.chat-who { display: block; font-size: 12px; font-weight: 700; color: var(--soft); margin-bottom: 2px; }
+.lobby-chat { height: 300px; flex: none; background: var(--bg); margin-top: 4px; }
+.lobby-chat .lobby-head { padding: 10px 12px 0; }
+.lobby-chat .chat-input { background: var(--surface); }
+.chat-readonly .chat-log { padding-bottom: 10px; }
+.chat-form { padding: 8px; border-top: 1px solid var(--line); }
+.chat-input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 0; border-radius: 9px; background: var(--bg); color: var(--text); font: inherit; font-size: 14px; }
+.chat-input:focus { outline: 2px solid var(--text); outline-offset: -1px; }
+.chat-input:disabled { opacity: 0.5; }
+
 /* ---------- 설정 (봇·코치) ---------- */
 .setup { min-height: 100vh; display: grid; place-items: center; padding: 64px 0 40px; }
 .setup-inner { width: 320px; display: grid; gap: 28px; }
