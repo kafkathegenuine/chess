@@ -123,6 +123,30 @@ button { font: inherit; color: inherit; }
 .logo img { display: block; }
 .home-menu { width: 280px; display: grid; gap: 10px; }
 .home-menu .btn { padding: 15px 0; font-size: 17px; }
+.home-body { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 24px; }
+.home-menu { align-self: start; }
+.btn-small { padding: 6px 12px; border-radius: 9px; font-size: 13px; }
+
+/* ---------- 접속자 목록 (홈) ---------- */
+.lobby { width: 320px; padding: 14px; border-radius: 16px; background: var(--surface); display: grid; gap: 10px; --pt: 30px; }
+.lobby-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: var(--soft); padding: 0 2px; }
+.lobby-me, .lobby-person { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.lobby-me { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.lobby-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.lobby-tag { font-size: 12px; color: var(--soft); padding: 2px 8px; border-radius: 999px; background: var(--line); }
+.lobby-me .btn-small, .lobby-person .btn-small { background: var(--surface-hover); }
+.lobby-me .btn-small.btn-primary { background: var(--text); color: var(--bg); }
+.lobby-nick-input {
+  flex: 1; min-width: 0; padding: 7px 10px; border: 0; border-radius: 9px;
+  background: var(--bg); color: var(--text); font: inherit; font-weight: 600;
+}
+.lobby-nick-input:focus { outline: 2px solid var(--text); outline-offset: -1px; }
+.lobby-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 320px; overflow-y: auto; }
+.lobby-empty { color: var(--soft); font-size: 14px; padding: 8px 2px; line-height: 1.5; }
+.challenge-modal { text-align: center; --pt: 56px; }
+.challenge-portrait { display: grid; place-items: center; margin-bottom: 12px; }
+.challenge-modal .modal-actions { justify-content: center; }
+.player-sub.offline { color: var(--loss); }
 
 /* ---------- 설정 (봇·코치) ---------- */
 .setup { min-height: 100vh; display: grid; place-items: center; padding: 64px 0 40px; }

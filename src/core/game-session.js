@@ -13,11 +13,12 @@ function newId() {
  * DOM을 모른다.
  */
 export class GameSession {
-  constructor({ id, mode = 'local', myColor = null, botElo = null, startFen = null, createdAt } = {}) {
+  constructor({ id, mode = 'local', myColor = null, botElo = null, opponent = null, startFen = null, createdAt } = {}) {
     this.id = id ?? newId();
     this.mode = mode;
     this.myColor = myColor;
     this.botElo = botElo;
+    this.opponent = opponent; // 온라인 상대: { userId, nickname, avatar }
     this.startFen = startFen;
     this.createdAt = createdAt ?? new Date().toISOString();
 

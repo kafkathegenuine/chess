@@ -8,7 +8,7 @@ import { playerName, pgnDate, isoFromPgnDate } from './players.js';
  * 표준 헤더 + 앱 헤더(GameId, Mode, ...) + Lichess 형식 [%eval] 주석을 쓴다.
  */
 
-const MODES = ['local', 'bot', 'coach', 'imported'];
+const MODES = ['local', 'bot', 'coach', 'online', 'imported'];
 const EXTERNAL_ENDS = ['resign', 'draw-agreed', 'abandoned'];
 
 function header(name, value) {

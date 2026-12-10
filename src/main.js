@@ -8,6 +8,8 @@ import { startRouter } from './router.js';
 import { getOngoingGame } from './storage/games-repo.js';
 import { createSidebar } from './ui/sidebar.js';
 import { applyBoardTheme } from './ui/board-themes.js';
+import { startLobby } from './net/lobby.js';
+import { startOnline } from './net/online-game.js';
 import * as home from './screens/home.js';
 import * as setup from './screens/setup.js';
 import * as play from './screens/play.js';
@@ -41,6 +43,12 @@ const notFound = {
 
 applyBoardTheme();
 createSidebar(document.getElementById('sidebar'));
+startOnline();
+// 다른 탭에서 프로필을 바꾸면 이 탭도 따라간다(사이드바·접속자 목록의 닉네임)
+window.addEventListener('storage', (e) => {
+  if (e.key === 'chess.profile') window.dispatchEvent(new Event('profile-changed'));
+});
+startLobby(); // 앱을 연 사람은 모두 접속자 목록에 들어간다
 
 // 주소 없이 앱을 열었을 때 진행 중인 게임이 있으면 그 게임부터 보여 준다
 async function start() {

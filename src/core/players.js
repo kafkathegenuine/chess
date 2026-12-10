@@ -2,10 +2,11 @@
  * PGN의 White/Black 이름과 Date 표기. GameSession과 pgn.js가 같은 규칙을 쓰도록 한곳에 둔다.
  */
 
-/** @param {{ mode: string, myColor: string|null, botElo: number|null }} game */
+/** @param {{ mode: string, myColor: string|null, botElo: number|null, opponent?: object|null }} game */
 export function playerName(game, color) {
   if (game.mode === 'local' || game.mode === 'imported' || !game.myColor) return '?';
   if (color === game.myColor) return 'Me';
+  if (game.mode === 'online') return game.opponent?.nickname || 'Opponent';
   return game.botElo ? `Bot ${game.botElo}` : 'Bot';
 }
 

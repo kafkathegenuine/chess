@@ -28,6 +28,7 @@ import { evalOrder, gradesFor, lastMyMove, feedbackFor } from '../coach/coach-re
 import { GRADE_LABEL, BAD_GRADES } from '../analysis/classify.js';
 import { loadOpenings } from '../analysis/openings.js';
 import { withAnalysis } from '../analysis/analysis-record.js';
+import * as online from '../net/online-game.js';
 
 const FLIP_DELAY_MS = 350;
 // 봇이 수마다 '생각하는' 최소 시간(ms). 엔진 탐색 시간도 여기에 포함된다
@@ -58,14 +59,19 @@ export function mount(container, { id }) {
 }
 
 function mountGame(container, initialRecord) {
-  const session = sessionFromRecord(initialRecord);
+  const isOnline = initialRecord.mode === 'online';
+  // 온라인 대국은 수 보내기·받기·저장을 online-game.js가 맡고, 여기서는 같은 세션을 그리기만 한다
+  const session = isOnline ? online.attach(initialRecord) : sessionFromRecord(initialRecord);
   const isCoach = session.mode === 'coach';
   const vsBot = session.mode === 'bot' || isCoach; // 코치 모드도 상대는 봇
+  const hasOpponent = vsBot || isOnline; // 내 색이 정해진 대국
   const isLocal = session.mode === 'local';
   const myColor = session.myColor;
   const botColor = vsBot ? (myColor === 'white' ? 'black' : 'white') : null;
+  const oppColor = hasOpponent ? (myColor === 'white' ? 'black' : 'white') : null;
   const evalPref = EVAL_PREF[session.mode] ?? 'showEvalBar';
-  const settings = { autoFlip: isLocal && getPref('autoFlip'), showEval: getPref(evalPref) };
+  // 온라인 대국에서는 형세(엔진 평가)를 보지 않는다
+  const settings = { autoFlip: isLocal && getPref('autoFlip'), showEval: !isOnline && getPref(evalPref) };
 
   const root = document.createElement('main');
   root.className = 'play';
@@ -101,10 +107,11 @@ function mountGame(container, initialRecord) {
   const stripBottom = createPlayerStrip($('[data-strip-bottom]'));
 
   // 아래 줄 오른쪽: (힌트), 무르기, 무르기 취소, ⋯
-  stripBottom.end.innerHTML =
-    (isCoach ? iconButton('bulb', '힌트 (H)', 'data-hint') : '') +
-    iconButton('undo', '무르기 (Ctrl+Z)', 'data-undo') +
-    iconButton('redo', '무르기 취소 (Ctrl+Y)', 'data-redo');
+  stripBottom.end.innerHTML = isOnline
+    ? ''
+    : (isCoach ? iconButton('bulb', '힌트 (H)', 'data-hint') : '') +
+      iconButton('undo', '무르기 (Ctrl+Z)', 'data-undo') +
+      iconButton('redo', '무르기 취소 (Ctrl+Y)', 'data-redo');
   const menu = createMenu(stripBottom.end, menuItems);
 
   let disposed = false;
@@ -218,6 +225,21 @@ function mountGame(container, initialRecord) {
   function menuItems() {
     const ended = session.status === 'finished';
     const myTurn = !vsBot || session.turn === myColor;
+    if (isOnline) {
+      const connected = online.opponentConnected(session.id);
+      return [
+        { label: '보드 뒤집기', icon: 'flip', onSelect: flip },
+        { separator: true },
+        {
+          label: online.drawOffered(session.id) ? '무승부 제안함' : '무승부 제안',
+          icon: 'draw',
+          disabled: busy || ended || !connected || online.drawOffered(session.id),
+          onSelect: () => online.offerDraw(),
+        },
+        { label: '기권', icon: 'flag', disabled: busy || ended, onSelect: resign },
+        !ended && !connected && { label: '대국 중단 (상대 연결 끊김)', icon: 'flag', onSelect: abandonOnline },
+      ];
+    }
     return [
       { label: '보드 뒤집기', icon: 'flip', onSelect: flip },
       isLocal && {
@@ -273,13 +295,14 @@ function mountGame(container, initialRecord) {
   // 봇 대전에서는 내 차례로 돌아가도록 봇의 응수와 내 수를 함께 되돌린다.
   // 봇이 생각 중이면(내 수만 둔 상태) 생각을 멈추고 내 수만 되돌린다.
   function canUndo() {
+    if (isOnline) return false;
     if (busy || EXTERNAL_ENDS.includes(session.termination)) return false;
     if (!vsBot) return session.history.length > 0;
     return session.history.some((m) => m.color === myColor); // 봇의 첫 수만 있으면 무를 게 없다
   }
 
   function canRedo() {
-    return !busy && !thinking && session.canRedo;
+    return !isOnline && !busy && !thinking && session.canRedo;
   }
 
   function doUndo() {
@@ -323,6 +346,10 @@ function mountGame(container, initialRecord) {
   }
 
   async function resign() {
+    if (isOnline) {
+      if (await confirmDialog({ title: '기권할까요?', message: '패배로 기록돼요.', okText: '기권' })) online.resign();
+      return;
+    }
     if (vsBot) {
       if (await confirmDialog({ title: '기권할까요?', message: '패배로 기록돼요.', okText: '기권' })) {
         session.resign(myColor);
@@ -340,8 +367,18 @@ function mountGame(container, initialRecord) {
    * 네: 이미 저장된 그대로 나간다(홈의 이어하기). 아니요: 이 게임을 지우고 나간다.
    * @returns {Promise<boolean>} 홈으로 갈지
    */
+  async function abandonOnline() {
+    const ok = await confirmDialog({
+      title: '대국을 중단할까요?',
+      message: '상대의 연결이 끊긴 상태예요. 결과 없이 끝나요.',
+      okText: '중단',
+    });
+    if (ok && !online.opponentConnected(session.id)) online.abandon();
+  }
+
   async function leaveGame() {
     if (session.status === 'finished') return true;
+    if (isOnline) return true; // 온라인 대국은 다른 화면에 있어도 계속된다(사이드바의 이어하기)
     const save = await askDialog({ title: '대전이 진행 중입니다.', message: '저장하시겠습니까?' });
     if (save === null || disposed) return false;
     if (!save) {
@@ -354,6 +391,7 @@ function mountGame(container, initialRecord) {
   }
 
   async function newGame() {
+    if (isOnline) return navigate('#/');
     if (!isLocal) return navigate(`#/setup/${session.mode}`);
     const id = await startGame({ mode: 'local' });
     if (id) navigate(`#/game/${id}`);
@@ -383,8 +421,10 @@ function mountGame(container, initialRecord) {
     const balance = materialBalance(session.fen);
     const ongoing = session.status === 'ongoing';
     const profile = getProfile();
+    const offline = isOnline && ongoing && !online.opponentConnected(session.id);
     const info = (color) => ({
       ...playerParts(session, color, profile.nickname),
+      ...(offline && color === oppColor ? { sub: '연결 끊김', subTone: 'offline' } : {}),
       portrait: stripPortrait(session, color, profile.avatar),
       color,
       captured: caps[color],
@@ -441,7 +481,7 @@ function mountGame(container, initialRecord) {
   function render() {
     if (disposed) return;
     const ended = session.status === 'finished';
-    const myTurn = !vsBot || session.turn === myColor;
+    const myTurn = !hasOpponent || session.turn === myColor;
     if (busy) board.lock();
     else board.sync(session, { interactive: myTurn && !thinking });
     renderMoves();
@@ -451,8 +491,10 @@ function mountGame(container, initialRecord) {
     renderCoach();
     applyHint();
 
-    $('[data-undo]').disabled = !canUndo();
-    $('[data-redo]').disabled = !canRedo();
+    if (!isOnline) {
+      $('[data-undo]').disabled = !canUndo();
+      $('[data-redo]').disabled = !canRedo();
+    }
     if (isCoach) $('[data-hint]').disabled = !canHint();
     scheduleAutoFlip();
     if (!busy) updateEval();
@@ -476,7 +518,7 @@ function mountGame(container, initialRecord) {
   let saveChain = Promise.resolve();
   let discarded = false; // 나가면서 이 게임을 지웠다
   function persist() {
-    if (discarded) return;
+    if (discarded || isOnline) return; // 온라인 대국은 online-game.js가 저장한다
     record = recordFromSession(session, record);
     if (isCoach) record = withCoachEvals(record);
     const snapshot = record;
@@ -515,8 +557,9 @@ function mountGame(container, initialRecord) {
     soundPlies = n;
   });
 
-  $('[data-undo]').addEventListener('click', doUndo);
-  $('[data-redo]').addEventListener('click', doRedo);
+  $('[data-undo]')?.addEventListener('click', doUndo);
+  $('[data-redo]')?.addEventListener('click', doRedo);
+  const offOnline = isOnline ? online.onOnlineChange(render) : () => {};
   $('[data-new]').addEventListener('click', newGame);
   $('[data-retry]').addEventListener('click', doUndo);
   if (isCoach) $('[data-hint]').addEventListener('click', showHint);
@@ -537,7 +580,7 @@ function mountGame(container, initialRecord) {
   };
   document.addEventListener('keydown', onKey);
 
-  const initial = vsBot ? myColor : settings.autoFlip ? session.turn : 'white';
+  const initial = hasOpponent ? myColor : settings.autoFlip ? session.turn : 'white';
   board.setOrientation(initial);
   evalBar.setOrientation(initial);
   render();
@@ -556,6 +599,7 @@ function mountGame(container, initialRecord) {
     offPersist();
     offGuard();
     offSound();
+    offOnline();
     window.removeEventListener('profile-changed', renderStrips);
     board.destroy();
   };

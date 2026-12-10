@@ -2,7 +2,7 @@ import { coachFor } from '../coach/coaches.js';
 
 export const COLOR_LABEL = { white: '백', black: '흑' };
 
-export const MODE_LABEL = { local: '로컬', bot: '봇', coach: '코치', imported: '가져온 게임' };
+export const MODE_LABEL = { local: '로컬', bot: '봇', coach: '코치', online: '온라인', imported: '가져온 게임' };
 
 export const TERMINATION_LABEL = {
   checkmate: '체크메이트',
@@ -42,8 +42,9 @@ export function myOutcome(g) {
   return null;
 }
 
-/** 상대 이름: 봇은 "봇", 코치는 코치 이름 */
+/** 상대 이름: 봇은 "봇", 코치는 코치 이름, 온라인은 상대 닉네임 */
 export function opponentName(g) {
+  if (g.mode === 'online') return g.opponent?.nickname || '상대';
   if (g.mode === 'coach') return coachFor(g.botElo)?.name ?? '코치';
   return '봇';
 }

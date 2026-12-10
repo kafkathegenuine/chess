@@ -3,6 +3,7 @@ import { recordFromSession, sessionFromRecord } from './core/record.js';
 import { saveGame, deleteGame, getOngoingGame } from './storage/games-repo.js';
 import { confirmDialog } from './ui/dialog.js';
 import { MODE_LABEL, moveCountLabel } from './ui/labels.js';
+import { resignForNewGame } from './net/online-game.js';
 
 /**
  * 진행 중 게임은 하나만 둔다. 새 게임 전에 기존 게임을 정리한다.
@@ -14,6 +15,16 @@ export async function closeOngoingGame() {
   const ongoing = await getOngoingGame();
   if (!ongoing) return true;
   const plies = ongoing.evals.length - 1;
+  if (ongoing.mode === 'online') {
+    const ok = await confirmDialog({
+      title: '진행 중인 온라인 대국이 있어요',
+      message: `${ongoing.opponent?.nickname ?? '상대'}님과의 대국(${moveCountLabel(plies)})을 ${plies ? '기권하고' : '취소하고'} 새로 시작할까요?`,
+      okText: plies ? '기권하고 시작' : '새로 시작',
+    });
+    if (!ok) return false;
+    await resignForNewGame(ongoing);
+    return true;
+  }
   if (plies === 0) {
     await deleteGame(ongoing.id);
     return true;

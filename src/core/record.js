@@ -46,6 +46,7 @@ export function recordFromSession(session, prev) {
     updatedAt: new Date().toISOString(),
     mode: session.mode,
     botElo: session.botElo,
+    opponent: session.opponent ?? null,
     myColor: session.myColor,
     status: session.status,
     result: session.result,
@@ -73,6 +74,7 @@ export function sessionFromRecord(record) {
     mode: record.mode,
     myColor: record.myColor,
     botElo: record.botElo,
+    opponent: record.opponent ?? null,
     startFen: record.startFen,
     createdAt: record.createdAt,
   });

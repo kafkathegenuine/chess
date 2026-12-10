@@ -36,6 +36,7 @@ export function gamePortrait(g) {
   if (g.mode === 'bot') return botPortrait(g.botElo);
   if (g.mode === 'coach') return coachPortrait(g.botElo);
   if (g.mode === 'local') return localPortrait();
+  if (g.mode === 'online') return avatarPortrait(g.opponent?.avatar);
   return `<span class="portrait portrait-imported" aria-hidden="true">${icon('upload', 16)}</span>`;
 }
 
