@@ -30,7 +30,8 @@ const messageHandlers = new Map(); // t → Set<fn>
 export function publicName(nickname, userId) {
   const n = String(nickname ?? '').trim();
   if (n && n !== DEFAULT_PROFILE.nickname) return n.slice(0, NICK_MAX);
-  return `Guest-${String(userId ?? '').replace(/[^0-9a-z]/gi, '').slice(0, 4) || '0000'}`;
+  const tag = String(userId ?? '').replace(/[^0-9a-z]/gi, '').slice(0, 4);
+  return tag ? `Guest-${tag}` : 'Guest';
 }
 
 /** 상대에게 보낼 프로필 이미지: 사진이 크면 로고 */

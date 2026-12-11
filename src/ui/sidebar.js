@@ -8,8 +8,9 @@ import { createMenu } from './menu.js';
 import { gamePortrait, avatarPortrait } from './portrait.js';
 import { matchLabel, shortOutcome, formatDateTime, TERMINATION_LABEL } from './labels.js';
 import { openProfileDialog } from './profile-dialog.js';
-import { openSyncDialog } from './sync-dialog.js';
-import { cloudEnabled } from '../net/cloud.js';
+import { showToast } from './toast.js';
+import { cloudEnabled, signInWithGoogle, signOut } from '../net/cloud.js';
+import { onPeopleChange, getSelfId, publicName } from '../net/lobby.js';
 import { getSyncState } from '../net/cloud-sync.js';
 
 /**
@@ -78,19 +79,40 @@ export function createSidebar(host) {
     go(a.getAttribute('href'));
   });
 
-  // ----- 프로필 -----
-  const profileMenu = createMenu($('[data-profile]'), () => [
+  // ----- 프로필: 로그인하지 않았으면 옆에 '로그인' 버튼 -----
+  const profileHost = $('[data-profile]');
+  const profileMenu = createMenu(profileHost, () => [
     { label: '프로필 수정', icon: 'user', onSelect: openProfileDialog },
-    ...(cloudEnabled
-      ? [{ label: getSyncState().user ? '기기 동기화 · 켜짐' : '기기 동기화', icon: 'cloud', onSelect: openSyncDialog }]
-      : []),
     { label: '설정', icon: 'settings', onSelect: () => (setOpen(false), go('#/settings')) },
+    ...(getSyncState().user ? [{ separator: true }, { label: '로그아웃', icon: 'logout', onSelect: logout }] : []),
   ], { placement: 'up', align: 'left', label: '프로필과 설정', trigger: '', triggerClass: 'sb-me' });
+  const loginBtn = document.createElement('button');
+  loginBtn.type = 'button';
+  loginBtn.className = 'sb-login';
+  loginBtn.textContent = '로그인';
+  loginBtn.title = '구글 계정으로 로그인하면 다른 기기에서도 기록이 이어져요';
+  loginBtn.addEventListener('click', async () => {
+    loginBtn.disabled = true;
+    try {
+      await signInWithGoogle(); // 구글 화면으로 넘어간다
+    } catch (err) {
+      console.error(err);
+      showToast('로그인 화면을 열지 못했어요. 잠시 뒤에 다시 해 주세요.');
+      loginBtn.disabled = false;
+    }
+  });
+  if (cloudEnabled) profileHost.append(loginBtn);
+
+  async function logout() {
+    await signOut().catch(() => {});
+    showToast('로그아웃했어요. 이 기기의 기록은 그대로 남아요.');
+  }
 
   function renderProfile() {
     const p = getProfile();
     profileMenu.button.innerHTML = `${avatarPortrait(p.avatar)}<span class="sb-me-name"></span>`;
-    profileMenu.button.querySelector('.sb-me-name').textContent = p.nickname;
+    profileMenu.button.querySelector('.sb-me-name').textContent = publicName(p.nickname, getSelfId() ?? '');
+    loginBtn.hidden = !cloudEnabled || Boolean(getSyncState().user);
   }
 
   // ----- 대전기록 -----
@@ -148,6 +170,8 @@ export function createSidebar(host) {
 
   window.addEventListener('games-changed', scheduleRefresh);
   window.addEventListener('profile-changed', renderProfile);
+  window.addEventListener('sync-changed', renderProfile);
+  onPeopleChange(renderProfile); // 로비에 연결되면 손님 이름(Guest-xxxx)이 정해진다
   window.addEventListener('hashchange', () => {
     setOpen(false);
     renderActive();

@@ -2,7 +2,7 @@ import { Chess } from 'chess.js';
 import { Chessground } from 'chessground';
 import { navigate } from '../router.js';
 import { startGame } from '../game-start.js';
-import { getProfile } from '../profile.js';
+import { getProfile, setProfile, cleanNickname, NICKNAME_MAX, DEFAULT_PROFILE } from '../profile.js';
 import { getPref } from '../prefs.js';
 import { getOngoingGame } from '../storage/games-repo.js';
 import { onPeopleChange, getStatus, getSelfId, publicName } from '../net/lobby.js';
@@ -137,11 +137,64 @@ export function mount(container) {
   const tick = setInterval(() => seekingSince() && renderOnline(), 1000);
   const offOnline = onOnlineChange(renderOnline);
 
-  // ----- 접속자: 이름만 -----
+  // ----- 접속자: 이름만. 내 이름을 누르면 바로 고친다 -----
+  let editingName = false;
+  function nameButton() {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'hall-me';
+    b.textContent = publicName(getProfile().nickname, getSelfId());
+    b.title = '눌러서 닉네임 바꾸기';
+    b.addEventListener('click', () => {
+      editingName = true;
+      renderPeople();
+    });
+    return b;
+  }
+  function nameInput() {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'hall-me-input';
+    input.maxLength = NICKNAME_MAX;
+    const nick = getProfile().nickname;
+    input.value = nick === DEFAULT_PROFILE.nickname ? '' : nick;
+    input.placeholder = publicName('', getSelfId());
+    input.setAttribute('aria-label', '닉네임');
+    let done = false;
+    const finish = (save) => {
+      if (done) return;
+      done = true;
+      editingName = false;
+      // 비우면 손님 이름(Guest-xxxx)으로 돌아간다
+      const next = cleanNickname(input.value) || DEFAULT_PROFILE.nickname;
+      if (save && next !== getProfile().nickname) setProfile({ ...getProfile(), nickname: next }); // profile-changed로 다시 그린다
+      else renderPeople();
+    };
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') finish(true);
+      if (e.key === 'Escape') finish(false);
+    });
+    input.addEventListener('blur', () => finish(true));
+    requestAnimationFrame(() => {
+      input.focus();
+      input.select();
+    });
+    return input;
+  }
   function renderPeople() {
     const status = getStatus();
     $('[data-count]').innerHTML = status === 'ready' ? `접속 <b>${people.length + 1}</b>명` : '접속';
     const ul = $('[data-people]');
+    // 고치는 중이면 내 줄(입력칸)은 그대로 두고 다른 사람만 다시 그린다
+    if (editingName && status === 'ready' && ul.querySelector('.hall-me-input')) {
+      while (ul.children.length > 1) ul.lastElementChild.remove();
+      for (const p of people) {
+        const li = document.createElement('li');
+        li.textContent = p.nickname;
+        ul.append(li);
+      }
+      return;
+    }
     ul.replaceChildren();
     if (status !== 'ready') {
       const li = document.createElement('li');
@@ -152,7 +205,7 @@ export function mount(container) {
     }
     const me = document.createElement('li');
     me.className = 'me';
-    me.textContent = publicName(getProfile().nickname, getSelfId());
+    me.append(editingName ? nameInput() : nameButton());
     ul.append(me);
     for (const p of people) {
       const li = document.createElement('li');
