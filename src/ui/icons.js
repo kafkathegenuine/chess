@@ -1,5 +1,6 @@
 // 1.6px 선 아이콘 (24 그리드). 버튼에는 aria-label을 따로 붙인다.
 const PATHS = {
+  send: '<path d="M5 12h13"/><path d="M13 6l6 6-6 6"/>',
   home: '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/>',

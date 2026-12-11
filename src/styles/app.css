@@ -79,6 +79,9 @@ button { font: inherit; color: inherit; }
 
 /* 복기 화면 왼쪽 위의 뒤로 가기(게임으로) */
 .top-back { position: absolute; top: 16px; left: 16px; z-index: 5; }
+.top-exit { display: inline-flex; align-items: center; gap: 4px; height: 40px; padding: 0 14px 0 8px; border: 0; border-radius: 8px; background: none; color: var(--soft); font-weight: 600; cursor: pointer; }
+.top-exit:hover { color: var(--text); background: var(--surface); }
+.top-exit:focus-visible { outline: 2px solid var(--sq-light); outline-offset: 2px; }
 
 /* ---------- 메뉴 (⋯) ---------- */
 .menu { position: relative; z-index: 200; }
@@ -203,7 +206,11 @@ button { font: inherit; color: inherit; }
 .lobby-chat .lobby-head { padding: 10px 12px 0; }
 .lobby-chat .chat-input { background: var(--surface); }
 .chat-readonly .chat-log { padding-bottom: 10px; }
-.chat-form { padding: 8px; border-top: 1px solid var(--line); }
+.chat-form { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
+.chat-form .chat-input { flex: 1; min-width: 0; }
+.chat-send { flex: none; width: 38px; display: grid; place-items: center; border: 0; border-radius: 9px; background: var(--sq-light); color: #1b1d1c; cursor: pointer; }
+.chat-send:disabled { opacity: 0.4; cursor: default; }
+.chat-send:focus-visible { outline: 2px solid var(--sq-light); outline-offset: 2px; }
 .chat-input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 0; border-radius: 9px; background: var(--bg); color: var(--text); font: inherit; font-size: 14px; }
 .chat-input:focus { outline: 2px solid var(--text); outline-offset: -1px; }
 .chat-input:disabled { opacity: 0.5; }
@@ -349,14 +356,17 @@ button.move:hover:not(.current) { background: var(--line); }
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 20px 40px;
+  width: max-content;
+  max-width: 92%;
+  padding: 20px 32px;
   border-radius: 16px;
+  text-align: center;
   background: rgba(30, 33, 32, 0.92);
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
   pointer-events: none;
   animation: flash-in 0.25s ease-out;
 }
-.result-flash strong { font-size: 34px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
+.result-flash strong { font-size: clamp(22px, calc(var(--board-size) * 0.08), 34px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
 .result-flash span { color: var(--soft); }
 .result-flash.leaving { animation: flash-out 0.5s ease-in forwards; }
 @keyframes flash-in {
@@ -691,6 +701,11 @@ button.move:hover:not(.current) { background: var(--line); }
   :root { --board-size: min(calc(100vw - 56px), max(calc(100vh - 2 * var(--strip-h) - 200px), 280px)); }
   .play { flex-direction: column; align-items: center; gap: 8px; padding-top: 64px; }
   .side { width: calc(var(--board-size) + 30px); height: 160px; }
+  /* 온라인 대국: 채팅을 넉넉하게, 기보는 짧게 */
+  .play-online .side { height: auto; }
+  .play-online .side [data-moves] { height: 64px; flex: none; }
+  .play-online .chat { flex: none; height: 240px; }
+  .play-online .chat-input { font-size: 16px; } /* iOS가 입력할 때 화면을 확대하지 않게 */
 }
 
 @media (prefers-reduced-motion: reduce) {

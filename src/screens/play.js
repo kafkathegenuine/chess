@@ -10,7 +10,7 @@ import { createMoveList } from '../ui/move-list.js';
 import { createEvalBar } from '../ui/eval-bar.js';
 import { createPlayerStrip } from '../ui/player-strip.js';
 import { createMenu } from '../ui/menu.js';
-import { iconButton } from '../ui/icons.js';
+import { icon, iconButton } from '../ui/icons.js';
 import { showToast } from '../ui/toast.js';
 import { flashResult } from '../ui/result-overlay.js';
 import { choosePromotion } from '../ui/promotion-dialog.js';
@@ -74,8 +74,9 @@ function mountGame(container, initialRecord) {
   const settings = { autoFlip: isLocal && getPref('autoFlip'), showEval: !isOnline && getPref(evalPref) };
 
   const root = document.createElement('main');
-  root.className = 'play';
+  root.className = isOnline ? 'play play-online' : 'play';
   root.innerHTML = `
+    ${isOnline ? `<button type="button" class="top-back top-exit" data-exit>${icon('back')}<span>나가기</span></button>` : ''}
     <div class="table" data-table>
       <div class="strip-top" data-strip-top></div>
       <div data-eval></div>
@@ -100,7 +101,8 @@ function mountGame(container, initialRecord) {
       ${isOnline ? `<section class="chat" data-chat aria-label="채팅">
         <ol class="chat-log" data-chat-log aria-live="polite"></ol>
         <form class="chat-form" data-chat-form>
-          <input type="text" class="chat-input" data-chat-input maxlength="${online.CHAT_MAX}" autocomplete="off" placeholder="메시지 보내기" aria-label="채팅 메시지" />
+          <input type="text" class="chat-input" data-chat-input maxlength="${online.CHAT_MAX}" autocomplete="off" enterkeyhint="send" placeholder="메시지 보내기" aria-label="채팅 메시지" />
+          <button type="submit" class="chat-send" data-chat-send aria-label="보내기" title="보내기">${icon('send', 18)}</button>
         </form>
       </section>` : ''}
     </aside>`;
@@ -508,9 +510,10 @@ function mountGame(container, initialRecord) {
     if (ended && !wasFinished) {
       bot?.cancel();
       menu.close();
+      const left = isOnline && online.opponentLeft(session.id);
       clearFlash = flashResult($('[data-board-wrap]'), {
-        title: endTitle(),
-        subtitle: session.termination ? TERMINATION_LABEL[session.termination] : '',
+        title: left ? '상대가 나갔습니다' : endTitle(),
+        subtitle: left ? '기권승하였습니다' : session.termination ? TERMINATION_LABEL[session.termination] : '',
       });
     } else if (!ended && wasFinished) {
       clearFlash?.(); // 무르기로 게임이 다시 열리면 바로 지운다
@@ -605,6 +608,7 @@ function mountGame(container, initialRecord) {
     const input = $('[data-chat-input]');
     const can = online.canChat(session.id);
     input.disabled = !can;
+    $('[data-chat-send]').disabled = !can;
     input.placeholder = can ? '메시지 보내기' : '상대가 접속해 있지 않아요';
   }
   if (isOnline) {
@@ -612,8 +616,19 @@ function mountGame(container, initialRecord) {
       e.preventDefault();
       const input = $('[data-chat-input]');
       if (online.sendChat(session.id, input.value)) input.value = '';
+      input.focus(); // 휴대폰에서 보내기를 눌러도 키보드가 닫히지 않게
     });
     renderChat();
+
+    // 왼쪽 위 '나가기': 두는 중이면 기권하고 홈으로
+    $('[data-exit]').addEventListener('click', async () => {
+      if (session.status === 'ongoing') {
+        const ok = await confirmDialog({ title: '대국에서 나갈까요?', message: '나가면 기권패로 기록돼요.', okText: '나가기' });
+        if (!ok || disposed) return;
+        if (session.status === 'ongoing') online.leave();
+      }
+      navigate('#/');
+    });
   }
 
   // 대국 신청을 수락하며 이 게임(봇·코치·로컬)을 끝냈다: 더 두거나 저장하지 않는다

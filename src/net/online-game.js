@@ -153,9 +153,22 @@ export function drawOffered(id) {
   return current?.session.id === id && current.drawOut;
 }
 
-function sendEnd(c) {
+function sendEnd(c, extra = {}) {
   const s = c.session;
-  sendTo(c.opponent?.userId, 'end', { gameId: s.id, termination: s.termination, result: s.result });
+  sendTo(c.opponent?.userId, 'end', { gameId: s.id, termination: s.termination, result: s.result, ...extra });
+}
+
+/** 게임 화면의 '나가기': 기권하고 나간다. 상대에게는 '상대가 나갔습니다'로 보인다 */
+export function leave() {
+  const c = current;
+  if (!c || c.session.status !== 'ongoing') return;
+  c.session.resign(c.session.myColor);
+  sendEnd(c, { left: true });
+}
+
+/** 상대가 '나가기'로 나가서 끝난 게임인지 */
+export function opponentLeft(id) {
+  return current?.session.id === id && Boolean(current.oppLeft);
 }
 
 /** 내 기권 */
@@ -231,9 +244,12 @@ function onEnd(data, from) {
   if (!mine(data, from)) return;
   const s = current.session;
   if (s.status !== 'ongoing') return;
+  // 상대가 '나가기'로 나갔다: 게임 화면은 '상대가 나갔습니다'를 띄운다(opponentLeft)
+  if (data.left) current.oppLeft = true;
   applyRemote(() => s.endExternally({ termination: data.termination, result: data.result }));
-  const what = data.termination === 'resign' ? '기권했어요' : '대국을 중단했어요';
-  showToast(`${oppName()}님이 ${what}.`);
+  if (data.left && viewing(s.id)) return;
+  if (data.left) showToast(`${oppName()}님이 나갔어요. 기권승했어요.`);
+  else showToast(`${oppName()}님이 ${data.termination === 'resign' ? '기권했어요' : '대국을 중단했어요'}.`);
 }
 
 async function onDraw(data, from) {
