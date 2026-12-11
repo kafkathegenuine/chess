@@ -21,15 +21,16 @@ let msgAction = null;
 let selfId = null;
 let status = 'off'; // 'off' | 'connecting' | 'ready' | 'error'
 let busy = false;
+let seekSince = null; // 온라인 상대를 찾는 중이면 시작 시각
 let people = [];
 const peopleListeners = new Set();
 const messageHandlers = new Map(); // t → Set<fn>
 
-/** 다른 사람에게 보이는 이름. 기본 닉네임('나')이면 'guest ab12' */
+/** 다른 사람에게 보이는 이름. 닉네임을 정하지 않았으면(기본 '나') 'Guest-Ne5h' */
 export function publicName(nickname, userId) {
   const n = String(nickname ?? '').trim();
   if (n && n !== DEFAULT_PROFILE.nickname) return n.slice(0, NICK_MAX);
-  return `guest ${String(userId ?? '').slice(0, 4)}`;
+  return `Guest-${String(userId ?? '').replace(/[^0-9a-z]/gi, '').slice(0, 4) || '0000'}`;
 }
 
 /** 상대에게 보낼 프로필 이미지: 사진이 크면 로고 */
@@ -41,7 +42,7 @@ function publicAvatar(avatar) {
 
 function myPresence() {
   const p = getProfile();
-  return { nickname: p.nickname, avatar: publicAvatar(p.avatar), busy };
+  return { nickname: p.nickname, avatar: publicAvatar(p.avatar), busy, seekSince };
 }
 
 function validPresence(v) {
@@ -61,6 +62,7 @@ function rebuildPeople() {
         nickname: publicName(all[id].nickname, id),
         avatar: publicAvatar(all[id].avatar),
         busy: Boolean(all[id].busy),
+        seeking: !all[id].busy && Number.isFinite(all[id].seekSince),
       }))
       .sort((a, b) => a.nickname.localeCompare(b.nickname, 'ko'));
   }
@@ -132,6 +134,14 @@ function emit(t, from, data) {
 export function setBusy(on) {
   if (busy === on) return;
   busy = on;
+  if (status === 'ready') presence.set(myPresence()).catch(() => {});
+}
+
+/** 온라인 상대 찾기 표시를 켜고 끈다(online-game.js) */
+export function setSeeking(on) {
+  const next = on ? Date.now() : null;
+  if ((seekSince !== null) === on) return;
+  seekSince = next;
   if (status === 'ready') presence.set(myPresence()).catch(() => {});
 }
 

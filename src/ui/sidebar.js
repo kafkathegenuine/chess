@@ -8,9 +8,13 @@ import { createMenu } from './menu.js';
 import { gamePortrait, avatarPortrait } from './portrait.js';
 import { matchLabel, shortOutcome, formatDateTime, TERMINATION_LABEL } from './labels.js';
 import { openProfileDialog } from './profile-dialog.js';
+import { openSyncDialog } from './sync-dialog.js';
+import { cloudEnabled } from '../net/cloud.js';
+import { getSyncState } from '../net/cloud-sync.js';
 
 /**
- * 모든 화면 왼쪽의 사이드바: 이어하기·새 게임, 대전기록(최신순, 스크롤), 내 프로필.
+ * 모든 화면 왼쪽의 사이드바: 홈, 대전 기록(최신순, 스크롤, 상대만 적는다), 내 프로필.
+ * 진행 중인 게임은 기록 맨 위에 '두는 중'으로 보이고, 홈에서도 이어 둘 수 있다.
  * 앱 안의 이동은 go()를 거쳐 대전 중이면 먼저 묻는다.
  * 왼쪽 위 로고는 사이드바를 여닫는다: 넓은 화면에서는 접고 펴고(기억함), 좁은 화면에서는 서랍을 연다.
  * @param {HTMLElement} host
@@ -21,10 +25,9 @@ export function createSidebar(host) {
   aside.innerHTML = `
     <button type="button" class="sb-brand" title="사이드바 닫기" aria-label="사이드바 닫기"><img src="${logoUrl}" alt="" width="22" height="30" /></button>
     <nav class="sb-nav">
-      <a class="sb-item" data-resume>${icon('play')}<span>이어하기</span></a>
-      <a class="sb-item" href="#/" data-new>${icon('plus')}<span>새 게임</span></a>
+      <a class="sb-item" href="#/" data-home>${icon('home')}<span>홈</span></a>
     </nav>
-    <div class="sb-label">대전기록</div>
+    <div class="sb-label">대전 기록</div>
     <ul class="sb-games" data-games></ul>
     <div class="sb-profile" data-profile></div>`;
 
@@ -40,7 +43,6 @@ export function createSidebar(host) {
 
   const $ = (sel) => aside.querySelector(sel);
   let games = [];
-  let ongoingId = null;
 
   // 좁은 화면: 서랍(sb-open). 넓은 화면: 접기(sb-collapsed, html에 붙여 보드 크기 계산에 반영)
   const narrow = window.matchMedia('(max-width: 900px)');
@@ -79,6 +81,9 @@ export function createSidebar(host) {
   // ----- 프로필 -----
   const profileMenu = createMenu($('[data-profile]'), () => [
     { label: '프로필 수정', icon: 'user', onSelect: openProfileDialog },
+    ...(cloudEnabled
+      ? [{ label: getSyncState().user ? '기기 동기화 · 켜짐' : '기기 동기화', icon: 'cloud', onSelect: openSyncDialog }]
+      : []),
     { label: '설정', icon: 'settings', onSelect: () => (setOpen(false), go('#/settings')) },
   ], { placement: 'up', align: 'left', label: '프로필과 설정', trigger: '', triggerClass: 'sb-me' });
 
@@ -86,12 +91,10 @@ export function createSidebar(host) {
     const p = getProfile();
     profileMenu.button.innerHTML = `${avatarPortrait(p.avatar)}<span class="sb-me-name"></span>`;
     profileMenu.button.querySelector('.sb-me-name').textContent = p.nickname;
-    renderGames(); // 기록 줄의 닉네임도 바뀐다
   }
 
   // ----- 대전기록 -----
   function renderGames() {
-    const nickname = getProfile().nickname;
     const ul = $('[data-games]');
     ul.replaceChildren();
     if (!games.length) {
@@ -108,7 +111,7 @@ export function createSidebar(host) {
       a.dataset.id = g.id;
       const out = shortOutcome(g);
       a.innerHTML = `${gamePortrait(g)}<span class="sb-match"></span><span class="sb-result ${out.tone}"></span>`;
-      a.querySelector('.sb-match').textContent = matchLabel(g, nickname);
+      a.querySelector('.sb-match').textContent = matchLabel(g);
       a.querySelector('.sb-result').textContent = out.text;
       a.title = `${formatDateTime(g.createdAt)}${g.termination ? ` · ${TERMINATION_LABEL[g.termination]}` : ''}`;
       li.append(a);
@@ -117,19 +120,10 @@ export function createSidebar(host) {
     renderActive();
   }
 
-  function renderResume() {
-    const resume = $('[data-resume]');
-    if (ongoingId) resume.setAttribute('href', `#/game/${ongoingId}`);
-    else resume.removeAttribute('href');
-    resume.classList.toggle('disabled', !ongoingId);
-    resume.setAttribute('aria-disabled', String(!ongoingId));
-  }
-
   /** 지금 화면에 맞는 항목을 표시한다 */
   function renderActive() {
     const hash = location.hash || '#/';
-    $('[data-new]').classList.toggle('active', hash === '#/' || hash.startsWith('#/setup/'));
-    $('[data-resume]').classList.toggle('active', Boolean(ongoingId) && hash === `#/game/${ongoingId}`);
+    $('[data-home]').classList.toggle('active', hash === '#/' || hash.startsWith('#/setup/'));
     const id = /^#\/(?:game|review)\/([^/]+)/.exec(hash)?.[1];
     for (const a of aside.querySelectorAll('.sb-game')) a.classList.toggle('active', a.dataset.id === id);
   }
@@ -142,9 +136,8 @@ export function createSidebar(host) {
       console.error('기록을 불러오지 못했어요', err);
       games = [];
     }
-    // 진행 중 게임은 하나만 둔다(game-start.js). 가장 최근 것을 이어한다
-    ongoingId = games.find((g) => g.status === 'ongoing')?.id ?? null;
-    renderResume();
+    // 진행 중인 게임(하나뿐이다, game-start.js)은 맨 위에
+    games.sort((a, b) => (b.status === 'ongoing') - (a.status === 'ongoing'));
     renderGames();
   }
   // 수마다 저장되므로 몰아서 한 번에 갱신한다

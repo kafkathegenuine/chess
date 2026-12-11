@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compareMoves, parseLan, cleanChat, CHAT_MAX, cleanLobbyMessage, mergeLobbyChat } from '../../src/net/sync.js';
+import { compareMoves, parseLan, cleanChat, CHAT_MAX, cleanLobbyMessage, mergeLobbyChat, pickPartner } from '../../src/net/sync.js';
 
 describe('compareMoves', () => {
   it('같은 수 목록', () => expect(compareMoves(['e2e4'], ['e2e4'])).toBe('same'));
@@ -54,5 +54,15 @@ describe('로비 채팅', () => {
   it('최근 keep개만 남긴다', () => {
     const many = Array.from({ length: 10 }, (_, i) => msg(`m${i}`, i));
     expect(mergeLobbyChat(many, [], 3).map((m) => m.id)).toEqual(['m7', 'm8', 'm9']);
+  });
+});
+
+describe('pickPartner', () => {
+  it('pairs seekers in id order and lets the first of a pair start', () => {
+    expect(pickPartner('a', [])).toBeNull();
+    expect(pickPartner('a', ['b'])).toEqual({ partner: 'b', initiate: true });
+    expect(pickPartner('b', ['a'])).toEqual({ partner: 'a', initiate: false });
+    expect(pickPartner('c', ['a', 'b'])).toBeNull();
+    expect(pickPartner('d', ['c', 'b', 'a'])).toEqual({ partner: 'c', initiate: false });
   });
 });

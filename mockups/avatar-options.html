@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<title>시안 · 아바타 후보</title>
+<style>
+  body { margin: 0; padding: 40px 56px; background: #1e2120; color: #e8e6e0; font-family: 'Pretendard Variable', system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.lead { color: #8e9590; margin: 0 0 32px; font-size: 14px; }
+  section { margin-bottom: 36px; }
+  h2 { font-size: 15px; margin: 0 0 4px; }
+  h2 small { font-weight: 400; color: #8e9590; margin-left: 8px; font-size: 13px; }
+  .row { display: flex; flex-wrap: wrap; gap: 22px; margin-top: 12px; }
+  figure { margin: 0; display: grid; justify-items: center; gap: 6px; font-size: 12.5px; color: #8e9590; }
+  figure img { width: 76px; height: 76px; }
+  .light figure img { background: #e8e6e0; border-radius: 8px; }
+  .grp { color: #8e9590; font-size: 13px; margin: 44px 0 16px; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>아바타 후보</h1>
+<p class="lead">DiceBear 오픈소스 아바타 스타일이에요. 마음에 드는 스타일 이름을 골라 주세요.</p>
+<div id="out"></div>
+<script type="module">
+  import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+  const ROBOT_STYLES = [
+    ['bottts', '로봇, 세밀한 그림', '자유 사용'],
+    ['bottts-neutral', '로봇 얼굴만, 단색 배경', '자유 사용'],
+  ];
+  const HUMAN_STYLES = [
+    ['notionists', '노션풍 손그림', 'CC0'],
+    ['lorelei', '가는 선 일러스트', 'CC0'],
+    ['open-peeps', '손그림 사람들', 'CC0'],
+    ['avataaars', '만화풍 컬러', '자유 사용'],
+    ['adventurer', '게임 캐릭터풍', 'CC BY 4.0'],
+    ['personas', '플랫 컬러', 'CC BY 4.0'],
+    ['micah', '굵은 선 일러스트', 'CC BY 4.0'],
+  ];
+  const BOTS = [400, 800, 1200, 1600, 2000, 2400];
+  const COACHES = ['Helen', 'Arthur', 'Margaret', 'Walter', 'Edith', 'Henry'];
+  const url = (style, seed) => `https://api.dicebear.com/9.x/${style}/svg?seed=${encodeURIComponent(seed)}`;
+  const sec = (style, desc, lic, seeds, label) => `
+    <section><h2>${style}<small>${desc}, ${lic}</small></h2>
+      <div class="row">${seeds.map((s) => `<figure><img src="${url(style, s)}" alt="" /><figcaption>${label(s)}</figcaption></figure>`).join('')}</div>
+    </section>`;
+  document.getElementById('out').innerHTML =
+    '<div class="grp">봇</div>' +
+    ROBOT_STYLES.map(([s, d, l]) => sec(s, d, l, BOTS, (e) => `봇 ${e}`)).join('') +
+    '<div class="grp">코치 (선 그림이라 어두운 바탕에선 안 보여서 밝은 바탕을 깔았어요)</div><div class="light">' +
+    HUMAN_STYLES.map(([s, d, l]) => sec(s, d, l, COACHES, (n) => n)).join('') + '</div>';
+</script>
+</body>
+</html>

@@ -56,20 +56,19 @@ export function playerParts(g, color, nickname = '나') {
   return { name: opponentName(g), sub: g.botElo ? String(g.botElo) : '' };
 }
 
-/** 사이드바 기록 줄의 대진: "봇 800 vs 닉네임", "다온 vs 닉네임", "백 vs 흑" */
-export function matchLabel(g, nickname) {
-  if (g.mode === 'local') return '백 vs 흑';
+/** 사이드바 기록 줄의 상대: "봇 800", "Helen", 온라인 상대 닉네임, "로컬 대국" */
+export function matchLabel(g) {
+  if (g.mode === 'local') return '로컬 대국';
   if (g.mode === 'imported' || !g.myColor) return '가져온 게임';
-  const opp = g.mode === 'bot' && g.botElo ? `봇 ${g.botElo}` : opponentName(g);
-  return `${opp} vs ${nickname}`;
+  return g.mode === 'bot' && g.botElo ? `봇 ${g.botElo}` : opponentName(g);
 }
 
 /**
  * 사이드바 기록 줄의 짧은 결과와 색 구분
- * @returns {{ text: string, tone: 'win'|'loss'|'draw'|'muted' }}
+ * @returns {{ text: string, tone: 'win'|'loss'|'draw'|'muted'|'live' }}
  */
 export function shortOutcome(g) {
-  if (g.status === 'ongoing') return { text: '진행 중', tone: 'muted' };
+  if (g.status === 'ongoing') return { text: '두는 중', tone: 'live' };
   if (g.termination === 'abandoned' || g.result === '*') return { text: '중단', tone: 'muted' };
   const mine = myOutcome(g);
   if (mine === '승리') return { text: '승', tone: 'win' };

@@ -1,44 +1,105 @@
+import { Chess } from 'chess.js';
+import { Chessground } from 'chessground';
 import { navigate } from '../router.js';
 import { startGame } from '../game-start.js';
-import { getProfile, setProfile, cleanNickname, NICKNAME_MAX } from '../profile.js';
+import { getProfile } from '../profile.js';
+import { getPref } from '../prefs.js';
+import { getOngoingGame } from '../storage/games-repo.js';
 import { onPeopleChange, getStatus, getSelfId, publicName } from '../net/lobby.js';
-import { challenge, inOnlineGame } from '../net/online-game.js';
-import { avatarPortrait } from '../ui/portrait.js';
+import { startSeek, stopSeek, seekingSince, onOnlineChange } from '../net/online-game.js';
+import { botPortrait, coachPortrait, localPortrait } from '../ui/portrait.js';
+import { matchLabel, COLOR_LABEL } from '../ui/labels.js';
+import { coachFor } from '../coach/coaches.js';
 import { onLobbyChat, sendLobbyChat, canLobbyChat } from '../net/lobby-chat.js';
 import { CHAT_MAX } from '../net/sync.js';
-import logoUrl from '../assets/logo.png';
 
-/** 새 게임: 봇과·코치와·로컬 중 고르고, 지금 접속한 사람에게 대국을 신청한다(이어하기는 사이드바에) */
+const COLOR_NOTE = { ...COLOR_LABEL, random: '랜덤' };
+const knights = '<span class="mode-knights" aria-hidden="true"><span class="cg-wrap"><piece class="knight white"></piece></span><span class="cg-wrap"><piece class="knight black"></piece></span></span>';
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/**
+ * 홈: 진행 중인 게임 이어하기, 새 게임 네 가지(온라인·봇·코치·로컬), 아래에 로비(채팅과 접속자).
+ * 온라인은 특정 사람에게 신청하지 않고, 누른 사람끼리 짝지어 바로 시작한다(online-game.js).
+ */
 export function mount(container) {
   const root = document.createElement('main');
   root.className = 'home';
+  const elo = getPref('botElo');
   root.innerHTML = `
     <div class="home-inner">
-      <h1 class="logo"><img src="${logoUrl}" alt="" width="70" height="96" />Archess</h1>
-      <div class="home-body">
-        <nav class="home-menu">
-          <a class="btn" href="#/setup/bot">봇과 플레이</a>
-          <a class="btn" href="#/setup/coach">코치와 플레이</a>
-          <button type="button" class="btn" data-local>로컬 플레이</button>
-        </nav>
-        <section class="lobby" aria-label="지금 접속한 사람">
-          <header class="lobby-head"><span>지금 접속 중</span><span class="lobby-count" data-count></span></header>
-          <div class="lobby-me" data-me></div>
-          <ul class="lobby-list" data-people></ul>
-          <div class="chat lobby-chat" aria-label="로비 채팅">
-            <div class="lobby-head"><span>로비 채팅</span></div>
-            <ol class="chat-log" data-chat-log aria-live="polite"></ol>
-            <form class="chat-form" data-chat-form>
-              <input type="text" class="chat-input" data-chat-input maxlength="${CHAT_MAX}" autocomplete="off" placeholder="모두에게 메시지 보내기" aria-label="로비 채팅 메시지" />
-            </form>
-          </div>
-        </section>
-      </div>
+      <section class="resume" data-resume hidden aria-label="진행 중인 게임"></section>
+      <nav aria-label="새 게임">
+        <ul class="modes">
+          <li><button type="button" class="mode" data-online>${knights}<b>온라인</b><span class="mode-note" data-online-note></span></button></li>
+          <li><a class="mode" href="#/setup/bot"><span class="mode-pic">${botPortrait(elo)}</span><b>봇</b><span class="mode-note">지난번 <strong>${elo}</strong>, ${COLOR_NOTE[getPref('botColor')] ?? '랜덤'}</span></a></li>
+          <li><a class="mode" href="#/setup/coach"><span class="mode-pic">${coachPortrait(elo)}</span><b>코치</b><span class="mode-note">지난번 <strong>${esc(coachFor(elo)?.name ?? '')}</strong></span></a></li>
+          <li><button type="button" class="mode" data-local><span class="mode-pic">${localPortrait()}</span><b>로컬</b><span class="mode-note">한 화면에서 둘이</span></button></li>
+        </ul>
+      </nav>
+      <section class="hall" aria-label="로비">
+        <div class="hall-chat">
+          <ol class="hall-log" data-chat-log aria-live="polite"></ol>
+          <form data-chat-form>
+            <input type="text" class="hall-input" data-chat-input maxlength="${CHAT_MAX}" autocomplete="off" aria-label="로비 채팅 메시지" />
+          </form>
+        </div>
+        <div class="hall-people">
+          <h2 data-count></h2>
+          <ul data-people></ul>
+        </div>
+      </section>
     </div>`;
   container.append(root);
   const $ = (sel) => root.querySelector(sel);
 
-  // 로컬 플레이는 고를 것이 없으니 바로 시작한다 (자동 뒤집기는 게임 메뉴에서)
+  // ----- 이어하기 -----
+  let board = null;
+  let alive = true;
+  getOngoingGame()
+    .then((g) => {
+      if (alive && g) renderResume(g);
+    })
+    .catch(() => {});
+
+  function renderResume(g) {
+    const chess = new Chess();
+    try {
+      chess.loadPgn(g.pgn);
+    } catch {
+      return;
+    }
+    const moves = chess.history({ verbose: true });
+    const startPly = moves.length && moves[0].before.split(' ')[1] === 'b' ? 1 : 0;
+    const recent = moves.slice(-4).map((m, i, arr) => {
+      const ply = startPly + moves.length - arr.length + i;
+      const no = Math.floor(ply / 2) + 1;
+      if (ply % 2 === 0) return `${no}. ${m.san}`;
+      return i === 0 ? `${no}... ${m.san}` : m.san;
+    });
+    const turn = chess.turn() === 'w' ? 'white' : 'black';
+    const turnText = g.myColor ? (turn === g.myColor ? '내 차례' : '상대 차례') : `${COLOR_LABEL[turn]} 차례`;
+    const el = $('[data-resume]');
+    el.hidden = false;
+    el.innerHTML = `
+      <div class="resume-board cg-wrap" data-mini></div>
+      <div>
+        <h1></h1>
+        <p class="resume-moves"><span data-moves></span><span class="resume-turn">${turnText}</span></p>
+        <a class="btn btn-square" href="#/game/${esc(g.id)}">이어서 두기</a>
+      </div>`;
+    el.querySelector('h1').textContent = g.mode === 'online' ? `${matchLabel(g)}님과 온라인 대국` : matchLabel(g);
+    el.querySelector('[data-moves]').textContent = recent.length ? recent.join(' ') : '아직 둔 수가 없어요';
+    const last = moves[moves.length - 1];
+    board = Chessground(el.querySelector('[data-mini]'), {
+      fen: chess.fen(),
+      orientation: g.myColor ?? 'white',
+      viewOnly: true,
+      coordinates: false,
+      lastMove: last ? [last.from, last.to] : undefined,
+    });
+  }
+
+  // ----- 로컬: 고를 것이 없으니 바로 시작한다 -----
   const local = $('[data-local]');
   local.addEventListener('click', async () => {
     local.disabled = true;
@@ -50,148 +111,89 @@ export function mount(container) {
     }
   });
 
-  // ----- 내 닉네임(바로 바꿀 수 있다) -----
-  let editing = false;
-  function renderMe() {
-    const p = getProfile();
-    const me = $('[data-me]');
-    me.replaceChildren();
-    me.insertAdjacentHTML('beforeend', avatarPortrait(p.avatar));
-    if (editing) {
-      const input = document.createElement('input');
-      input.type = 'text';
-      input.className = 'lobby-nick-input';
-      input.maxLength = NICKNAME_MAX;
-      input.value = p.nickname;
-      input.placeholder = '닉네임';
-      input.setAttribute('aria-label', '닉네임');
-      const save = document.createElement('button');
-      save.type = 'button';
-      save.className = 'btn btn-small btn-primary';
-      save.textContent = '저장';
-      const commit = () => {
-        const nick = cleanNickname(input.value);
-        if (!nick) return input.focus();
-        editing = false;
-        if (nick !== p.nickname) setProfile({ ...getProfile(), nickname: nick }); // profile-changed로 다시 그린다
-        renderMe();
-      };
-      input.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') commit();
-        if (e.key === 'Escape') {
-          editing = false;
-          renderMe();
-        }
-      });
-      save.addEventListener('click', commit);
-      me.append(input, save);
-      input.focus();
-      input.select();
+  // ----- 온라인: 누르면 상대 찾기, 다시 누르면 취소 -----
+  const online = $('[data-online]');
+  let people = [];
+  online.addEventListener('click', () => (seekingSince() ? stopSeek() : startSeek()));
+  function renderOnline() {
+    const since = seekingSince();
+    const ready = getStatus() === 'ready';
+    online.classList.toggle('searching', Boolean(since));
+    online.disabled = !ready && !since;
+    const note = $('[data-online-note]');
+    if (since) {
+      const sec = Math.max(0, Math.floor((Date.now() - since) / 1000));
+      note.innerHTML = `<span class="wait">찾는 중 ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}</span><span class="cancel">취소</span>`;
+      online.setAttribute('aria-label', '온라인 상대 찾기 취소');
       return;
     }
-    const name = document.createElement('span');
-    name.className = 'lobby-name';
-    name.textContent = publicName(p.nickname, getSelfId() ?? '????');
-    const tag = document.createElement('span');
-    tag.className = 'lobby-tag';
-    tag.textContent = '나';
-    const edit = document.createElement('button');
-    edit.type = 'button';
-    edit.className = 'btn btn-small';
-    edit.textContent = '닉네임 변경';
-    edit.addEventListener('click', () => {
-      editing = true;
-      renderMe();
-    });
-    me.append(name, tag, edit);
+    online.removeAttribute('aria-label');
+    const waiting = people.filter((p) => p.seeking).length;
+    if (getStatus() === 'error') note.textContent = '연결하지 못했어요';
+    else if (!ready) note.textContent = '연결하는 중';
+    else if (waiting) note.innerHTML = `<strong>${waiting}명</strong>이 기다리는 중`;
+    else note.textContent = '누르면 상대 찾기';
   }
+  const tick = setInterval(() => seekingSince() && renderOnline(), 1000);
+  const offOnline = onOnlineChange(renderOnline);
 
-  // ----- 접속자 목록 -----
-  function renderPeople(people) {
+  // ----- 접속자: 이름만 -----
+  function renderPeople() {
+    const status = getStatus();
+    $('[data-count]').innerHTML = status === 'ready' ? `접속 <b>${people.length + 1}</b>명` : '접속';
     const ul = $('[data-people]');
     ul.replaceChildren();
-    const status = getStatus();
-    $('[data-count]').textContent = status === 'ready' ? `${people.length + 1}명` : '';
-    if (status !== 'ready' || !people.length) {
+    if (status !== 'ready') {
       const li = document.createElement('li');
-      li.className = 'lobby-empty';
-      li.textContent =
-        status === 'error'
-          ? '접속자 목록에 연결하지 못했어요. 새로고침해 보세요.'
-          : status === 'ready'
-            ? '아직 다른 사람이 없어요. 이 페이지 주소를 친구에게 보내 보세요.'
-            : '연결하는 중…';
+      li.className = 'hall-empty';
+      li.textContent = status === 'error' ? '연결하지 못했어요. 새로고침해 보세요.' : '연결하는 중…';
       ul.append(li);
       return;
     }
-    const busyMe = inOnlineGame();
+    const me = document.createElement('li');
+    me.className = 'me';
+    me.textContent = publicName(getProfile().nickname, getSelfId());
+    ul.append(me);
     for (const p of people) {
       const li = document.createElement('li');
-      li.className = 'lobby-person';
-      li.insertAdjacentHTML('beforeend', avatarPortrait(p.avatar));
-      const name = document.createElement('span');
-      name.className = 'lobby-name';
-      name.textContent = p.nickname;
-      li.append(name);
-      if (p.busy) {
-        const tag = document.createElement('span');
-        tag.className = 'lobby-tag';
-        tag.textContent = '대국 중';
-        li.append(tag);
-      } else {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'btn btn-small';
-        b.textContent = '대국 신청';
-        b.disabled = busyMe;
-        if (busyMe) b.title = '진행 중인 온라인 대국이 있어요';
-        b.addEventListener('click', () => challenge(p.userId));
-        li.append(b);
-      }
+      li.textContent = p.nickname;
       ul.append(li);
     }
   }
 
   // ----- 로비 채팅 -----
   const log = $('[data-chat-log]');
-  let shownIds = [];
+  const timeFmt = new Intl.DateTimeFormat('ko', { hour: '2-digit', minute: '2-digit', hour12: false });
   function renderChat(msgs) {
     const self = getSelfId();
     const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 24;
-    const ids = msgs.map((m) => m.id);
-    // 끝에 붙기만 했으면 새 것만 그리고, 아니면(앞쪽 기록이 합쳐짐) 다시 그린다
-    const appendOnly = shownIds.length > 0 && shownIds.every((id, i) => ids[i] === id);
-    if (!appendOnly) log.replaceChildren();
-    const fresh = appendOnly ? msgs.slice(shownIds.length) : msgs;
-    let prevFrom = appendOnly ? msgs[shownIds.length - 1]?.from : null;
-    for (const m of fresh) {
-      const li = document.createElement('li');
-      const mine = m.from === self;
-      li.className = mine ? 'chat-msg mine' : 'chat-msg';
-      if (!mine && m.from !== prevFrom) {
-        const who = document.createElement('span');
-        who.className = 'chat-who';
-        who.textContent = m.name;
-        li.append(who);
-      }
-      li.append(document.createTextNode(m.text));
-      li.title = new Date(m.at).toLocaleString();
-      log.append(li);
-      prevFrom = m.from;
-    }
+    log.replaceChildren();
     if (!msgs.length) {
       const li = document.createElement('li');
-      li.className = 'chat-empty';
+      li.className = 'hall-empty';
       li.textContent = '아직 대화가 없어요.';
       log.append(li);
     }
-    if (fresh.length && (!appendOnly || atBottom || fresh[fresh.length - 1].from === self)) log.scrollTop = log.scrollHeight;
-    shownIds = ids;
+    for (const m of msgs) {
+      const li = document.createElement('li');
+      li.className = m.from === self ? 'hall-msg mine' : 'hall-msg';
+      const who = document.createElement('b');
+      who.textContent = m.name;
+      const text = document.createElement('p');
+      text.textContent = m.text;
+      const at = document.createElement('time');
+      at.dateTime = new Date(m.at).toISOString();
+      at.textContent = timeFmt.format(m.at);
+      at.title = new Date(m.at).toLocaleString();
+      li.append(who, text, at);
+      log.append(li);
+    }
+    if (atBottom || msgs[msgs.length - 1]?.from === self) log.scrollTop = log.scrollHeight;
   }
   function renderChatInput() {
     const input = $('[data-chat-input]');
     input.disabled = !canLobbyChat();
-    input.placeholder = input.disabled ? '연결하는 중…' : '모두에게 메시지 보내기';
+    input.placeholder = input.disabled ? '연결하는 중…' : '접속한 사람 모두에게 보내기';
   }
   $('[data-chat-form]').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -199,21 +201,24 @@ export function mount(container) {
     if (sendLobbyChat(input.value)) input.value = '';
   });
   const offChat = onLobbyChat(renderChat);
+  log.scrollTop = log.scrollHeight;
 
-  renderMe();
-  const offPeople = onPeopleChange((people) => {
-    renderPeople(people);
+  const offPeople = onPeopleChange((list) => {
+    people = list;
+    renderPeople();
+    renderOnline();
     renderChatInput();
-    if (!editing) renderMe(); // 연결되면 'guest xxxx' 이름이 정해진다
   });
-  const onProfile = () => {
-    if (!editing) renderMe();
-  };
-  window.addEventListener('profile-changed', onProfile);
+  window.addEventListener('profile-changed', renderPeople);
 
   return () => {
+    alive = false;
+    stopSeek(); // 홈을 떠나면 상대 찾기를 그만둔다
+    clearInterval(tick);
+    offOnline();
     offPeople();
     offChat();
-    window.removeEventListener('profile-changed', onProfile);
+    board?.destroy();
+    window.removeEventListener('profile-changed', renderPeople);
   };
 }

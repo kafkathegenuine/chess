@@ -53,3 +53,15 @@ export function mergeLobbyChat(a, b, keep = LOBBY_CHAT_KEEP) {
   for (const m of [...a, ...b]) if (m && !byId.has(m.id)) byId.set(m.id, m);
   return [...byId.values()].sort((x, y) => x.at - y.at || x.id.localeCompare(y.id)).slice(-keep);
 }
+
+/**
+ * 온라인 상대 찾기의 짝짓기. 찾는 사람들(나 포함)을 userId 순으로 줄 세워 둘씩 짝짓는다.
+ * 모두 같은 목록을 보면 같은 짝이 나온다. 짝의 앞사람이 요청을 보낸다.
+ * @returns {{ partner: string, initiate: boolean } | null} 짝이 없으면 null
+ */
+export function pickPartner(selfId, seekerIds) {
+  const ids = [...new Set([selfId, ...seekerIds])].sort();
+  const i = ids.indexOf(selfId);
+  if (i % 2 === 1) return { partner: ids[i - 1], initiate: false };
+  return ids[i + 1] ? { partner: ids[i + 1], initiate: true } : null;
+}

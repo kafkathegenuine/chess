@@ -6,31 +6,33 @@ import { closeOngoingGame } from '../game-start.js';
 import { openModal, button } from '../ui/dialog.js';
 import { showToast } from '../ui/toast.js';
 import { avatarPortrait } from '../ui/portrait.js';
-import { onMessage, sendTo, setBusy, isOnline, findPerson, publicName } from './lobby.js';
-import { compareMoves, parseLan, cleanChat, CHAT_MAX } from './sync.js';
+import { onMessage, sendTo, setBusy, setSeeking, isOnline, findPerson, publicName, getSelfId, getPeople, onPeopleChange } from './lobby.js';
+import { compareMoves, parseLan, cleanChat, pickPartner, CHAT_MAX } from './sync.js';
 
 /**
  * 온라인 대국. 진행 중인 온라인 게임 하나(current)를 화면과 상관없이 여기서 들고 있는다.
  * 게임 화면은 attach()로 같은 GameSession을 받아 그리기만 하고, 수 보내기·받기·저장은 여기서 한다.
  *
  * 메시지(t):
- *  ch {cid}                      대국 신청
- *  ch-re {cid, accept, gameId, color, createdAt}   신청에 대한 답(color는 신청한 쪽의 색)
- *  ch-cancel {cid, gameId?}      신청 취소(수락이 늦게 도착했으면 gameId도)
+ *  ch {cid}                      상대 찾기로 짝지어진 사람에게 대국 시작 요청(받는 쪽은 찾는 중이면 바로 받는다)
+ *  ch-re {cid, accept, gameId, color, createdAt}   요청에 대한 답(color는 요청한 쪽의 색)
+ *  ch-cancel {cid, gameId?}      요청 취소(받은 답이 늦게 도착했으면 gameId도)
  *  move {gameId, ply, lan}       한 수. ply는 이 수의 순번(0부터)
  *  end {gameId, termination, result}   기권·중단
  *  draw {gameId} / draw-re {gameId, accept}   무승부 제안과 답
  *  sync {gameId, moves, end, reply}    다시 만났을 때 서로의 수 목록을 맞춘다
  *  chat {gameId, text}           대국 중 채팅(끝난 뒤에도 다음 게임 전까지 가능)
  */
-const CHALLENGE_TIMEOUT_MS = 30000;
+const MATCH_TIMEOUT_MS = 8000; // 짝에게 보낸 'ch'에 답이 없으면 거두고 다시 짝짓는다
+const MATCH_RETRY_MS = 1500;
 export { CHAT_MAX };
 const CHAT_KEEP = 300; // 게임마다 남기는 메시지 수
 
 let current = null; // { session, record, opponent, saveChain, known, remote, discarded, drawOut, drawIn, chat, off }
 const listeners = new Set();
-let outgoing = null; // { cid, userId, close, timer }
-let incoming = null; // { cid, from, close, timer, cancelled }
+let seek = null; // { since } 온라인 상대를 찾는 중
+let outgoing = null; // { cid, userId, timer } 짝에게 보낸 신청
+let retryTimer = null;
 
 const newId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 const other = (c) => (c === 'white' ? 'black' : 'white');
@@ -321,10 +323,9 @@ function onUserJoin(_, userId) {
 }
 
 function onUserLeave(_, userId) {
-  if (incoming?.from === userId) closeIncoming('left');
   if (outgoing?.userId === userId) {
-    closeOutgoing();
-    showToast('상대가 나갔어요.');
+    clearOutgoing();
+    retryMatchSoon();
   }
   if (current && current.opponent?.userId === userId) {
     clearDraws(current); // 답을 받을 수 없으니 제안을 거둔다
@@ -411,103 +412,80 @@ export function inOnlineGame() {
   return Boolean(current && current.session.status === 'ongoing');
 }
 
-/** 접속자 목록에서 '대국 신청' */
-export async function challenge(userId) {
-  if (outgoing || incoming) return;
+// ----- 상대 찾기 -----
+// 온라인을 누른 사람끼리 짝을 짓는다. 특정 사람에게 신청하지 않는다.
+// 찾는 사람들(나 포함)을 userId 순으로 줄 세워 둘씩 짝짓고, 짝의 앞사람이 'ch'를 보내면 뒷사람이 바로 받는다.
+
+/** 상대 찾기를 시작한 시각. 찾는 중이 아니면 null */
+export const seekingSince = () => seek?.since ?? null;
+
+export async function startSeek() {
+  if (seek) return;
   if (inOnlineGame()) {
     showToast('진행 중인 온라인 대국이 있어요.');
     return;
   }
-  const opp = personInfo(userId);
-  if (findPerson(userId)?.busy) {
-    showToast(`${opp.nickname}님은 대국 중이에요.`);
-    return;
-  }
   if (!(await closeOngoingGame())) return;
-  if (!isOnline(userId)) {
-    showToast('상대가 나갔어요.');
-    return;
-  }
-
-  const cid = newId();
-  const modal = challengeModal({
-    title: `${opp.nickname}님에게 대국을 신청했어요`,
-    message: '상대의 답을 기다리는 중이에요…',
-    avatar: opp.avatar,
-    actions: [{ text: '취소', value: false }],
-  });
-  outgoing = { cid, userId, close: modal.close, timer: null };
-  outgoing.timer = setTimeout(() => {
-    if (outgoing?.cid !== cid) return;
-    sendTo(userId, 'ch-cancel', { cid });
-    closeOutgoing();
-    showToast(`${opp.nickname}님이 답하지 않았어요.`);
-  }, CHALLENGE_TIMEOUT_MS);
-  sendTo(userId, 'ch', { cid });
-
-  const result = await modal.promise;
-  if (result === false && outgoing?.cid === cid) {
-    // 내가 취소했다
-    sendTo(userId, 'ch-cancel', { cid });
-    closeOutgoing();
-  }
+  seek = { since: Date.now() };
+  setSeeking(true);
+  notify();
+  tryMatch();
 }
 
-function closeOutgoing() {
+export function stopSeek() {
+  if (!seek) return;
+  endSeek();
+  if (outgoing) {
+    sendTo(outgoing.userId, 'ch-cancel', { cid: outgoing.cid });
+    clearOutgoing();
+  }
+  notify();
+}
+
+function endSeek() {
+  seek = null;
+  setSeeking(false);
+}
+
+function clearOutgoing() {
   if (!outgoing) return;
-  const o = outgoing;
+  clearTimeout(outgoing.timer);
   outgoing = null;
-  clearTimeout(o.timer);
-  o.close('closed');
 }
 
-function closeIncoming(reason) {
-  if (!incoming) return;
-  const i = incoming;
-  incoming = null;
-  i.cancelled = true;
-  clearTimeout(i.timer);
-  i.close(reason);
+function retryMatchSoon() {
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(tryMatch, MATCH_RETRY_MS);
+}
+
+function tryMatch() {
+  const self = getSelfId();
+  if (!seek || outgoing || inOnlineGame() || !self) return;
+  const pair = pickPartner(self, getPeople().filter((p) => p.seeking).map((p) => p.userId));
+  if (!pair?.initiate) return;
+  const cid = newId();
+  const userId = pair.partner;
+  outgoing = {
+    cid,
+    userId,
+    timer: setTimeout(() => {
+      if (outgoing?.cid !== cid) return;
+      sendTo(userId, 'ch-cancel', { cid });
+      clearOutgoing();
+      retryMatchSoon();
+    }, MATCH_TIMEOUT_MS),
+  };
+  sendTo(userId, 'ch', { cid });
 }
 
 async function onChallenge(data, from) {
   if (typeof data.cid !== 'string') return;
-  if (incoming || outgoing || inOnlineGame()) {
+  if (!seek || outgoing || inOnlineGame() || !isOnline(from)) {
     sendTo(from, 'ch-re', { cid: data.cid, accept: false, busy: true });
     return;
   }
+  endSeek(); // 기다리는 동안 다른 신청을 받지 않게 먼저 끈다
   const opp = personInfo(from);
-  const modal = challengeModal({
-    title: `${opp.nickname}님이 대국을 신청했어요`,
-    message: '색은 무작위로 정해져요.',
-    avatar: opp.avatar,
-    actions: [
-      { text: '거절', value: false },
-      { text: '수락', value: true, primary: true },
-    ],
-  });
-  const me = { cid: data.cid, from, close: modal.close, timer: null, cancelled: false };
-  incoming = me;
-  me.timer = setTimeout(() => closeIncoming('timeout'), CHALLENGE_TIMEOUT_MS);
-
-  const answer = await modal.promise;
-  if (me.cancelled) {
-    if (answer === 'cancelled') showToast(`${opp.nickname}님이 신청을 취소했어요.`);
-    return;
-  }
-  incoming = null;
-  clearTimeout(me.timer);
-  if (answer !== true) {
-    sendTo(from, 'ch-re', { cid: data.cid, accept: false });
-    return;
-  }
-  // 수락: 진행 중인 게임을 정리하고 게임을 만든다
-  const ok = (await closeOngoingGame()) && !me.cancelled && isOnline(from);
-  if (!ok) {
-    sendTo(from, 'ch-re', { cid: data.cid, accept: false });
-    if (me.cancelled || !isOnline(from)) showToast(`${opp.nickname}님이 신청을 취소했어요.`);
-    return;
-  }
   const myColor = Math.random() < 0.5 ? 'white' : 'black';
   const session = new GameSession({ mode: 'online', myColor, opponent: opp });
   await saveGame(recordFromSession(session));
@@ -518,17 +496,18 @@ async function onChallenge(data, from) {
 
 async function onChallengeReply(data, from) {
   if (!outgoing || outgoing.cid !== data.cid || outgoing.userId !== from) {
-    // 이미 취소한 신청을 상대가 수락했다: 만든 게임을 지우게 알린다
+    // 이미 거둔 신청을 상대가 받았다: 만든 게임을 지우게 알린다
     if (data.accept && data.gameId) sendTo(from, 'ch-cancel', { cid: data.cid, gameId: data.gameId });
     return;
   }
-  const opp = personInfo(from);
-  closeOutgoing();
+  clearOutgoing();
   if (!data.accept) {
-    showToast(data.busy ? `${opp.nickname}님은 지금 신청을 받을 수 없어요.` : `${opp.nickname}님이 거절했어요.`);
+    retryMatchSoon();
     return;
   }
   if (typeof data.gameId !== 'string' || (data.color !== 'white' && data.color !== 'black')) return;
+  endSeek();
+  const opp = personInfo(from);
   const createdAt = Number.isNaN(Date.parse(data.createdAt)) ? undefined : data.createdAt;
   const session = new GameSession({ id: data.gameId, mode: 'online', myColor: data.color, opponent: opp, createdAt });
   const record = await saveGame(recordFromSession(session));
@@ -537,8 +516,7 @@ async function onChallengeReply(data, from) {
 }
 
 async function onChallengeCancel(data, from) {
-  if (incoming && incoming.cid === data.cid && incoming.from === from) closeIncoming('cancelled');
-  // 수락해서 만든 게임을 상대가 이미 취소했다
+  // 받아서 만든 게임을 상대가 이미 거뒀다
   if (data.gameId && current && current.session.id === data.gameId && current.opponent?.userId === from) {
     const c = current;
     if (c.session.history.length > 0) return;
@@ -547,7 +525,7 @@ async function onChallengeCancel(data, from) {
     setBusy(false);
     await c.saveChain;
     await deleteGame(c.session.id).catch(() => {});
-    showToast(`${c.opponent.nickname}님이 신청을 취소했어요.`);
+    showToast(`${c.opponent.nickname}님과의 대국이 취소됐어요.`);
     if (viewing(c.session.id)) navigate('#/');
   }
 }
@@ -568,6 +546,7 @@ export function startOnline() {
   });
   onMessage('user-join', onUserJoin);
   onMessage('user-leave', onUserLeave);
+  onPeopleChange(() => tryMatch());
 
   getOngoingGame()
     .then((r) => {

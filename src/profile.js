@@ -1,7 +1,7 @@
 /**
  * 내 프로필: 닉네임과 프로필 이미지. 브라우저(localStorage)에 저장한다.
  * avatar: { type: 'logo' } | { type: 'piece', role } | { type: 'photo', dataUrl }
- * 바뀌면 window에 'profile-changed' 이벤트를 보낸다.
+ * 바뀌면 window에 'profile-changed' 이벤트를 보낸다. updatedAt: 마지막으로 바꾼 시각(기기 동기화용)
  */
 const KEY = 'chess.profile';
 export const NICKNAME_MAX = 12;
@@ -11,16 +11,28 @@ export function getProfile() {
   try {
     const p = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!p) return { ...DEFAULT_PROFILE };
-    return { nickname: cleanNickname(p.nickname) || DEFAULT_PROFILE.nickname, avatar: p.avatar ?? DEFAULT_PROFILE.avatar };
+    return {
+      nickname: cleanNickname(p.nickname) || DEFAULT_PROFILE.nickname,
+      avatar: p.avatar ?? DEFAULT_PROFILE.avatar,
+      ...(p.updatedAt ? { updatedAt: p.updatedAt } : {}),
+    };
   } catch {
     return { ...DEFAULT_PROFILE };
   }
 }
 
-export function setProfile(profile) {
-  const next = { nickname: cleanNickname(profile.nickname) || DEFAULT_PROFILE.nickname, avatar: profile.avatar };
+/**
+ * @param {{ nickname, avatar, updatedAt? }} profile
+ * @param {{ source?: 'local'|'cloud' }} opts cloud: 다른 기기에서 받은 프로필(updatedAt을 그대로 둔다)
+ */
+export function setProfile(profile, { source = 'local' } = {}) {
+  const next = {
+    nickname: cleanNickname(profile.nickname) || DEFAULT_PROFILE.nickname,
+    avatar: profile.avatar ?? DEFAULT_PROFILE.avatar,
+    updatedAt: source === 'cloud' && profile.updatedAt ? profile.updatedAt : new Date().toISOString(),
+  };
   localStorage.setItem(KEY, JSON.stringify(next));
-  window.dispatchEvent(new Event('profile-changed'));
+  window.dispatchEvent(new CustomEvent('profile-changed', { detail: { source } }));
   return next;
 }
 

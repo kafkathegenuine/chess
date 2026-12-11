@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>시안 · 로비형 홈</title>
+<style>
+  .mk-shell { display: flex; height: 100vh; overflow: hidden; }
+  .mk-shell .sidebar { position: sticky !important; top: 0; height: 100vh; width: 240px; flex: none; transform: none !important; visibility: visible !important; translate: none !important; }
+  .sb-item .home-ico { width: 20px; height: 20px; }
+  .sb-game .live { width: 7px; height: 7px; border-radius: 50%; background: var(--win); box-shadow: 0 0 0 3px rgba(185, 207, 140, 0.18); flex: none; }
+
+  /* 홈: 왼쪽 플레이, 오른쪽 로비(접속자 + 채팅) */
+  .lh { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; height: 100vh; }
+  .play-col { overflow-y: auto; overflow-x: hidden; padding: 56px clamp(24px, 5vw, 72px); }
+  .play-inner { max-width: 600px; margin: 0 auto; display: grid; gap: 40px; }
+  .sec-title { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--soft); letter-spacing: 0.02em; }
+
+  /* 이어하기 */
+  .resume { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; padding: 14px 14px 14px 14px; border-radius: 16px; background: var(--surface); }
+  .resume .mini { width: 96px; height: 96px; flex: none; border-radius: 6px; overflow: hidden; }
+  .resume .mini cg-board { background: repeating-conic-gradient(var(--sq-dark) 0 25%, var(--sq-light) 0 50%) 0 0 / 25% 25%; }
+  .resume .txt { flex: 1; min-width: 0; display: grid; gap: 4px; }
+  .resume .who { display: flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 700; --pt: 28px; }
+  .resume .meta { color: var(--soft); font-size: 14px; }
+  .resume .meta .myturn { color: var(--win); font-weight: 600; }
+  .resume .btn { padding: 14px 28px; font-size: 16px; }
+
+  /* 새 게임: 크게 쓴 목록(상자 대신 줄) */
+  .modes { list-style: none; margin: 0; padding: 0; }
+  .mode { display: flex; align-items: center; gap: 18px; padding: 18px 12px; margin: 0 -12px; border-radius: 14px; color: inherit; text-decoration: none; cursor: pointer; --pt: 52px; transition: background 0.12s; }
+  .modes li + li .mode { border-top: 1px solid var(--line); border-radius: 0; }
+  .mode:hover, .modes li + li .mode:hover { background: var(--surface); border-radius: 14px; border-top-color: transparent; }
+  .modes li:hover + li .mode { border-top-color: transparent; }
+  .mode .txt { flex: 1; min-width: 0; }
+  .mode b { display: block; font-size: 23px; font-weight: 750; letter-spacing: -0.01em; }
+  .mode small { display: block; margin-top: 3px; color: var(--soft); font-size: 14px; }
+  .mode small .on { color: var(--win); font-weight: 600; }
+  .mode .go { color: var(--soft); transition: translate 0.12s, color 0.12s; }
+  .mode:hover .go { color: var(--text); translate: 3px 0; }
+  .portrait-online { display: inline-grid; place-items: center; width: var(--pt); height: var(--pt); border-radius: 50%; background: #3f6b5c; color: #dff0e6; flex: none; }
+  .portrait-online svg { width: 52%; height: 52%; }
+
+  /* 오른쪽 로비 */
+  .lobby-col { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: #262522; }
+  .lobby-col h3 { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 20px 20px 8px; font-size: 13px; font-weight: 700; color: var(--soft); }
+  .lobby-col h3 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--win); margin-right: 6px; vertical-align: 1px; }
+  .lpeople { flex: none; max-height: 40%; overflow-y: auto; padding: 0 12px 12px; --pt: 32px; border-bottom: 1px solid var(--line); }
+  .person { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 8px; border-radius: 10px; }
+  .person:hover { background: var(--surface); }
+  .person .name { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .person .name small { display: block; font-weight: 500; font-size: 12px; color: var(--soft); }
+  .person .btn-small { background: var(--surface-hover); }
+  .person .me { font-size: 12px; color: var(--soft); }
+  .empty { color: var(--soft); font-size: 14px; line-height: 1.5; padding: 6px 8px 4px; }
+
+  .lchat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .lchat-log { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; padding: 8px 20px 12px; font-size: 14.5px; line-height: 1.45; }
+  .msg { display: flex; gap: 10px; --pt: 26px; }
+  .msg .body b { font-size: 13px; margin-right: 6px; }
+  .msg .body time { font-size: 11px; color: var(--soft); }
+  .msg .body p { margin: 2px 0 0; color: #d7d2c9; }
+  .lchat form { padding: 12px 16px 16px; }
+  .lchat input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 0; background: var(--surface); color: var(--text); font: inherit; }
+  .lchat input:focus { outline: 2px solid var(--text); outline-offset: -1px; }
+
+  .mk-ctl { position: fixed; left: 256px; bottom: 16px; z-index: 50; display: grid; gap: 6px; padding: 12px; border-radius: 14px; background: #111; color: #ddd; font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+  .mk-ctl b { font-size: 12px; color: #999; }
+  .mk-ctl label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+
+  @media (max-width: 1100px) { .lh { grid-template-columns: minmax(0, 1fr) 300px; } }
+</style>
+</head>
+<body>
+<div class="mk-shell">
+  <aside class="sidebar" id="sb"></aside>
+  <div class="lh">
+    <main class="play-col"><div class="play-inner" id="play"></div></main>
+    <aside class="lobby-col" id="lobby"></aside>
+  </div>
+</div>
+
+<div class="mk-ctl">
+  <b>시안 조작</b>
+  <label><input type="checkbox" id="c-ongoing" checked /> 진행 중인 게임 있음</label>
+  <label><input type="checkbox" id="c-people" checked /> 다른 접속자 있음</label>
+</div>
+
+<script type="module">
+  import 'chessground/assets/chessground.base.css';
+  import 'chessground/assets/chessground.brown.css';
+  import 'chessground/assets/chessground.cburnett.css';
+  import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+  import '/src/styles/app.css';
+  import { Chessground } from 'chessground';
+  import logoUrl from '/src/assets/logo.png';
+  import { botPortrait, coachPortrait, localPortrait, avatarPortrait } from '/src/ui/portrait.js';
+  import { icon } from '/src/ui/icons.js';
+  import { applyBoardTheme } from '/src/ui/board-themes.js';
+  applyBoardTheme();
+
+  const HOME_ICO = '<svg class="home-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg>';
+  const GLOBE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.6 2.4 3.8 5.2 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.2-3.8-8.5s1.2-6.1 3.8-8.5z"/></svg>';
+  const CHEV = '<svg class="go" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+  const me = { nickname: 'noah', avatar: { type: 'logo' } };
+  const PEOPLE = [
+    { name: '민지', avatar: { type: 'piece', role: 'queen' }, sub: '대기 중' },
+    { name: '도윤', avatar: { type: 'piece', role: 'rook' }, sub: '대기 중' },
+    { name: 'guest 4f2a', avatar: { type: 'logo' }, sub: '대국 중', busy: true },
+  ];
+  const CHAT = [
+    { who: '도윤', avatar: { type: 'piece', role: 'rook' }, at: '14:02', text: '안녕하세요' },
+    { who: '민지', avatar: { type: 'piece', role: 'queen' }, at: '14:05', text: '한 판 하실 분? 10분 정도 걸릴 것 같아요' },
+    { who: 'noah', avatar: me.avatar, at: '14:06', text: '저요! 신청 보낼게요' },
+  ];
+  const $ = (id) => document.getElementById(id);
+  const on = (id) => $(id).checked;
+
+  function renderSidebar() {
+    const rows = [
+      on('c-ongoing') && { p: botPortrait(1200), name: '봇 1200', right: '<span class="live" title="진행 중"></span>' },
+      { p: botPortrait(800), name: '봇 800', right: '<span class="sb-result win">승</span>' },
+      { p: coachPortrait(1200), name: '코치 서윤', right: '<span class="sb-result loss">패</span>' },
+      { p: avatarPortrait({ type: 'piece', role: 'queen' }), name: '민지', right: '<span class="sb-result draw">무</span>' },
+      { p: localPortrait(), name: '로컬 대국', right: '<span class="sb-result">백 승</span>' },
+      { p: `<span class="portrait portrait-imported" aria-hidden="true">${icon('upload', 16)}</span>`, name: '가져온 게임', right: '<span class="sb-result">백 승</span>' },
+    ].filter(Boolean);
+    $('sb').innerHTML = `
+      <button type="button" class="sb-brand" aria-label="사이드바 닫기"><img src="${logoUrl}" alt="" width="22" height="30" /></button>
+      <nav class="sb-nav"><a class="sb-item active" href="#">${HOME_ICO}<span>홈</span></a></nav>
+      <div class="sb-label">대전 기록</div>
+      <ul class="sb-games">${rows.map((r) => `<li><a class="sb-game" href="#">${r.p}<span class="sb-match">${r.name}</span>${r.right}</a></li>`).join('')}</ul>
+      <div class="sb-profile"><button type="button" class="sb-me">${avatarPortrait(me.avatar)}<span class="sb-me-name">${me.nickname}</span></button></div>`;
+  }
+
+  function renderPlay() {
+    const n = on('c-people') ? PEOPLE.filter((p) => !p.busy).length : 0;
+    $('play').innerHTML = `
+      ${on('c-ongoing') ? `
+      <section>
+        <h2 class="sec-title">이어하기</h2>
+        <div class="resume">
+          <div class="mini cg-wrap" id="mini"></div>
+          <div class="txt">
+            <div class="who">${botPortrait(1200)}<span>봇 1200</span></div>
+            <div class="meta">백 · 8수째 · <span class="myturn">내 차례</span></div>
+          </div>
+          <a class="btn btn-primary" href="#">이어하기</a>
+        </div>
+      </section>` : ''}
+      <section>
+        <h2 class="sec-title">새 게임</h2>
+        <ul class="modes">
+          <li><a class="mode" href="#"><span class="portrait-online">${GLOBE}</span><span class="txt"><b>온라인</b><small>${n ? `<span class="on">● ${n}명이 기다리는 중</span> · 오른쪽에서 신청` : '지금 기다리는 사람이 없어요'}</small></span>${CHEV}</a></li>
+          <li><a class="mode" href="#">${botPortrait(800)}<span class="txt"><b>봇</b><small>지난번 설정 · 봇 800 · 백</small></span>${CHEV}</a></li>
+          <li><a class="mode" href="#">${coachPortrait(1200)}<span class="txt"><b>코치</b><small>서윤 · 1200 · 한 수마다 설명</small></span>${CHEV}</a></li>
+          <li><a class="mode" href="#">${localPortrait()}<span class="txt"><b>로컬</b><small>한 기기에서 둘이</small></span>${CHEV}</a></li>
+        </ul>
+      </section>`;
+    if (on('c-ongoing')) Chessground($('mini'), { fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4', viewOnly: true, coordinates: false });
+  }
+
+  function renderLobby() {
+    const people = on('c-people') ? PEOPLE : [];
+    const chat = on('c-people') ? CHAT : [];
+    $('lobby').innerHTML = `
+      <h3><span><span class="dot"></span>지금 접속 중</span><span>${people.length + 1}명</span></h3>
+      <div class="lpeople">
+        <div class="person">${avatarPortrait(me.avatar)}<span class="name">${me.nickname}</span><span class="me">나</span></div>
+        ${people.map((p) => `<div class="person">${avatarPortrait(p.avatar)}<span class="name">${p.name}<small>${p.sub}</small></span>${p.busy ? '' : '<button class="btn btn-small">대국 신청</button>'}</div>`).join('')}
+        ${people.length ? '' : '<p class="empty">아직 다른 사람이 없어요. 사이트 주소를 친구에게 보내 보세요.</p>'}
+      </div>
+      <h3><span>로비 채팅</span></h3>
+      <div class="lchat">
+        <div class="lchat-log">${chat.length
+          ? chat.map((m) => `<div class="msg">${avatarPortrait(m.avatar)}<div class="body"><b>${m.who}</b><time>${m.at}</time><p>${m.text}</p></div></div>`).join('')
+          : '<p class="empty">아직 대화가 없어요. 먼저 인사해 보세요.</p>'}</div>
+        <form onsubmit="return false"><input placeholder="모두에게 메시지 보내기" /></form>
+      </div>`;
+  }
+
+  const render = () => { renderSidebar(); renderPlay(); renderLobby(); };
+  $('c-ongoing').addEventListener('change', render);
+  $('c-people').addEventListener('change', render);
+  render();
+</script>
+</body>
+</html>

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>시안 · 새 홈 화면</title>
+<style>
+  /* ---------- 시안 전용 (실제 앱 스타일은 app.css를 그대로 불러온다) ---------- */
+  .mk-shell { display: flex; min-height: 100vh; }
+  .mk-shell .sidebar { position: sticky !important; top: 0; height: 100vh; width: 240px; flex: none; transform: none !important; visibility: visible !important; translate: none !important; }
+
+  /* 사이드바: 홈 하나 + 기록 */
+  .sb-item .home-ico { width: 20px; height: 20px; }
+  .sb-game .live { width: 7px; height: 7px; border-radius: 50%; background: var(--win); box-shadow: 0 0 0 3px rgba(185, 207, 140, 0.18); flex: none; }
+  .sb-game .sub { color: var(--soft); font-size: 12px; font-weight: 600; }
+
+  /* 홈 */
+  .nh { flex: 1; min-width: 0; padding: 56px 48px 64px; }
+  .nh-inner { max-width: 880px; margin: 0 auto; display: grid; gap: 36px; }
+  .nh h2 { margin: 0 0 14px; font-size: 15px; font-weight: 700; color: var(--soft); }
+
+  .resume { display: grid; grid-template-columns: 120px 1fr auto; align-items: center; gap: 22px; padding: 16px; border-radius: 18px; background: var(--surface); }
+  .resume .mini { width: 120px; height: 120px; border-radius: 8px; overflow: hidden; }
+  .resume .who { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; --pt: 34px; }
+  .resume .meta { margin-top: 6px; color: var(--soft); font-size: 14px; }
+  .resume .turn { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: rgba(185, 207, 140, 0.14); color: var(--win); }
+  .resume .btn { padding: 13px 26px; font-size: 16px; }
+
+  .modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .mode { display: grid; gap: 10px; align-content: start; padding: 18px 16px 16px; border-radius: 18px; background: var(--surface); color: inherit; text-decoration: none; border: 0; text-align: left; cursor: pointer; font: inherit; --pt: 44px; transition: background 0.15s, translate 0.15s; }
+  .mode:hover { background: var(--surface-hover); translate: 0 -2px; }
+  .mode b { font-size: 17px; }
+  .mode p { margin: 0; color: var(--soft); font-size: 13.5px; line-height: 1.45; }
+  .mode .tag { justify-self: start; margin-top: 2px; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--line); color: var(--soft); }
+  .mode .tag.on { background: rgba(185, 207, 140, 0.14); color: var(--win); }
+  .portrait-online { display: inline-grid; place-items: center; width: var(--pt); height: var(--pt); border-radius: 50%; background: #3f6b5c; color: #dff0e6; }
+  .portrait-online svg { width: 55%; height: 55%; }
+
+  .social { display: grid; grid-template-columns: 1fr 1.3fr; gap: 12px; }
+  .panel { padding: 14px; border-radius: 18px; background: var(--surface); display: grid; gap: 6px; align-content: start; --pt: 30px; }
+  .panel-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; color: var(--soft); padding: 0 2px 6px; }
+  .person { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+  .person .name { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .person .state { font-size: 12px; color: var(--soft); }
+  .person .btn-small { background: var(--surface-hover); }
+  .empty { color: var(--soft); font-size: 14px; line-height: 1.5; padding: 4px 2px; }
+  .chat { display: grid; grid-template-rows: auto 1fr auto; min-height: 0; }
+  .chat-log { display: grid; gap: 6px; align-content: end; min-height: 72px; max-height: 200px; overflow-y: auto; padding: 4px 2px 10px; font-size: 14px; }
+  .chat-log .m b { margin-right: 6px; }
+  .chat-log .m span { color: var(--soft); }
+  .chat input { width: 100%; padding: 11px 14px; border-radius: 12px; border: 0; background: var(--bg); color: var(--text); font: inherit; }
+
+  /* 시안 조작판 */
+  .mk-ctl { position: fixed; right: 16px; bottom: 16px; z-index: 50; display: grid; gap: 6px; padding: 12px; border-radius: 14px; background: #111; color: #ddd; font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+  .mk-ctl b { font-size: 12px; color: #999; }
+  .mk-ctl label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+
+  @media (max-width: 1100px) { .modes { grid-template-columns: repeat(2, 1fr); } .social { grid-template-columns: 1fr; } }
+  @media (max-width: 760px) { .social { grid-template-columns: 1fr; } .resume { grid-template-columns: 1fr; } .resume .mini { display: none; } }
+</style>
+</head>
+<body>
+<div class="mk-shell">
+  <aside class="sidebar" id="sb"></aside>
+  <main class="nh"><div class="nh-inner" id="home"></div></main>
+</div>
+
+<div class="mk-ctl">
+  <b>시안 조작</b>
+  <label><input type="checkbox" id="c-ongoing" checked /> 진행 중인 게임 있음</label>
+  <label><input type="checkbox" id="c-people" checked /> 다른 접속자 있음</label>
+</div>
+
+<script type="module">
+  import 'chessground/assets/chessground.base.css';
+  import 'chessground/assets/chessground.brown.css';
+  import 'chessground/assets/chessground.cburnett.css';
+  import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+  import '/src/styles/app.css';
+  import { Chessground } from 'chessground';
+  import logoUrl from '/src/assets/logo.png';
+  import { botPortrait, coachPortrait, localPortrait, avatarPortrait } from '/src/ui/portrait.js';
+  import { icon } from '/src/ui/icons.js';
+
+  const HOME_ICO = '<svg class="home-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg>';
+  const GLOBE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.6 2.4 3.8 5.2 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.2-3.8-8.5s1.2-6.1 3.8-8.5z"/></svg>';
+  const me = { nickname: 'noah', avatar: { type: 'logo' } };
+  const ongoingFen = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4';
+
+  function renderSidebar(ongoing) {
+    const rows = [
+      ongoing && { p: botPortrait(1200), name: '봇 1200', right: '<span class="live" title="진행 중"></span>', active: false },
+      { p: botPortrait(800), name: '봇 800', right: '<span class="sb-result win">승</span>' },
+      { p: coachPortrait(1200), name: '코치 서윤', right: '<span class="sb-result loss">패</span>' },
+      { p: avatarPortrait({ type: 'piece', role: 'queen' }), name: '민지', right: '<span class="sb-result draw">무</span>' },
+      { p: localPortrait(), name: '로컬 대국', right: '<span class="sb-result">백 승</span>' },
+      { p: `<span class="portrait portrait-imported" aria-hidden="true">${icon('upload', 16)}</span>`, name: '가져온 게임', right: '<span class="sb-result">백 승</span>' },
+    ].filter(Boolean);
+    document.getElementById('sb').innerHTML = `
+      <button type="button" class="sb-brand" aria-label="사이드바 닫기"><img src="${logoUrl}" alt="" width="22" height="30" /></button>
+      <nav class="sb-nav">
+        <a class="sb-item active" href="#">${HOME_ICO}<span>홈</span></a>
+      </nav>
+      <div class="sb-label">대전 기록</div>
+      <ul class="sb-games">
+        ${rows.map((r) => `<li><a class="sb-game" href="#">${r.p}<span class="sb-match">${r.name}</span>${r.right}</a></li>`).join('')}
+      </ul>
+      <div class="sb-profile">
+        <button type="button" class="sb-me">${avatarPortrait(me.avatar)}<span class="sb-me-name">${me.nickname}</span></button>
+      </div>`;
+  }
+
+  function renderHome(ongoing, people) {
+    const others = people
+      ? [
+          { name: '민지', avatar: { type: 'piece', role: 'queen' }, state: '' },
+          { name: 'guest 4f2a', avatar: { type: 'logo' }, state: '대국 중' },
+        ]
+      : [];
+    document.getElementById('home').innerHTML = `
+      ${ongoing ? `
+      <section>
+        <h2>이어하기</h2>
+        <div class="resume">
+          <div class="mini cg-wrap" id="mini"></div>
+          <div>
+            <div class="who">${botPortrait(1200)}<span>봇 1200</span></div>
+            <div class="meta">백 · 8수째 · 오늘 14:59 시작</div>
+            <span class="turn">● 내 차례</span>
+          </div>
+          <a class="btn btn-primary" href="#">이어하기</a>
+        </div>
+      </section>` : ''}
+      <section>
+        <h2>새 게임</h2>
+        <div class="modes">
+          <button class="mode"><span class="portrait-online">${GLOBE}</span><b>온라인</b><p>지금 접속한 사람과 둬요.</p><span class="tag ${people ? 'on' : ''}">${people ? '● 2명 접속 중' : '접속자 없음'}</span></button>
+          <button class="mode">${botPortrait(800)}<b>봇</b><p>400부터 2400까지 실력을 골라요.</p><span class="tag">6단계</span></button>
+          <button class="mode">${coachPortrait(1200)}<b>코치</b><p>한 수마다 설명을 들으며 배워요.</p><span class="tag">코치 6명</span></button>
+          <button class="mode">${localPortrait()}<b>로컬</b><p>한 기기에서 둘이 번갈아 둬요.</p><span class="tag">2인</span></button>
+        </div>
+      </section>
+      <section class="social">
+        <div class="panel">
+          <div class="panel-head"><span>지금 접속 중</span><span>${others.length + 1}명</span></div>
+          ${others.length
+            ? others.map((o) => `<div class="person">${avatarPortrait(o.avatar)}<span class="name">${o.name}</span>${o.state ? `<span class="state">${o.state}</span>` : '<button class="btn btn-small">대국 신청</button>'}</div>`).join('')
+            : '<div class="empty">아직 다른 사람이 없어요. 사이트 주소를 친구에게 보내 보세요.</div>'}
+        </div>
+        <div class="panel chat">
+          <div class="panel-head"><span>로비 채팅</span></div>
+          <div class="chat-log">
+            ${people ? '<div class="m"><b>민지</b><span>한 판 하실 분?</span></div><div class="m"><b>noah</b><span>저요!</span></div>' : '<div class="empty">아직 대화가 없어요.</div>'}
+          </div>
+          <input placeholder="모두에게 메시지 보내기" />
+        </div>
+      </section>`;
+    if (ongoing) Chessground(document.getElementById('mini'), { fen: ongoingFen, viewOnly: true, coordinates: false });
+  }
+
+  const $o = document.getElementById('c-ongoing');
+  const $p = document.getElementById('c-people');
+  const render = () => {
+    renderSidebar($o.checked);
+    renderHome($o.checked, $p.checked);
+  };
+  $o.addEventListener('change', render);
+  $p.addEventListener('change', render);
+  render();
+</script>
+</body>
+</html>

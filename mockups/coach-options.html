@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<title>시안 · 코치 아바타 후보</title>
+<style>
+  body { margin: 0; padding: 40px 56px; background: #1e2120; color: #e8e6e0; font-family: 'Pretendard Variable', system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.lead { color: #8e9590; margin: 0 0 32px; font-size: 14px; }
+  section { margin-bottom: 40px; }
+  h2 { font-size: 15px; margin: 0 0 4px; }
+  h2 small { font-weight: 400; color: #8e9590; margin-left: 8px; font-size: 13px; }
+  .row { display: flex; flex-wrap: wrap; gap: 26px; margin-top: 14px; }
+  figure { margin: 0; display: grid; justify-items: center; gap: 6px; font-size: 12.5px; color: #8e9590; }
+  figure img { width: 80px; height: 80px; object-fit: contain; }
+  .tile figure img { background: #e8e6e0; border-radius: 8px; }
+</style>
+</head>
+<body>
+<h1>코치 아바타 후보 2</h1>
+<p class="lead">왼쪽부터 레벨 순서(400 → 2400)예요. 레벨이 높을수록 나이 든 선생님이 되도록 골랐어요.</p>
+<div id="out"></div>
+<script type="module">
+  import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+  const NAMES = ['Helen', 'Arthur', 'Margaret', 'Walter', 'Edith', 'Henry'];
+
+  // Microsoft Fluent Emoji (MIT)
+  const FLUENT = ['Woman teacher', 'Man teacher', 'Woman white hair', 'Man beard', 'Old woman', 'Old man'];
+  const fluent = (name, kind) => {
+    const slug = name.toLowerCase().replace(/ /g, '_');
+    const file = kind === '3D' ? `${slug}_3d_default.png` : `${slug}_flat_default.svg`;
+    return `https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/${encodeURIComponent(name)}/Default/${kind}/${file}`;
+  };
+
+  // DiceBear avataaars: 요소를 골라서 선생님처럼(안경, 재킷, 흰머리)
+  const AVA = [
+    { top: 'bob', hairColor: 'a55728', accessories: 'round', clothing: 'blazerAndShirt', skinColor: 'ffdbb4' },
+    { top: 'shortFlat', hairColor: '2c1b18', accessories: 'prescription02', clothing: 'blazerAndSweater', skinColor: 'edb98a' },
+    { top: 'bun', hairColor: 'c1c1c1', accessories: 'prescription01', clothing: 'collarAndSweater', skinColor: 'ffdbb4' },
+    { top: 'shortWaved', hairColor: '929598', facialHair: 'moustacheFancy', clothing: 'blazerAndShirt', skinColor: 'd08b5b' },
+    { top: 'straight02', hairColor: 'e8e1e1', accessories: 'round', clothing: 'blazerAndSweater', skinColor: 'ae5d29' },
+    { top: 'sides', hairColor: 'e8e1e1', facialHair: 'beardMajestic', facialHairColor: 'e8e1e1', accessories: 'prescription02', clothing: 'blazerAndShirt', skinColor: 'f8d25c' },
+  ];
+  const ava = (o, seed) => {
+    const q = new URLSearchParams({ seed, mouth: 'smile', eyes: 'default', eyebrows: 'defaultNatural', accessoriesProbability: o.accessories ? '100' : '0', facialHairProbability: o.facialHair ? '100' : '0' });
+    for (const [k, v] of Object.entries(o)) q.set(k, v);
+    q.set('skinColor', o.skinColor === 'f8d25c' ? 'edb98a' : o.skinColor);
+    return `https://api.dicebear.com/9.x/avataaars/svg?${q}`;
+  };
+
+  const row = (srcs) => `<div class="row">${srcs.map((s, i) => `<figure><img src="${s}" alt="" /><figcaption>${NAMES[i]}</figcaption></figure>`).join('')}</div>`;
+  document.getElementById('out').innerHTML = `
+    <section><h2>A. Fluent Emoji 3D<small>마이크로소프트 이모지, 입체, MIT</small></h2>${row(FLUENT.map((n) => fluent(n, '3D')))}</section>
+    <section><h2>B. Fluent Emoji 평면<small>같은 그림의 평면판, MIT</small></h2>${row(FLUENT.map((n) => fluent(n, 'Flat')))}</section>
+    <section><h2>C. avataaars 골라 맞춤<small>안경, 재킷, 흰머리를 지정, 자유 사용</small></h2>${row(AVA.map((o, i) => ava(o, NAMES[i])))}</section>`;
+</script>
+</body>
+</html>

@@ -74,3 +74,35 @@ describe('deleteAllGames', () => {
     expect(await listGames()).toEqual([]);
   });
 });
+
+describe('games-repo sync outbox', () => {
+  it('queues local changes but not changes from the cloud', async () => {
+    const { listOutbox, clearOutbox, applyRemote, queueAllGames } = await import('../../src/storage/games-repo.js');
+    const a = await saveGame(rec('2026-12-01T00:00:00.000Z'));
+    const b = await saveGame(rec('2026-12-02T00:00:00.000Z'));
+    await deleteGame(b.id);
+    expect((await listOutbox()).map((e) => e.id).sort()).toEqual([a.id, b.id].sort());
+
+    await clearOutbox(await listOutbox());
+    expect(await listOutbox()).toEqual([]);
+
+    const remote = { ...rec('2026-12-03T00:00:00.000Z'), updatedAt: '2026-12-03T00:00:00.000Z' };
+    await applyRemote({ put: [remote], remove: [a.id] });
+    expect(await getGame(remote.id)).toEqual(remote); // updatedAt 그대로
+    expect(await getGame(a.id)).toBeNull();
+    expect(await listOutbox()).toEqual([]);
+
+    expect(await queueAllGames()).toBe(1);
+    expect((await listOutbox()).map((e) => e.id)).toEqual([remote.id]);
+  });
+
+  it('keeps an outbox entry that changed again while sending', async () => {
+    const { listOutbox, clearOutbox } = await import('../../src/storage/games-repo.js');
+    const a = await saveGame(rec('2026-12-01T00:00:00.000Z'));
+    const sent = await listOutbox();
+    await new Promise((r) => setTimeout(r, 2));
+    await saveGame(a);
+    await clearOutbox(sent);
+    expect((await listOutbox()).map((e) => e.id)).toEqual([a.id]);
+  });
+});

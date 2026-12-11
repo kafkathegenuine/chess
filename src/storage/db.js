@@ -1,7 +1,7 @@
 import { openDB, deleteDB } from 'idb';
 
 const DB_NAME = 'chess-app';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let dbPromise = null;
 
@@ -15,6 +15,8 @@ export function openDb() {
           games.createIndex('createdAt', 'createdAt');
           games.createIndex('status', 'status');
         }
+        // 서버로 아직 보내지 않은 변경: { id: 게임 id, at: 바꾼 시각(ms) }. 지운 게임도 id만 남는다
+        if (oldVersion < 2) db.createObjectStore('outbox', { keyPath: 'id' });
       },
     });
   }
