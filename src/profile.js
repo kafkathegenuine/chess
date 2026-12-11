@@ -36,6 +36,25 @@ export function setProfile(profile, { source = 'local' } = {}) {
   return next;
 }
 
+/**
+ * 이 기기의 프로필이 어느 계정의 것인지(로그인한 계정 id). 손님이 바꾼 프로필이면 null.
+ * 로그인하면 계정 프로필이 이기고(cloud-sync.js), 로그아웃하면 손님 기본값으로 돌아간다.
+ */
+const OWNER_KEY = 'chess.profileOwner';
+export const getProfileOwner = () => localStorage.getItem(OWNER_KEY) || null;
+/** 한 번도 정해진 적이 없는지(이 기능 전에 로그인했던 기기) */
+export const profileOwnerUnknown = () => localStorage.getItem(OWNER_KEY) === null;
+export function setProfileOwner(userId) {
+  localStorage.setItem(OWNER_KEY, userId ?? '');
+}
+
+/** 로그아웃: 손님 기본값(닉네임 없음, 기본 그림)으로 되돌린다. 서버로 보내지 않는다 */
+export function resetProfile() {
+  localStorage.removeItem(KEY);
+  setProfileOwner(null);
+  window.dispatchEvent(new CustomEvent('profile-changed', { detail: { source: 'cloud' } }));
+}
+
 /** 앞뒤 공백을 지우고 길이를 자른다 */
 export function cleanNickname(text) {
   return String(text ?? '').trim().slice(0, NICKNAME_MAX);

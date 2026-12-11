@@ -1,7 +1,7 @@
 import { getClient, cloudEnabled } from './cloud.js';
 import { decideRemote, decideProfile } from './cloud-merge.js';
 import { getGame, listOutbox, clearOutbox, queueAllGames, applyRemote } from '../storage/games-repo.js';
-import { getProfile, setProfile, DEFAULT_PROFILE } from '../profile.js';
+import { getProfile, setProfile, resetProfile, getProfileOwner, setProfileOwner, profileOwnerUnknown, DEFAULT_PROFILE } from '../profile.js';
 
 /**
  * 기기 동기화. 로그인하면 대전 기록과 프로필을 Supabase와 맞춘다.
@@ -53,6 +53,8 @@ export async function startCloudSync() {
 
   client.auth.onAuthStateChange((event, session) => {
     const user = session?.user ?? null;
+    // 이 기능 전에 로그인했다가 로그아웃한 기기: 남아 있는 계정 프로필을 걷는다
+    if (event === 'INITIAL_SESSION' && !user && profileOwnerUnknown() && readMeta().user) resetProfile();
     // 콜백 안에서 Supabase를 다시 부르면 막힐 수 있어 다음 틱으로 미룬다
     setTimeout(() => onUser(user), 0);
   });
@@ -71,6 +73,8 @@ export async function startCloudSync() {
 async function onUser(user) {
   if ((user?.id ?? null) === (state.user?.id ?? null)) return;
   if (!user) {
+    // 로그아웃: 계정 프로필을 이 기기에서 걷는다(기록은 남긴다)
+    if (getProfileOwner()) resetProfile();
     setState({ user: null, status: 'off', error: null });
     return;
   }
@@ -155,6 +159,16 @@ async function syncProfile() {
   const { data: row, error } = await client.from('profiles').select('data').eq('user_id', state.user.id).maybeSingle();
   if (error) throw error;
   const local = getProfile();
+  if (getProfileOwner() !== state.user.id) {
+    // 손님일 때의 프로필이다: 계정 프로필이 있으면 그것을 쓰고, 없으면 지금 프로필로 계정 프로필을 만든다
+    if (row?.data) setProfile(row.data, { source: 'cloud' });
+    else {
+      const { error: e3 } = await client.from('profiles').upsert({ user_id: state.user.id, data: { ...local, updatedAt: new Date().toISOString() } });
+      if (e3) throw e3;
+    }
+    setProfileOwner(state.user.id);
+    return;
+  }
   const isDefault = local.nickname === DEFAULT_PROFILE.nickname && local.avatar?.type === 'logo';
   const decision = decideProfile(local, row?.data, isDefault);
   if (decision === 'pull') setProfile(row.data, { source: 'cloud' });

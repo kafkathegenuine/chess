@@ -81,11 +81,16 @@ export function createSidebar(host) {
 
   // ----- 프로필: 로그인하지 않았으면 옆에 '로그인' 버튼 -----
   const profileHost = $('[data-profile]');
-  const profileMenu = createMenu(profileHost, () => [
-    { label: '프로필 수정', icon: 'user', onSelect: openProfileDialog },
-    { label: '설정', icon: 'settings', onSelect: () => (setOpen(false), go('#/settings')) },
-    ...(getSyncState().user ? [{ separator: true }, { label: '로그아웃', icon: 'logout', onSelect: logout }] : []),
-  ], { placement: 'up', align: 'left', label: '프로필과 설정', trigger: '', triggerClass: 'sb-me' });
+  // 프로필 수정(사진·닉네임)은 로그인한 사람만. 손님은 홈 접속자 목록에서 닉네임만 바꾼다
+  const profileMenu = createMenu(profileHost, () => {
+    const member = Boolean(getSyncState().user);
+    return [
+      member && { label: '프로필 수정', icon: 'user', onSelect: openProfileDialog },
+      { label: '설정', icon: 'settings', onSelect: () => (setOpen(false), go('#/settings')) },
+      member && { separator: true },
+      member && { label: '로그아웃', icon: 'logout', onSelect: logout },
+    ];
+  }, { placement: 'up', align: 'left', label: '프로필과 설정', trigger: '', triggerClass: 'sb-me' });
   const loginBtn = document.createElement('button');
   loginBtn.type = 'button';
   loginBtn.className = 'sb-login';
@@ -105,7 +110,7 @@ export function createSidebar(host) {
 
   async function logout() {
     await signOut().catch(() => {});
-    showToast('로그아웃했어요. 이 기기의 기록은 그대로 남아요.');
+    showToast('로그아웃했어요.');
   }
 
   function renderProfile() {
