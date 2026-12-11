@@ -29,6 +29,7 @@ import { GRADE_LABEL, BAD_GRADES } from '../analysis/classify.js';
 import { loadOpenings } from '../analysis/openings.js';
 import { withAnalysis } from '../analysis/analysis-record.js';
 import * as online from '../net/online-game.js';
+import { coachFor } from '../coach/coaches.js';
 
 const FLIP_DELAY_MS = 350;
 // 봇이 수마다 '생각하는' 최소 시간(ms). 엔진 탐색 시간도 여기에 포함된다
@@ -36,6 +37,13 @@ const BOT_THINK_MIN_MS = 500;
 const BOT_THINK_MAX_MS = 1500;
 const EXTERNAL_ENDS = ['resign', 'draw-agreed', 'abandoned'];
 const COACH_DEPTH = 16;
+// 코치가 둔 수가 좋지 않을 때 카드에 보이는 말(무엇을 둘지는 알려 주지 않는다)
+const REPLY_NOTE = {
+  inaccuracy: '코치도 조금 흔들렸어요.',
+  mistake: '코치가 실수했어요. 기회를 찾아보세요.',
+  miss: '코치가 기회를 놓쳤어요.',
+  blunder: '코치가 큰 실수를 했어요. 놓치지 마세요!',
+};
 const EVAL_PREF = { local: 'showEvalBar', bot: 'showEvalBarBot', coach: 'showEvalBarCoach' };
 
 export function mount(container, { id }) {
@@ -63,6 +71,7 @@ function mountGame(container, initialRecord) {
   // 온라인 대국은 수 보내기·받기·저장을 online-game.js가 맡고, 여기서는 같은 세션을 그리기만 한다
   const session = isOnline ? online.attach(initialRecord) : sessionFromRecord(initialRecord);
   const isCoach = session.mode === 'coach';
+  const coachName = isCoach ? (coachFor(session.botElo)?.name ?? '코치') : '';
   const vsBot = session.mode === 'bot' || isCoach; // 코치 모드도 상대는 봇
   const hasOpponent = vsBot || isOnline; // 내 색이 정해진 대국
   const isLocal = session.mode === 'local';
@@ -93,9 +102,15 @@ function mountGame(container, initialRecord) {
         </div>
       </div>
       <div class="coach-card" data-coach hidden aria-live="polite">
-        <div class="coach-head"><span class="grade-badge" data-grade></span><span class="coach-move" data-coach-move></span></div>
-        <p class="coach-text" data-coach-text></p>
-        <button type="button" class="btn" data-retry hidden>다시 두기</button>
+        <div class="coach-mine" data-coach-mine>
+          <div class="coach-head"><span class="grade-badge" data-grade></span><span class="coach-move" data-coach-move></span></div>
+          <p class="coach-text" data-coach-text></p>
+          <button type="button" class="btn" data-retry hidden>다시 두기</button>
+        </div>
+        <div class="coach-reply" data-reply hidden>
+          <div class="coach-head"><span class="coach-who" data-reply-who></span><span class="coach-move" data-reply-move></span><span class="grade-badge" data-reply-grade></span></div>
+          <p class="coach-text" data-reply-text></p>
+        </div>
       </div>
       <div data-moves></div>
       ${isOnline ? `<section class="chat" data-chat aria-label="채팅">
@@ -175,19 +190,36 @@ function mountGame(container, initialRecord) {
     persist();
   }
 
+  const moveNo = (i) => `${Math.floor(i / 2) + 1}${session.history[i].color === 'white' ? '.' : '...'}`;
+  function setBadge(el, grade) {
+    el.className = `grade-badge${grade ? ` grade-${grade}` : ' pending'}`;
+    el.textContent = grade ? GRADE_LABEL[grade] : '평가 중';
+  }
+
+  // 코치 카드: 위는 내 마지막 수, 아래는 그 뒤 코치가 둔 수
   function renderCoach() {
     if (!isCoach) return;
     const i = lastMyMove(session.history, myColor);
-    $('[data-coach]').hidden = i < 0;
-    if (i < 0) return;
-    const fb = feedbackFor(i, session.fens, session.history, getEval);
-    const badge = $('[data-grade]');
-    badge.className = `grade-badge${fb.grade ? ` grade-${fb.grade}` : ' pending'}`;
-    badge.textContent = fb.grade ? GRADE_LABEL[fb.grade] : '평가 중';
-    const no = Math.floor(i / 2) + 1;
-    $('[data-coach-move]').textContent = `${no}${session.history[i].color === 'white' ? '.' : '...'} ${fb.san}`;
-    $('[data-coach-text]').textContent = fb.text ?? '';
-    $('[data-retry]').hidden = !BAD_GRADES.has(fb.grade) || !canUndo();
+    const j = lastMyMove(session.history, botColor);
+    const showReply = j > i;
+    $('[data-coach]').hidden = i < 0 && !showReply;
+    $('[data-coach-mine]').hidden = i < 0;
+    $('[data-reply]').hidden = !showReply;
+    if (i >= 0) {
+      const fb = feedbackFor(i, session.fens, session.history, getEval);
+      setBadge($('[data-grade]'), fb.grade);
+      $('[data-coach-move]').textContent = `${moveNo(i)} ${fb.san}`;
+      $('[data-coach-text]').textContent = fb.text ?? '';
+      $('[data-retry]').hidden = !BAD_GRADES.has(fb.grade) || !canUndo();
+    }
+    if (showReply) {
+      const fb = feedbackFor(j, session.fens, session.history, getEval);
+      $('[data-reply-who]').textContent = coachName;
+      $('[data-reply-move]').textContent = `${moveNo(j)} ${fb.san}`;
+      setBadge($('[data-reply-grade]'), fb.grade);
+      // 코치의 설명은 코치 입장이라 그대로 보이지 않는다. 코치가 흔들렸을 때만 기회를 알린다(답은 힌트로)
+      $('[data-reply-text]').textContent = REPLY_NOTE[fb.grade] ?? '';
+    }
   }
 
   // 힌트: 1번째는 움직일 기물, 2번째는 최선의 수 화살표. 국면이 바뀌면 사라진다.
@@ -445,11 +477,10 @@ function mountGame(container, initialRecord) {
     stripTop.render(info(bottom === 'white' ? 'black' : 'white'));
   }
 
-  /** 기보. 코치 모드는 내 수에만 ?!·?·?? 표시 */
+  /** 기보. 코치 모드는 양쪽 수 모두 등급 표시 */
   function renderMoves() {
     if (!isCoach) return moveList.render(session.history);
-    const grades = gradesFor(session.fens, session.history, getEval);
-    moveList.render(session.history, { grades: grades.map((g, i) => (session.history[i].color === myColor ? g : null)) });
+    moveList.render(session.history, { grades: gradesFor(session.fens, session.history, getEval) });
   }
 
   function endTitle() {

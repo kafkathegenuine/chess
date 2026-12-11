@@ -406,6 +406,12 @@ button.move:hover:not(.current) { background: var(--line); }
 .coach-move { color: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; }
 .coach-text { margin: 0; font-size: 14px; line-height: 1.5; }
 .coach-text:empty { display: none; }
+.coach-mine { display: grid; gap: 8px; }
+.coach-mine[hidden], .coach-reply[hidden] { display: none; }
+.coach-reply { display: grid; gap: 6px; }
+.coach-mine:not([hidden]) + .coach-reply { padding-top: 10px; border-top: 1px solid var(--line); }
+.coach-who { font-size: 14px; font-weight: 600; }
+.coach-reply .coach-text { color: var(--soft); }
 .coach-card .btn { justify-self: start; padding: 7px 14px; font-size: 14px; background: var(--surface-hover); }
 
 /* ---------- 복기 분석 ---------- */
