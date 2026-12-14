@@ -9,7 +9,7 @@ const DEFAULTS = {
   showEvalBarCoach: true, // 코치 모드는 배우는 자리라 기본으로 켬
   botElo: 800,
   botColor: 'white', // 'white' | 'black' | 'random'
-  boardTheme: 'green', // ui/board-themes.js
+  boardTheme: 'mono', // ui/board-themes.js
   showCoords: true,
   moveSound: true,
   autoQueen: false, // 폰 승격 때 묻지 않고 퀸

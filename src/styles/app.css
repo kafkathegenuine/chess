@@ -18,9 +18,11 @@
   --strip-h: 48px;
   --moves-w: 220px;
   --topbar-h: 72px;
-  --sq-light: #efe6d6;
-  --sq-dark: #8a9a6f;
-  --board-size: min(calc(100vh - 2 * var(--strip-h) - var(--topbar-h) - 16px), calc(100vw - var(--moves-w) - 120px));
+  --sq-light: #f3f3f1;
+  --sq-dark: #c9c9c6;
+  --sq-last: rgba(70, 70, 30, 0.1);
+  /* 보드 한 변: 창 크기에 맞춘다(넓은 창 기준, 900px 미만은 아래 미디어 쿼리) */
+  --board-size: clamp(260px, min(100vh - 250px, 100vw - 480px), 760px);
   color-scheme: light;
 }
 html { background: #fff; }
@@ -311,7 +313,10 @@ button { font: inherit; color: inherit; }
 
 /* 보드 색: 칸은 --sq-light·--sq-dark(설정의 보드 색), 상호작용 표시(이동 가능 점, 체크)는 chessground brown 테마 */
 .board cg-board { background: repeating-conic-gradient(var(--sq-dark) 0 25%, var(--sq-light) 0 50%) 0 0 / 25% 25%; }
-.board cg-board square.last-move { background-color: rgba(250, 215, 110, 0.45); }
+.board cg-board square.last-move { background-color: var(--sq-last); }
+.board .cg-wrap { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08); }
+.board coords coord { font-size: 10px; font-weight: 600; opacity: 0.55; }
+
 .board cg-board square.selected { background-color: rgba(250, 215, 110, 0.6); }
 .board.cg-wrap coords { font-size: 10px; font-weight: 600; }
 .board.cg-wrap coords.ranks { left: auto; right: 3px; top: 3px; height: 100%; width: 10px; }
@@ -594,18 +599,14 @@ button.move:hover:not(.current) { background: var(--line); }
 .field input:focus { outline: 2px solid var(--text); outline-offset: -1px; }
 
 /* ---------- 중간 화면 ---------- */
-@media (max-width: 900px) {
-  :root { --board-size: min(calc(100vh - 2 * var(--strip-h) - var(--topbar-h) - 16px), calc(100vw - var(--moves-w) - 80px)); }
-}
 @media (max-width: 600px) {
   :root { --topbar-h: 60px; }
   .topbar { padding: 0 18px; }
 }
 
 /* ---------- 좁은 화면: 기보를 보드 아래로 ---------- */
-@media (max-width: 760px) {
-  /* 보드가 너무 작아지지 않게: 세로가 모자라면 화면을 스크롤한다 */
-  :root { --board-size: min(calc(100vw - 56px), max(calc(100vh - 2 * var(--strip-h) - 200px), 280px)); }
+@media (max-width: 899px) {
+  :root { --board-size: min(100vw - 48px, 100vh - 230px); }
   .play { flex-direction: column; align-items: center; gap: 8px; }
   .side { width: calc(var(--board-size) + 30px); height: 160px; }
   /* 온라인 대국: 채팅을 넉넉하게, 기보는 짧게 */
