@@ -1,0 +1,51 @@
+{
+  "version": 2,
+  "min": [
+    -0.5107570886611938,
+    0,
+    -0.5721093416213989
+  ],
+  "scale": [
+    0.00001558479968439371,
+    0.000034027131624077006,
+    0.000016525553521915713
+  ],
+  "pieces": [
+    {
+      "name": "pawn",
+      "vertexCount": 27082,
+      "indexCount": 148320,
+      "indexType": "u16",
+      "positionOffset": 0,
+      "normalOffset": 162492,
+      "indexOffset": 243740
+    },
+    {
+      "name": "knight",
+      "vertexCount": 6432,
+      "indexCount": 33552,
+      "indexType": "u16",
+      "positionOffset": 540380,
+      "normalOffset": 578972,
+      "indexOffset": 598268
+    },
+    {
+      "name": "bishop",
+      "vertexCount": 42834,
+      "indexCount": 225168,
+      "indexType": "u16",
+      "positionOffset": 665372,
+      "normalOffset": 922376,
+      "indexOffset": 1050880
+    },
+    {
+      "name": "rook",
+      "vertexCount": 23969,
+      "indexCount": 91584,
+      "indexType": "u16",
+      "positionOffset": 1501216,
+      "normalOffset": 1645032,
+      "indexOffset": 1716940
+    }
+  ]
+}
