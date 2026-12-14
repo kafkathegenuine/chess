@@ -80,13 +80,14 @@ export function mountSettingsPanel(host) {
   function switchRow(pref, label) {
     const row = document.createElement('label');
     row.className = 'set-row';
-    row.innerHTML = `<span></span><button type="button" role="switch" class="switch-btn"><span class="switch" aria-hidden="true"></span></button>`;
+    row.innerHTML = `<span></span><button type="button" role="switch" class="link"></button>`;
     row.querySelector('span').textContent = label;
     const btn = row.querySelector('button');
+    btn.setAttribute('aria-label', label);
     const paint = () => {
       const on = Boolean(getPref(pref));
       btn.setAttribute('aria-checked', String(on));
-      btn.firstElementChild.classList.toggle('on', on);
+      btn.textContent = on ? '켜짐' : '꺼짐';
     };
     btn.addEventListener('click', () => {
       setPref(pref, !getPref(pref));
