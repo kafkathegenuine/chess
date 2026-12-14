@@ -9,7 +9,8 @@ import { createBoardView } from '../ui/board-view.js';
 import { createMoveList } from '../ui/move-list.js';
 import { createEvalBar } from '../ui/eval-bar.js';
 import { createPlayerStrip } from '../ui/player-strip.js';
-import { createMenu } from '../ui/menu.js';
+import { createActionLinks } from '../ui/action-links.js';
+import { gradeIcon } from '../ui/grade-icons.js';
 import { icon, iconButton } from '../ui/icons.js';
 import { showToast } from '../ui/toast.js';
 import { flashResult } from '../ui/result-overlay.js';
@@ -85,7 +86,6 @@ function mountGame(container, initialRecord) {
   const root = document.createElement('main');
   root.className = isOnline ? 'play play-online' : 'play';
   root.innerHTML = `
-    ${isOnline ? `<button type="button" class="top-back top-exit" data-exit>${icon('back')}<span>나가기</span></button>` : ''}
     <div class="table" data-table>
       <div class="strip-top" data-strip-top></div>
       <div data-eval></div>
@@ -96,23 +96,24 @@ function mountGame(container, initialRecord) {
       <div class="game-result" data-result hidden>
         <strong data-result-title></strong>
         <span data-result-sub></span>
-        <div class="actions">
-          <a class="btn" data-review href="#/review/${session.id}/game">복기</a>
-          <button type="button" class="btn" data-new>새 게임</button>
-        </div>
       </div>
       <div class="coach-card" data-coach hidden aria-live="polite">
         <div class="coach-mine" data-coach-mine>
           <div class="coach-head"><span class="grade-badge" data-grade></span><span class="coach-move" data-coach-move></span></div>
           <p class="coach-text" data-coach-text></p>
-          <button type="button" class="btn" data-retry hidden>다시 두기</button>
         </div>
         <div class="coach-reply" data-reply hidden>
           <div class="coach-head"><span class="coach-who" data-reply-who></span><span class="coach-move" data-reply-move></span><span class="grade-badge" data-reply-grade></span></div>
           <p class="coach-text" data-reply-text></p>
         </div>
+        <div class="action-links coach-links">
+          <button type="button" class="link" data-hint>힌트</button>
+          <button type="button" class="link" data-retry hidden>다시 두기</button>
+        </div>
       </div>
+      <div class="side-cap">기보</div>
       <div data-moves></div>
+      <div class="move-nav">${iconButton('flip', '보드 뒤집기 (F)', 'data-flip')}</div>
       ${isOnline ? `<section class="chat" data-chat aria-label="채팅">
         <ol class="chat-log" data-chat-log aria-live="polite"></ol>
         <form class="chat-form" data-chat-form>
@@ -120,6 +121,7 @@ function mountGame(container, initialRecord) {
           <button type="submit" class="chat-send" data-chat-send aria-label="보내기" title="보내기">${icon('send', 18)}</button>
         </form>
       </section>` : ''}
+      <div data-links></div>
     </aside>`;
   container.append(root);
 
@@ -129,13 +131,6 @@ function mountGame(container, initialRecord) {
   const stripTop = createPlayerStrip($('[data-strip-top]'));
   const stripBottom = createPlayerStrip($('[data-strip-bottom]'));
 
-  // 아래 줄 오른쪽: (힌트), 무르기, 무르기 취소, ⋯
-  stripBottom.end.innerHTML = isOnline
-    ? ''
-    : (isCoach ? iconButton('bulb', '힌트 (H)', 'data-hint') : '') +
-      iconButton('undo', '무르기 (Ctrl+Z)', 'data-undo') +
-      iconButton('redo', '무르기 취소 (Ctrl+Y)', 'data-redo');
-  const menu = createMenu(stripBottom.end, menuItems);
 
   let disposed = false;
   let flipTimer = null;
@@ -150,6 +145,8 @@ function mountGame(container, initialRecord) {
   let hintLevel = 0; // 0 없음, 1 움직일 기물, 2 최선의 수 화살표
 
   const board = createBoardView($('[data-board]'), { onMove: handleMove });
+  // 오른쪽 열 맨 아래 캡션 링크 (예전 ⋯ 메뉴와 무르기 버튼 자리)
+  const links = createActionLinks($('[data-links]'), linkItems);
 
   // ----- 봇 -----
   let bot = null;
@@ -192,8 +189,8 @@ function mountGame(container, initialRecord) {
 
   const moveNo = (i) => `${Math.floor(i / 2) + 1}${session.history[i].color === 'white' ? '.' : '...'}`;
   function setBadge(el, grade) {
-    el.className = `grade-badge${grade ? ` grade-${grade}` : ' pending'}`;
-    el.textContent = grade ? GRADE_LABEL[grade] : '평가 중';
+    el.className = `grade-label${grade ? '' : ' pending'}`;
+    el.innerHTML = grade ? `${gradeIcon(grade)}<span>${GRADE_LABEL[grade]}</span>` : '평가 중';
   }
 
   // 코치 카드: 위는 내 마지막 수, 아래는 그 뒤 코치가 둔 수
@@ -202,7 +199,7 @@ function mountGame(container, initialRecord) {
     const i = lastMyMove(session.history, myColor);
     const j = lastMyMove(session.history, botColor);
     const showReply = j > i;
-    $('[data-coach]').hidden = i < 0 && !showReply;
+    $('[data-coach]').hidden = false; // 힌트 링크가 있어 첫 수 전에도 보인다
     $('[data-coach-mine]').hidden = i < 0;
     $('[data-reply]').hidden = !showReply;
     if (i >= 0) {
@@ -261,15 +258,20 @@ function mountGame(container, initialRecord) {
     render();
   }
 
-  // ----- 메뉴 -----
-  function menuItems() {
+  // ----- 캡션 링크 -----
+  function linkItems() {
     const ended = session.status === 'finished';
     const myTurn = !vsBot || session.turn === myColor;
+    const after = ended
+      ? [
+          { label: '복기하기', onSelect: () => navigate(`#/review/${session.id}/game`) },
+          { label: '다시 하기', onSelect: newGame },
+        ]
+      : [];
     if (isOnline) {
       const connected = online.opponentConnected(session.id);
       return [
-        { label: '보드 뒤집기', icon: 'flip', onSelect: flip },
-        { separator: true },
+        ...after,
         {
           label: online.drawOffered(session.id) ? '무승부 제안함' : '무승부 제안',
           icon: 'draw',
@@ -278,10 +280,13 @@ function mountGame(container, initialRecord) {
         },
         { label: '기권', icon: 'flag', disabled: busy || ended, onSelect: resign },
         !ended && !connected && { label: '대국 중단 (상대 연결 끊김)', icon: 'flag', onSelect: abandonOnline },
+        { label: '나가기', onSelect: exitOnline },
       ];
     }
     return [
-      { label: '보드 뒤집기', icon: 'flip', onSelect: flip },
+      ...after,
+      { label: '무르기', disabled: !canUndo(), onSelect: doUndo },
+      { label: '무르기 취소', disabled: !canRedo(), onSelect: doRedo },
       isLocal && {
         label: '자동 뒤집기',
         icon: 'autoflip',
@@ -530,17 +535,13 @@ function mountGame(container, initialRecord) {
     renderCoach();
     applyHint();
 
-    if (!isOnline) {
-      $('[data-undo]').disabled = !canUndo();
-      $('[data-redo]').disabled = !canRedo();
-    }
+    links.update();
     if (isCoach) $('[data-hint]').disabled = !canHint();
     scheduleAutoFlip();
     if (!busy) updateEval();
 
     if (ended && !wasFinished) {
       bot?.cancel();
-      menu.close();
       const left = isOnline && online.opponentLeft(session.id);
       clearFlash = flashResult($('[data-board-wrap]'), {
         title: left ? '상대가 나갔습니다' : endTitle(),
@@ -597,8 +598,7 @@ function mountGame(container, initialRecord) {
     soundPlies = n;
   });
 
-  $('[data-undo]')?.addEventListener('click', doUndo);
-  $('[data-redo]')?.addEventListener('click', doRedo);
+  $('[data-flip]').addEventListener('click', flip);
   const offOnline = isOnline
     ? online.onOnlineChange(() => {
         render();
@@ -651,15 +651,16 @@ function mountGame(container, initialRecord) {
     });
     renderChat();
 
-    // 왼쪽 위 '나가기': 두는 중이면 기권하고 홈으로
-    $('[data-exit]').addEventListener('click', async () => {
-      if (session.status === 'ongoing') {
-        const ok = await confirmDialog({ title: '대국에서 나갈까요?', message: '나가면 기권패로 기록돼요.', okText: '나가기' });
-        if (!ok || disposed) return;
-        if (session.status === 'ongoing') online.leave();
-      }
-      navigate('#/');
-    });
+  }
+
+  // 온라인 '나가기': 두는 중이면 기권하고 홈으로
+  async function exitOnline() {
+    if (session.status === 'ongoing') {
+      const ok = await confirmDialog({ title: '대국에서 나갈까요?', message: '나가면 기권패로 기록돼요.', okText: '나가기' });
+      if (!ok || disposed) return;
+      if (session.status === 'ongoing') online.leave();
+    }
+    navigate('#/');
   }
 
   // 대국 신청을 수락하며 이 게임(봇·코치·로컬)을 끝냈다: 더 두거나 저장하지 않는다
@@ -671,7 +672,6 @@ function mountGame(container, initialRecord) {
     board.lock();
   };
   window.addEventListener('game-closed', onGameClosed);
-  $('[data-new]').addEventListener('click', newGame);
   $('[data-retry]').addEventListener('click', doUndo);
   if (isCoach) $('[data-hint]').addEventListener('click', showHint);
 
@@ -704,7 +704,6 @@ function mountGame(container, initialRecord) {
     bot?.cancel();
     coach?.stop();
     liveEval?.stop();
-    menu.destroy();
     document.removeEventListener('keydown', onKey);
     offRender();
     offPersist();
