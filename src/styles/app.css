@@ -505,7 +505,7 @@ button.move:hover:not(.current) { background: var(--line); }
 .portrait-imported { color: var(--soft); background: none; }
 .portrait-me img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .portrait-logo { background: var(--surface-hover); }
-.portrait-logo img { width: 58%; height: auto; object-fit: contain; }
+.portrait-logo img { width: 58%; height: auto; object-fit: contain; filter: brightness(0); opacity: 0.85; }
 .player-portrait { display: inline-flex; --pt: 26px; }
 
 /* 봇·코치 선택지의 초상화 */

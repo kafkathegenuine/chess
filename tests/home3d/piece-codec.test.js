@@ -46,3 +46,15 @@ describe('piece codec', () => {
     expect(gzipSync(new Uint8Array(buffer), { level: 9 }).length).toBeLessThan(3000);
   });
 });
+
+describe('unpackPieceFile', () => {
+  it('reads a gzipped file the way build-pieces writes it, and a plain one too', async () => {
+    const { unpackPieceFile } = await import('../../src/home3d/piece-codec.js');
+    const { manifest, buffer } = encodePieces([tri('pawn', 1), tri('knight', 1.8)]);
+    const gz = gzipSync(new Uint8Array(buffer));
+    const fromGz = await unpackPieceFile(manifest, gz.buffer.slice(gz.byteOffset, gz.byteOffset + gz.byteLength));
+    const fromRaw = await unpackPieceFile(manifest, buffer);
+    expect(fromGz.map((p) => p.name)).toEqual(['pawn', 'knight']);
+    expect([...fromGz[1].positions]).toEqual([...fromRaw[1].positions]);
+  });
+});

@@ -104,3 +104,19 @@ export function decodePieces(manifest, buffer) {
     return { name: e.name, positions, normals, indices };
   });
 }
+
+/**
+ * pieces.bin(build-pieces.js가 gzip으로 씀)을 풀어 decodePieces 한다. gzip이 아니면 그대로 읽는다.
+ * 브라우저와 node 18+ 모두 DecompressionStream이 있다.
+ * @param {object} manifest
+ * @param {ArrayBuffer} file
+ */
+export async function unpackPieceFile(manifest, file) {
+  const head = new Uint8Array(file, 0, 2);
+  let buffer = file;
+  if (head[0] === 0x1f && head[1] === 0x8b) {
+    const stream = new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip'));
+    buffer = await new Response(stream).arrayBuffer();
+  }
+  return decodePieces(manifest, buffer);
+}
