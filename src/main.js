@@ -18,13 +18,7 @@ import * as home from './screens/home.js';
 import * as setup from './screens/setup.js';
 import * as play from './screens/play.js';
 import * as review from './screens/review.js';
-import * as settings from './screens/settings.js';
-
-const redirect = (hash) => ({
-  mount() {
-    location.replace(hash);
-  },
-});
+import * as profile from './screens/profile.js';
 
 const routes = [
   { pattern: '#/', screen: home },
@@ -32,8 +26,7 @@ const routes = [
   { pattern: '#/game/:id', screen: play },
   { pattern: '#/review/:id', screen: review },
   { pattern: '#/review/:id/:from', screen: review },
-  { pattern: '#/settings', screen: settings },
-  { pattern: '#/history', screen: redirect('#/') }, // 대전기록은 사이드바로 옮겼다
+  { pattern: '#/profile', screen: profile }, // 대전 기록·설정·계정. 옛 #/settings·#/history는 router.js가 여기로 보낸다
 ];
 
 const notFound = {

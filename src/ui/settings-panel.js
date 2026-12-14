@@ -1,10 +1,10 @@
 import { getPref, setPref } from '../prefs.js';
 import { listGames, importGames, deleteAllGames } from '../storage/games-repo.js';
 import { exportPgns, parsePgns } from '../core/pgn.js';
-import { confirmDialog, alertDialog } from '../ui/dialog.js';
-import { downloadText, datedFilename } from '../ui/download.js';
-import { BOARD_THEMES, applyBoardTheme } from '../ui/board-themes.js';
-import { icon } from '../ui/icons.js';
+import { confirmDialog, alertDialog } from './dialog.js';
+import { downloadText, datedFilename } from './download.js';
+import { BOARD_THEMES, applyBoardTheme } from './board-themes.js';
+import { icon } from './icons.js';
 
 const SWITCHES = {
   play: [
@@ -18,36 +18,38 @@ const SWITCHES = {
   ],
 };
 
-export function mount(container) {
-  const root = document.createElement('main');
+/**
+ * 설정: 보드 색, 좌표, 착수 소리, 퀸 자동 승격, 형세 막대 기본값, 데이터(PGN 가져오기·내보내기·전체 삭제).
+ * 프로필 페이지 안에 그린다.
+ * @param {HTMLElement} host
+ */
+export function mountSettingsPanel(host) {
+  const root = document.createElement('div');
   root.className = 'settings';
   root.innerHTML = `
-    <div class="settings-inner">
-      <h1>설정</h1>
       <section>
-        <h2>보드</h2>
+        <h3>보드</h3>
         <div class="set-row"><span>보드 색</span><div class="swatches" role="radiogroup" aria-label="보드 색" data-themes></div></div>
         <div data-board-switches></div>
       </section>
       <section>
-        <h2>플레이</h2>
+        <h3>플레이</h3>
         <div data-play-switches></div>
       </section>
       <section>
-        <h2>형세 막대 기본값</h2>
+        <h3>형세 막대 기본값</h3>
         <div data-eval-switches></div>
       </section>
       <section>
-        <h2>데이터</h2>
+        <h3>데이터</h3>
         <div class="set-actions">
           <button type="button" class="btn" data-import>${icon('upload', 18)}PGN 가져오기</button>
           <button type="button" class="btn" data-export>${icon('download', 18)}모두 내보내기</button>
           <button type="button" class="btn btn-danger" data-clear>${icon('trash', 18)}기록 전체 삭제</button>
         </div>
         <input type="file" accept=".pgn,text/plain" multiple hidden data-file>
-      </section>
-    </div>`;
-  container.append(root);
+      </section>`;
+  host.append(root);
   const $ = (sel) => root.querySelector(sel);
 
   // ----- 보드 색 -----

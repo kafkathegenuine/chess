@@ -23,6 +23,13 @@ export function matchRoute(routes, hash) {
   return null;
 }
 
+/** 옛 주소 → 새 주소. 대전 기록과 설정은 프로필 페이지로 모였다 */
+export const REDIRECTS = { '#/settings': '#/profile', '#/history': '#/profile' };
+
+export function resolveRedirect(hash) {
+  return REDIRECTS[hash] ?? null;
+}
+
 export function navigate(hash) {
   if (location.hash === hash) window.dispatchEvent(new HashChangeEvent('hashchange'));
   else location.hash = hash;
@@ -41,7 +48,7 @@ export function setLeaveGuard(fn) {
   };
 }
 
-/** 사이드바 등 앱 안의 이동. 지금 화면이면 아무것도 하지 않는다 */
+/** 앱 안의 이동. 지금 화면이면 아무것도 하지 않는다 */
 export async function go(hash) {
   if (location.hash === hash || guarding) return;
   if (leaveGuard) {
@@ -58,6 +65,11 @@ export async function go(hash) {
 export function startRouter(container, routes, notFound) {
   let unmount = null;
   const render = () => {
+    const to = resolveRedirect(location.hash);
+    if (to) {
+      location.replace(to); // 다시 hashchange가 와서 새 주소로 그린다
+      return;
+    }
     if (unmount) unmount();
     unmount = null;
     container.replaceChildren();

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { matchRoute } from '../src/router.js';
+import { matchRoute, resolveRedirect } from '../src/router.js';
 
 const home = { name: 'home' };
 const setup = { name: 'setup' };
@@ -33,5 +33,13 @@ describe('matchRoute', () => {
     expect(matchRoute(routes, '#/nope')).toBeNull();
     expect(matchRoute(routes, '#/game/1/extra')).toBeNull();
     expect(matchRoute(routes, '#/game/')).toBeNull();
+  });
+});
+
+describe('resolveRedirect', () => {
+  it('sends old settings and history paths to the profile page', () => {
+    expect(resolveRedirect('#/settings')).toBe('#/profile');
+    expect(resolveRedirect('#/history')).toBe('#/profile');
+    expect(resolveRedirect('#/profile')).toBeNull();
   });
 });

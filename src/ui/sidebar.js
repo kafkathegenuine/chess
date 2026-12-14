@@ -7,7 +7,6 @@ import { icon } from './icons.js';
 import { createMenu } from './menu.js';
 import { gamePortrait, avatarPortrait } from './portrait.js';
 import { matchLabel, shortOutcome, formatDateTime, TERMINATION_LABEL } from './labels.js';
-import { openProfileDialog } from './profile-dialog.js';
 import { showToast } from './toast.js';
 import { cloudEnabled, signInWithGoogle, signOut } from '../net/cloud.js';
 import { onPeopleChange, getSelfId, publicName } from '../net/lobby.js';
@@ -85,8 +84,8 @@ export function createSidebar(host) {
   const profileMenu = createMenu(profileHost, () => {
     const member = Boolean(getSyncState().user);
     return [
-      member && { label: '프로필 수정', icon: 'user', onSelect: openProfileDialog },
-      { label: '설정', icon: 'settings', onSelect: () => (setOpen(false), go('#/settings')) },
+      member && { label: '프로필 수정', icon: 'user', onSelect: () => (setOpen(false), go('#/profile')) },
+      { label: '설정', icon: 'settings', onSelect: () => (setOpen(false), go('#/profile')) },
       member && { separator: true },
       member && { label: '로그아웃', icon: 'logout', onSelect: logout },
     ];
