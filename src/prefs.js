@@ -13,7 +13,6 @@ const DEFAULTS = {
   showCoords: true,
   moveSound: true,
   autoQueen: false, // 폰 승격 때 묻지 않고 퀸
-  sidebarCollapsed: false, // 넓은 화면에서 사이드바를 접어 둠
 };
 
 /** @param {keyof typeof DEFAULTS} name */

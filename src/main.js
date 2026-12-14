@@ -3,10 +3,10 @@ import 'chessground/assets/chessground.brown.css';
 import 'chessground/assets/chessground.cburnett.css';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './styles/app.css';
+import './styles/cursor.css';
 
 import { startRouter } from './router.js';
-import { getOngoingGame } from './storage/games-repo.js';
-import { createSidebar } from './ui/sidebar.js';
+import { createTopbar } from './ui/topbar.js';
 import { applyBoardTheme } from './ui/board-themes.js';
 import { startLobby } from './net/lobby.js';
 import { startOnline } from './net/online-game.js';
@@ -39,27 +39,23 @@ const notFound = {
 };
 
 applyBoardTheme();
-createSidebar(document.getElementById('sidebar'));
+createTopbar(document.getElementById('topbar'));
 startOnline();
 startLobbyChat();
 startCloudSync().catch((err) => console.error('동기화를 시작하지 못했어요', err));
-// 다른 탭에서 프로필을 바꾸면 이 탭도 따라간다(사이드바·접속자 목록의 닉네임)
+// 다른 탭에서 프로필을 바꾸면 이 탭도 따라간다(위 막대·접속자 목록)
 window.addEventListener('storage', (e) => {
   if (e.key === 'chess.profile') window.dispatchEvent(new Event('profile-changed'));
 });
 startLobby(); // 앱을 연 사람은 모두 접속자 목록에 들어간다
 
-// 주소 없이 앱을 열었을 때 진행 중인 게임이 있으면 그 게임부터 보여 준다
+// 앱은 늘 홈에서 시작한다. 진행 중인 게임은 프로필 페이지 대전 기록 맨 위에서 이어 둔다
 async function start() {
   // 구글 로그인에서 돌아옴: 로그인을 끝내고 토큰이 든 주소를 지운다(라우터가 화면 주소로 읽지 않게)
   if (isAuthReturn()) {
     const result = await finishLogin().catch(() => 'error');
     history.replaceState(null, '', location.pathname + location.search);
     showToast(result === 'ok' ? '로그인했어요.' : '로그인하지 못했어요. 다시 해 주세요.');
-  }
-  if (!location.hash || location.hash === '#') {
-    const ongoing = await getOngoingGame().catch(() => null);
-    if (ongoing) history.replaceState(null, '', `#/game/${ongoing.id}`);
   }
   startRouter(document.getElementById('app'), routes, notFound);
 }
