@@ -719,9 +719,9 @@ function mountGame(container, initialRecord) {
 
 function mountMissing(container, message = '삭제되었거나 없는 게임이에요.') {
   const root = document.createElement('main');
-  root.className = 'home';
+  root.className = 'missing';
   root.innerHTML = `
-    <div class="home-inner">
+    <div class="missing-inner">
       <h1>게임을 찾을 수 없어요</h1>
       <p class="muted"></p>
       <a class="btn btn-primary" href="#/">홈으로</a>

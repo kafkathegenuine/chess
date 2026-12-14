@@ -358,9 +358,9 @@ function mountReview(container, initialRecord, { fromGame }) {
 
 function mountMissing(container) {
   const root = document.createElement('main');
-  root.className = 'home';
+  root.className = 'missing';
   root.innerHTML = `
-    <div class="home-inner">
+    <div class="missing-inner">
       <h1>게임을 찾을 수 없어요</h1>
       <p class="muted">삭제되었거나 없는 게임이에요.</p>
       <a class="btn btn-primary" href="#/">새 게임</a>

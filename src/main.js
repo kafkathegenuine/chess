@@ -32,8 +32,8 @@ const routes = [
 const notFound = {
   mount(container) {
     const root = document.createElement('main');
-    root.className = 'home';
-    root.innerHTML = `<div class="home-inner"><h1>없는 페이지예요</h1><a class="btn btn-primary" href="#/">새 게임</a></div>`;
+    root.className = 'missing';
+    root.innerHTML = `<div class="missing-inner"><h1>없는 페이지예요</h1><a class="btn btn-primary" href="#/">새 게임</a></div>`;
     container.append(root);
   },
 };
