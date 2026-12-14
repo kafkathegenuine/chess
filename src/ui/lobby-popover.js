@@ -2,7 +2,7 @@ import { getProfile } from '../profile.js';
 import { onPeopleChange, getStatus, getSelfId, publicName } from '../net/lobby.js';
 import { onLobbyChat, sendLobbyChat, canLobbyChat } from '../net/lobby-chat.js';
 import { CHAT_MAX } from '../net/sync.js';
-import { hasUnreadSince } from '../net/lobby-unread.js';
+import { hasUnreadSince, getUnreadMark, markLobbyRead } from '../net/lobby-unread.js';
 import { avatarPortrait } from './portrait.js';
 
 const MAX_FACES = 3;
@@ -40,7 +40,6 @@ export function mountLobby(host) {
 
   let people = [];
   let messages = [];
-  let since = Date.now();
   const isOpen = () => !pop.hidden;
 
   // ----- 얼굴 묶음과 점 -----
@@ -54,8 +53,8 @@ export function mountLobby(host) {
     btn.setAttribute('aria-label', status === 'ready' ? `로비 열기, 접속 ${people.length + 1}명` : '로비 열기');
   }
   function renderDot() {
-    if (isOpen()) since = Date.now();
-    root.classList.toggle('unread', !isOpen() && hasUnreadSince(messages, since, getSelfId()));
+    if (isOpen()) markLobbyRead();
+    root.classList.toggle('unread', !isOpen() && hasUnreadSince(messages, getUnreadMark(), getSelfId()));
   }
 
   // ----- 팝업: 채팅 -----
@@ -108,12 +107,16 @@ export function mountLobby(host) {
   function close() {
     pop.hidden = true;
     btn.setAttribute('aria-expanded', 'false');
-    since = Date.now();
+    markLobbyRead();
     renderDot();
   }
   btn.addEventListener('click', () => (isOpen() ? close() : open()));
+  // 바깥을 눌러 닫을 때 그 누름은 여기서 끝낸다(뒤의 회전판이 기물 누름으로 받지 않게)
   const onDocDown = (e) => {
-    if (isOpen() && !root.contains(e.target)) close();
+    if (!isOpen() || root.contains(e.target)) return;
+    e.stopPropagation();
+    e.preventDefault();
+    close();
   };
   const onKey = (e) => {
     if (e.key === 'Escape' && isOpen()) {
@@ -121,7 +124,7 @@ export function mountLobby(host) {
       btn.focus();
     }
   };
-  document.addEventListener('pointerdown', onDocDown);
+  document.addEventListener('pointerdown', onDocDown, true);
   document.addEventListener('keydown', onKey);
   // 팝업 안의 키(←→ 등)가 회전판으로 새지 않게
   pop.addEventListener('keydown', (e) => e.key !== 'Escape' && e.stopPropagation());
@@ -152,7 +155,7 @@ export function mountLobby(host) {
     offChat();
     offPeople();
     window.removeEventListener('profile-changed', onProfile);
-    document.removeEventListener('pointerdown', onDocDown);
+    document.removeEventListener('pointerdown', onDocDown, true);
     document.removeEventListener('keydown', onKey);
     root.remove();
   };

@@ -44,3 +44,16 @@ export function settleIndex(offset, velocity, count = PIECE_COUNT) {
 export function approach(current, target, dt) {
   return current + (target - current) * (1 - EASE_BASE ** dt);
 }
+
+/**
+ * 회전판 키: ←→로 옮기고 Enter로 누른다. 꾹 누른 Enter(repeat)는 무시한다.
+ * 그러지 않으면 0.35초 뒤 뜨는 확인 창의 OK까지 반복된 Enter가 눌러 버린다.
+ * @returns {'left' | 'right' | 'press' | null}
+ */
+export function keyAction(e) {
+  if (e.altKey || e.ctrlKey || e.metaKey) return null;
+  if (e.key === 'ArrowLeft') return 'left';
+  if (e.key === 'ArrowRight') return 'right';
+  if (e.key === 'Enter' && !e.repeat) return 'press';
+  return null;
+}

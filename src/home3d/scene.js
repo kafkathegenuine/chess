@@ -3,7 +3,7 @@ import {
   PMREMGenerator, PerspectiveCamera, MeshPhysicalMaterial, CanvasTexture, Group, Raycaster, Vector2, Clock,
 } from 'three';
 import { loadPieceGeometries } from './pieces.js';
-import { PIECE_COUNT, layoutPiece, rubberBand, settleIndex, approach } from './carousel.js';
+import { PIECE_COUNT, layoutPiece, rubberBand, settleIndex, approach, keyAction } from './carousel.js';
 
 /*
  * 3D 기물 회전판 (확정 시안 v12).
@@ -291,11 +291,12 @@ export async function mountCarousel(host, { index = 1, onChange = () => {}, onAc
     const onKey = (e) => {
       const el = e.target;
       if (el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.defaultPrevented) return;
       if (document.querySelector('.modal-overlay')) return; // 확인 창이 떠 있으면 건드리지 않는다
-      if (e.key === 'ArrowLeft') target = Math.max(0, Math.round(target) - 1);
-      else if (e.key === 'ArrowRight') target = Math.min(PIECE_COUNT - 1, Math.round(target) + 1);
-      else if (e.key === 'Enter' && (el === document.body || el === host || host.contains(el))) startPress(true);
+      const action = keyAction(e);
+      if (action === 'left') target = Math.max(0, Math.round(target) - 1);
+      else if (action === 'right') target = Math.min(PIECE_COUNT - 1, Math.round(target) + 1);
+      else if (action === 'press' && (el === document.body || el === host || host.contains(el))) startPress(true);
       else return;
       e.preventDefault();
     };

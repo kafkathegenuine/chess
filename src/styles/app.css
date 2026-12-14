@@ -392,7 +392,7 @@ button.move:hover:not(.current) { background: var(--line); }
 }
 .coach-card { display: grid; gap: 8px; padding: 14px; border-radius: 12px; background: var(--surface); }
 .coach-head { display: flex; align-items: center; gap: 8px; }
-.grade-badge { padding: 2px 9px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--bg); background: var(--soft); }
+.grade-badge { padding: 2px 9px; border-radius: 999px; font-size: 13px; font-weight: 700; color: #111; background: var(--soft); } /* 밝은 배지에는 진한 글자, 진한 배지만 아래에서 흰 글자 */
 .grade-badge.pending { background: none; color: var(--soft); padding-left: 0; animation: blink 1.2s infinite; }
 .grade-badge { display: inline-flex; align-items: center; gap: 5px; }
 .grade-badge.grade-brilliant { background: var(--grade-brilliant); color: #fff; }
@@ -461,8 +461,8 @@ button.move:hover:not(.current) { background: var(--line); }
 @keyframes toast-in { from { opacity: 0; translate: -50% 8px; } }
 
 /* ---------- 앱 틀: 위쪽 캡션 막대 (모든 화면에 하나) ---------- */
-.topbar { position: fixed; inset: 0 0 auto 0; z-index: 150; display: flex; justify-content: space-between; align-items: center; height: var(--topbar-h); padding: 0 28px; pointer-events: none; }
-.topbar > * { pointer-events: auto; }
+/* 흰 바탕을 깔아 스크롤하는 내용이 로고·로그인 아래로 지나가도 겹쳐 보이지 않게 한다 */
+.topbar { position: fixed; inset: 0 0 auto 0; z-index: 150; display: flex; justify-content: space-between; align-items: center; height: var(--topbar-h); padding: 0 28px; background: #fff; }
 .logo { display: flex; align-items: center; gap: 10px; padding: 4px 0; border: 0; background: none; font: inherit; font-weight: 600; font-size: 11px; letter-spacing: 0.34em; text-transform: uppercase; color: var(--caption); text-decoration: none; }
 .logo img { height: 22px; width: auto; filter: brightness(0); opacity: 0.85; display: block; }
 .caption { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; color: var(--caption); text-decoration: none; transition: color 0.2s; }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { layoutPiece, rubberBand, settleIndex, approach } from '../../src/home3d/carousel.js';
+import { layoutPiece, rubberBand, settleIndex, approach, keyAction } from '../../src/home3d/carousel.js';
 
 describe('layoutPiece', () => {
   it('centers the selected piece at full size, sharp', () => {
@@ -53,5 +53,20 @@ describe('approach', () => {
     let v = 0;
     for (let i = 0; i < 120; i++) v = approach(v, 1, 1 / 60);
     expect(v).toBeCloseTo(1, 3);
+  });
+});
+
+describe('keyAction', () => {
+  it('maps arrows and Enter', () => {
+    expect(keyAction({ key: 'ArrowLeft' })).toBe('left');
+    expect(keyAction({ key: 'ArrowRight' })).toBe('right');
+    expect(keyAction({ key: 'Enter' })).toBe('press');
+    expect(keyAction({ key: 'a' })).toBeNull();
+  });
+  it('ignores a held-down Enter so it cannot also confirm the dialog that follows', () => {
+    expect(keyAction({ key: 'Enter', repeat: true })).toBeNull();
+  });
+  it('ignores keys with modifiers', () => {
+    expect(keyAction({ key: 'ArrowLeft', altKey: true })).toBeNull();
   });
 });
