@@ -325,23 +325,15 @@ button { font: inherit; color: inherit; }
 
 /* 기보 */
 .move-list { flex: 1; min-height: 0; overflow-y: auto; position: relative; font-variant-numeric: tabular-nums; scrollbar-width: thin; scrollbar-color: #d6d6d4 transparent; }
-.move-list ol { list-style: none; margin: 0; padding: 0; }
-.move-list li { display: grid; grid-template-columns: 30px 1fr 1fr; align-items: center; height: 32px; }
-.move-no { color: var(--soft); font-size: 13px; }
-/* 한 수: [등급 아이콘 자리][기물 아이콘 표기]. 아이콘 자리는 비어 있어도 폭을 지켜 글자가 줄을 맞춘다 */
-.move { justify-self: start; display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px 3px 3px; border-radius: 6px; font-weight: 600; white-space: nowrap; }
-.move.current { background: var(--surface-hover); }
-.move-icon { width: 18px; height: 18px; flex: none; display: grid; place-items: center; }
-.san { display: inline-flex; align-items: baseline; }
-.fig { font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'DejaVu Sans', 'Apple Symbols', sans-serif; font-size: 1.15em; line-height: 1; margin-right: 1px; font-weight: 400; }
-.move.g-brilliant { color: var(--grade-brilliant); }
-.move.g-great { color: var(--grade-great); }
-.move.g-book { color: var(--grade-book); }
-.move.g-best { color: var(--grade-best); }
-.move.g-inaccuracy { color: var(--grade-inaccuracy); }
-.move.g-mistake { color: var(--grade-mistake); }
-.move.g-miss { color: var(--grade-miss); }
-.move.g-blunder { color: var(--grade-blunder); }
+.move-list { border-top: 1px solid var(--line); }
+.move-row { display: grid; grid-template-columns: 38px 1fr 1fr; align-items: center; height: 31px; border-bottom: 1px solid rgba(0, 0, 0, 0.05); }
+.move-no { color: #b0b0ad; font-size: 11px; padding-left: 6px; }
+.move { justify-self: stretch; height: 100%; display: flex; align-items: center; gap: 5px; padding: 0 6px; color: var(--caption); font-size: 13px; white-space: nowrap; }
+.move.current { color: var(--text); font-weight: 700; box-shadow: inset 0 -2px var(--text); }
+.move .fig { position: relative; width: 16px; height: 16px; flex: none; }
+.move .fig piece { position: absolute; inset: 0; width: 100%; height: 100%; background-size: cover; transform: none; }
+.move-icon { width: 16px; height: 16px; flex: none; display: grid; place-items: center; }
+.move-icon .gi { width: 16px; height: 16px; font-size: 9px; }
 
 /* 등급 아이콘: 등급 색 동그라미 + 흰 기호 */
 .gi { width: 18px; height: 18px; flex: none; display: inline-grid; place-items: center; border-radius: 50%; color: #fff; font-size: 10.5px; font-weight: 800; letter-spacing: -0.06em; line-height: 1; font-style: normal; }
@@ -357,8 +349,7 @@ button { font: inherit; color: inherit; }
 .gi-miss { background: var(--grade-miss); }
 .gi-blunder { background: var(--grade-blunder); }
 button.move { border: 0; background: none; text-align: left; cursor: pointer; }
-button.move.current { background: var(--surface-hover); }
-button.move:hover:not(.current) { background: var(--line); }
+button.move:hover:not(.current) { color: var(--text); background: #f5f5f4; }
 
 /* 결과 잠깐 표시 (보드 위) */
 .result-flash {

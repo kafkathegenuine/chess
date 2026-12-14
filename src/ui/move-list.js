@@ -1,37 +1,37 @@
 import { gradeIcon, ICON_IN_MOVES } from './grade-icons.js';
 import { GRADE_LABEL } from '../analysis/classify.js';
 
-/**
- * 기물 아이콘 표기(피규린). 백은 속이 찬 모양, 흑은 테두리 모양(어두운 배경에서 백·흑이 갈린다).
- * 폰은 글자가 없으니 그대로 둔다.
- */
-const FIGURINE = {
-  white: { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞' },
-  black: { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘' },
-};
+const ROLE = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight' };
 
-/** SAN의 기물 글자를 아이콘으로: "Nxf7" → [♞]["xf7"], "e8=Q+" → ["e8="][♛]["+"] */
-function sanParts(san, color) {
-  const fig = FIGURINE[color];
-  const parts = [];
-  let text = '';
-  for (let i = 0; i < san.length; i++) {
-    const ch = san[i];
-    // 캐슬링(O-O)은 글자 그대로. 기물 글자는 맨 앞이나 승격(=) 뒤에만 온다
-    if (fig[ch] && (i === 0 || san[i - 1] === '=')) {
-      if (text) parts.push({ text });
-      text = '';
-      parts.push({ piece: fig[ch] });
-    } else {
-      text += ch;
-    }
-  }
-  if (text) parts.push({ text });
-  return parts;
+/**
+ * SAN을 [기물 그림][나머지 글자]로: "Nf3" → knight + "f3", "exd5" → pawn + "exd5", 캐슬링은 그림 없음.
+ * @param {string} san
+ * @returns {{ role: 'pawn'|'knight'|'bishop'|'rook'|'queen'|'king'|null, text: string }}
+ */
+export function sanLabel(san) {
+  if (san.startsWith('O-O')) return { role: null, text: san };
+  const role = ROLE[san[0]];
+  return role ? { role, text: san.slice(1) } : { role: 'pawn', text: san };
 }
 
 /**
- * 수 목록(기보). 한 줄에 "번호. 백 흑". 수마다 [등급 아이콘][기물 아이콘 표기], 글자는 등급 색.
+ * 기보 행: 번호 | 백 | 흑. 값은 history 인덱스(없으면 null). 흑 차례에서 시작하면 첫 줄 백 칸이 빈다.
+ * @param {Array<{ color: 'white'|'black' }>} history
+ * @returns {Array<{ no: number, white: number|null, black: number|null }>}
+ */
+export function moveRows(history) {
+  const rows = [];
+  const offset = history[0]?.color === 'black' ? 1 : 0;
+  for (let i = 0; i < history.length; i++) {
+    const slot = i + offset;
+    if (slot % 2 === 0 || !rows.length) rows.push({ no: Math.floor(slot / 2) + 1, white: null, black: null });
+    rows[rows.length - 1][slot % 2 === 0 ? 'white' : 'black'] = i;
+  }
+  return rows;
+}
+
+/**
+ * 수 목록(기보). 한 줄에 "번호 | 백 | 흑", 수마다 [기물 그림][칸] 뒤에 등급 아이콘.
  * @param {HTMLElement} el
  */
 export function createMoveList(el) {
@@ -47,53 +47,53 @@ export function createMoveList(el) {
     render(history, { current = history.length, onSelect, grades } = {}) {
       el.replaceChildren();
       if (!history.length) return;
-      const ol = document.createElement('ol');
-      // 흑 차례에서 시작한 기록은 첫 줄의 백 칸을 비운다
-      const offset = history[0].color === 'black' ? 1 : 0;
-      let li = null;
+      const list = document.createElement('div');
+      list.className = 'move-rows';
       let currentEl = null;
-      for (let i = 0; i < history.length; i++) {
-        const slot = i + offset;
-        if (slot % 2 === 0 || !li) {
-          li = document.createElement('li');
-          const no = document.createElement('span');
-          no.className = 'move-no';
-          no.textContent = `${Math.floor(slot / 2) + 1}.`;
-          li.append(no);
-          if (slot % 2 === 1) li.append(document.createElement('span'));
-          ol.append(li);
-        }
+
+      const cellFor = (i) => {
+        if (i === null) return document.createElement('span');
         const ply = i + 1;
+        const m = history[i];
         const grade = grades?.[i] ?? null;
         const cell = document.createElement(onSelect ? 'button' : 'span');
-        cell.className = `move${ply === current ? ' current' : ''}${grade ? ` g-${grade}` : ''}`;
-
-        const icon = document.createElement('span');
-        icon.className = 'move-icon';
-        if (grade && ICON_IN_MOVES.has(grade)) icon.innerHTML = gradeIcon(grade);
+        cell.className = `move${ply === current ? ' current' : ''}`;
+        const { role, text } = sanLabel(m.san);
+        if (role) {
+          const fig = document.createElement('span');
+          fig.className = 'cg-wrap fig';
+          fig.innerHTML = `<piece class="${role} ${m.color}"></piece>`;
+          cell.append(fig);
+        }
         const san = document.createElement('span');
         san.className = 'san';
-        for (const p of sanParts(history[i].san, history[i].color)) {
-          if (p.piece) {
-            const f = document.createElement('span');
-            f.className = 'fig';
-            f.textContent = p.piece;
-            san.append(f);
-          } else {
-            san.append(p.text);
-          }
+        san.textContent = text;
+        cell.append(san);
+        if (grade && ICON_IN_MOVES.has(grade)) {
+          const icon = document.createElement('span');
+          icon.className = 'move-icon';
+          icon.innerHTML = gradeIcon(grade);
+          cell.append(icon);
         }
-        cell.append(icon, san);
-        cell.setAttribute('aria-label', grade ? `${history[i].san}, ${GRADE_LABEL[grade]}` : history[i].san);
-
+        cell.setAttribute('aria-label', grade ? `${m.san}, ${GRADE_LABEL[grade]}` : m.san);
         if (onSelect) {
           cell.type = 'button';
           cell.addEventListener('click', () => onSelect(ply));
         }
         if (ply === current) currentEl = cell;
-        li.append(cell);
+        return cell;
+      };
+
+      for (const r of moveRows(history)) {
+        const row = document.createElement('div');
+        row.className = 'move-row';
+        const no = document.createElement('span');
+        no.className = 'move-no';
+        no.textContent = String(r.no);
+        row.append(no, cellFor(r.white), cellFor(r.black));
+        list.append(row);
       }
-      el.append(ol);
+      el.append(list);
       // 페이지 전체가 아니라 목록 안에서만 스크롤 (.move-list는 position: relative)
       if (!currentEl) {
         el.scrollTop = 0;
