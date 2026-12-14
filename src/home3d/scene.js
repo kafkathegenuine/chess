@@ -1,8 +1,9 @@
 import {
-  WebGLRenderer, NeutralToneMapping, Scene, Color, Mesh, PlaneGeometry, MeshBasicMaterial, DoubleSide,
-  PMREMGenerator, PerspectiveCamera, MeshPhysicalMaterial, CanvasTexture, Group, Raycaster, Vector2, Clock,
+  WebGLRenderer, NeutralToneMapping, Scene, Mesh, PlaneGeometry, MeshBasicMaterial,
+  PerspectiveCamera, Group, Raycaster, Vector2, Clock,
 } from 'three';
 import { loadPieceGeometries } from './pieces.js';
+import { studioEnvironment, pieceMaterial, shadowTexture } from './studio.js';
 import { PIECE_COUNT, layoutPiece, rubberBand, settleIndex, approach, keyAction } from './carousel.js';
 
 /*
@@ -21,47 +22,6 @@ const FOV = 26;
 const MIN_HALF_WIDTH = 2.4; // 좁은 화면에서도 옆 기물이 보이게 지키는 가로 반폭(월드 단위)
 const CAM_DIST = 10.5;
 const TAP_PX = 5; // 이보다 덜 움직이면 누름으로 본다
-
-function studioEnvironment(renderer) {
-  const env = new Scene();
-  env.background = new Color(0x030303);
-  const box = (w, h, pos, look, k) => {
-    const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ side: DoubleSide }));
-    m.material.color.setScalar(k);
-    m.position.set(...pos);
-    m.lookAt(...look);
-    env.add(m);
-  };
-  box(7, 7, [0, 9, 0], [0, 0, 0], 2.2); // 위
-  box(1.4, 9, [-6, 3, 2], [0, 1, 0], 7); // 왼쪽 긴 띠
-  box(1.0, 9, [6, 3, -1.5], [0, 1, 0], 4.5); // 오른쪽 띠
-  box(10, 1.2, [0, 1.2, 9], [0, 1, 0], 1.2); // 앞쪽 낮은 판
-  box(40, 40, [0, -0.05, 0], [0, 10, 0], 0.9); // 흰 바닥
-  const pmrem = new PMREMGenerator(renderer);
-  const target = pmrem.fromScene(env, 0.015);
-  pmrem.dispose();
-  env.traverse((o) => {
-    if (o.isMesh) {
-      o.geometry.dispose();
-      o.material.dispose();
-    }
-  });
-  return target;
-}
-
-function shadowTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d');
-  const r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-  r.addColorStop(0, 'rgba(0,0,0,0.42)');
-  r.addColorStop(0.32, 'rgba(0,0,0,0.26)');
-  r.addColorStop(0.55, 'rgba(0,0,0,0.07)');
-  r.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = r;
-  g.fillRect(0, 0, 256, 256);
-  return new CanvasTexture(c);
-}
 
 /**
  * @param {HTMLElement} host 회전판을 채울 상자(position·isolation은 부르는 쪽이 정한다)
@@ -120,9 +80,7 @@ export async function mountCarousel(host, { index = 1, onChange = () => {}, onAc
     camera.position.set(0, 2.3, CAM_DIST);
     camera.lookAt(0, 0.8, 0);
 
-    const mat = new MeshPhysicalMaterial({
-      color: 0x0a0a0b, roughness: 0.16, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, specularIntensity: 1,
-    });
+    const mat = pieceMaterial();
     const shTex = shadowTexture();
     const shGeo = new PlaneGeometry(1.9, 1.9);
     const shMats = [];
@@ -133,7 +91,7 @@ export async function mountCarousel(host, { index = 1, onChange = () => {}, onAc
       shMats.forEach((m) => m.dispose());
     });
 
-    const geos = await loadPieceGeometries();
+    const geos = (await loadPieceGeometries()).slice(0, PIECE_COUNT);
     cleanups.push(() => geos.forEach((g) => g.dispose()));
 
     const pieces = geos.map((geo, i) => {
