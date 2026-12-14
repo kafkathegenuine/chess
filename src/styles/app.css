@@ -196,9 +196,6 @@ button { font: inherit; color: inherit; }
 .chat-msg.mine { align-self: flex-end; border-radius: 12px 12px 4px 12px; background: var(--text); color: var(--bg); }
 .chat-empty { margin: auto; color: var(--soft); font-size: 13px; }
 .chat-who { display: block; font-size: 12px; font-weight: 700; color: var(--soft); margin-bottom: 2px; }
-.lobby-chat { height: 300px; flex: none; background: var(--bg); margin-top: 4px; }
-.lobby-chat .lobby-head { padding: 10px 12px 0; }
-.lobby-chat .chat-input { background: var(--surface); }
 .chat-readonly .chat-log { padding-bottom: 10px; }
 .chat-form { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
 .chat-form .chat-input { flex: 1; min-width: 0; }
@@ -210,26 +207,37 @@ button { font: inherit; color: inherit; }
 .chat-input:disabled { opacity: 0.5; }
 
 /* ---------- 설정 (봇·코치) ---------- */
-.setup { min-height: 100vh; display: grid; place-items: center; padding: 64px 0 40px; }
-.setup-inner { width: 320px; display: grid; gap: 28px; }
-.setup h1 { font-size: 22px; font-weight: 700; text-align: center; }
-.option-row { display: grid; gap: 8px; }
+/* 흰 톤 + 캡션: 카드 없이 고른 것만 진하게, 아래에 짧은 막대 */
+.setup { min-height: 100vh; display: grid; place-items: center; padding: var(--topbar-h) 20px 48px; }
+.setup-inner { width: min(340px, 100%); display: grid; gap: 40px; }
+.setup h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; text-align: center; }
+.setup-label { margin: 0 0 12px; font-size: 11px; font-weight: 600; letter-spacing: 0.34em; text-transform: uppercase; color: var(--soft); text-align: center; }
+.option-row { display: grid; gap: 4px 8px; }
 .option-row.colors { grid-template-columns: repeat(3, 1fr); }
 .option-row.levels { grid-template-columns: repeat(3, 1fr); }
 .option {
+  position: relative;
   display: grid;
   place-items: center;
   gap: 2px;
-  padding: 12px 0;
+  padding: 10px 0 14px;
   border: 0;
-  border-radius: 12px;
-  background: var(--surface);
-  cursor: pointer;
+  background: none;
+  color: var(--soft);
+  transition: color 0.2s, opacity 0.2s;
 }
-.option:hover { background: var(--surface-hover); }
-.option[aria-checked='true'] { box-shadow: inset 0 0 0 2px var(--text); background: var(--surface-hover); }
+.option > :not(strong):not(small):not(.option-name) { opacity: 0.45; transition: opacity 0.2s; }
+.option:hover { color: var(--text); }
+.option:hover > * { opacity: 1 !important; }
+.option[aria-checked='true'] { color: var(--text); }
+.option[aria-checked='true'] > * { opacity: 1; }
+.option::after { content: ''; position: absolute; left: 50%; bottom: 2px; width: 18px; height: 2px; border-radius: 1px; background: var(--text); translate: -50% 0; scale: 0 1; transition: scale 0.25s; }
+.option[aria-checked='true']::after { scale: 1 1; }
 .option strong { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.option small { color: var(--soft); font-size: 13px; }
+.option small { color: var(--soft); font-size: 12px; }
+.setup-start { justify-self: center; min-width: 160px; padding: 13px 28px; border: 0; border-radius: 10px; background: var(--text); color: #fff; font: inherit; font-size: 16px; font-weight: 700; letter-spacing: 0.02em; }
+.setup-start:hover:not(:disabled) { background: #000; }
+.setup-start:disabled { opacity: 0.4; }
 .option .cg-wrap { width: 36px; height: 36px; }
 .option .cg-wrap piece { position: static; display: block; width: 36px; height: 36px; }
 .option .rand { height: 36px; display: grid; place-items: center; font-size: 22px; font-weight: 800; color: var(--soft); }

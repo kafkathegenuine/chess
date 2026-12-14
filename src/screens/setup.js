@@ -24,9 +24,15 @@ export function mount(container, { mode }) {
   root.innerHTML = `
     <div class="setup-inner">
       <h1>${TITLE[mode]}</h1>
-      <div class="option-row colors" role="radiogroup" aria-label="내 색" data-colors></div>
-      <div class="option-row levels" role="radiogroup" aria-label="${mode === 'coach' ? '코치' : '봇 레이팅'}" data-levels></div>
-      <button type="button" class="btn btn-primary btn-wide" data-start>시작</button>
+      <section>
+        <h2 class="setup-label" id="setup-color">내 색</h2>
+        <div class="option-row colors" role="radiogroup" aria-labelledby="setup-color" data-colors></div>
+      </section>
+      <section>
+        <h2 class="setup-label" id="setup-level">${mode === 'coach' ? '코치' : '봇 레이팅'}</h2>
+        <div class="option-row levels" role="radiogroup" aria-labelledby="setup-level" data-levels></div>
+      </section>
+      <button type="button" class="setup-start" data-start>시작</button>
     </div>`;
   container.append(root);
 
