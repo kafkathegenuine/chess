@@ -314,34 +314,35 @@ button.move { border: 0; background: none; text-align: left; cursor: pointer; }
 button.move:hover:not(.current) { color: var(--text); background: #f5f5f4; }
 
 /* 결과 잠깐 표시 (보드 위) */
-.result-flash {
-  position: absolute;
+.result-card {
+  position: fixed;
   left: 50%;
   top: 50%;
-  z-index: 10;
-  transform: translate(-50%, -50%);
+  z-index: 250;
+  translate: -50% -50%;
+  width: min(380px, calc(100vw - 32px));
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  width: max-content;
-  max-width: 92%;
-  padding: 20px 32px;
-  border-radius: 16px;
+  padding: 6px 32px 26px;
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(22px) saturate(1.2);
+  backdrop-filter: blur(22px) saturate(1.2);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.12);
   text-align: center;
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 14px 40px rgba(0, 0, 0, 0.14);
-  pointer-events: none;
-  animation: flash-in 0.25s ease-out;
+  animation: card-in 0.3s ease-out;
 }
-.result-flash strong { font-size: clamp(22px, calc(var(--board-size) * 0.08), 34px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
-.result-flash span { color: var(--soft); }
-.result-flash.leaving { animation: flash-out 0.5s ease-in forwards; }
-@keyframes flash-in {
-  from { opacity: 0; transform: translate(-50%, -50%) scale(0.92); }
-  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-}
-@keyframes flash-out { to { opacity: 0; transform: translate(-50%, -50%) scale(0.96); } }
+.result-piece { position: relative; width: 100%; max-width: 316px; height: min(300px, 34vh); }
+.result-piece canvas { position: absolute; inset: 0; display: block; }
+.result-card.no-piece .result-piece { height: 24px; }
+.result-title { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; }
+.result-sub { margin-top: 4px; font-size: 12px; letter-spacing: 0.04em; color: var(--soft); }
+.result-sub:empty { display: none; }
+.result-card .btn-primary { margin-top: 24px; }
+.result-links { justify-content: center; margin-top: 12px; }
+@keyframes card-in { from { opacity: 0; scale: 0.97; } }
 
 /* ---------- 코치 ---------- */
 :root {
@@ -574,7 +575,7 @@ button.move:hover:not(.current) { color: var(--text); background: #f5f5f4; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .result-flash, .result-flash.leaving, .toast { animation-duration: 0.01s; }
+  .result-card, .toast { animation-duration: 0.01s; }
   .eval-fill { transition: none; }
   .player-strip.thinking .turn-dot, .grade-badge.pending { animation: none; }
 }

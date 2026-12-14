@@ -13,7 +13,7 @@ import { createActionLinks } from '../ui/action-links.js';
 import { gradeIcon } from '../ui/grade-icons.js';
 import { icon, iconButton } from '../ui/icons.js';
 import { showToast } from '../ui/toast.js';
-import { flashResult } from '../ui/result-overlay.js';
+import { openResultCard } from '../ui/result-card.js';
 import { choosePromotion } from '../ui/promotion-dialog.js';
 import { confirmDialog, askDialog } from '../ui/dialog.js';
 import { stripPortrait } from '../ui/portrait.js';
@@ -543,9 +543,17 @@ function mountGame(container, initialRecord) {
     if (ended && !wasFinished) {
       bot?.cancel();
       const left = isOnline && online.opponentLeft(session.id);
-      clearFlash = flashResult($('[data-board-wrap]'), {
+      clearFlash?.();
+      clearFlash = openResultCard(root, {
         title: left ? '상대가 나갔습니다' : endTitle(),
-        subtitle: left ? '기권승하였습니다' : session.termination ? TERMINATION_LABEL[session.termination] : '',
+        subtitle: left
+          ? '기권승하였습니다'
+          : [session.termination ? TERMINATION_LABEL[session.termination] : null, session.history.length ? `${Math.ceil(session.history.length / 2)}수` : null]
+              .filter(Boolean)
+              .join(' · '),
+        result: session.result,
+        onReview: () => navigate(`#/review/${session.id}/game`),
+        onAgain: newGame,
       });
     } else if (!ended && wasFinished) {
       clearFlash?.(); // 무르기로 게임이 다시 열리면 바로 지운다
