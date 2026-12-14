@@ -21,6 +21,7 @@ const PIECES = [
   { name: 'knight', node: 'Knight_B1', extra: 1 },
   { name: 'bishop', node: 'Bishop_B1', extra: 1 },
   { name: 'rook', node: 'Castle_B1', extra: 1 },
+  { name: 'king', node: 'King_B', extra: 1 },
 ];
 const KNIGHT_HEIGHT = 1.8;
 
@@ -105,7 +106,7 @@ async function main() {
     const i = gltf.nodes.findIndex((n) => n.name === spec.node);
     if (i < 0) throw new Error(`노드 없음: ${spec.node}`);
     const p = { ...spec, positions: [], normals: [], indices: [] };
-    collect(gltf, bin, i, identity(), p); // 네 노드 모두 씬 루트라 조상 변환이 없다
+    collect(gltf, bin, i, identity(), p); // 모든 노드가 씬 루트라 조상 변환이 없다
     p.height = groundAtBase(p);
     return p;
   });
