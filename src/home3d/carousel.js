@@ -1,0 +1,46 @@
+// 3D 홈 회전판 계산. DOM·three 없이 숫자만 다룬다.
+export const PIECE_COUNT = 4;
+
+const CENTER_SCALE = 1.15; // 가운데 기물 배율
+const SIDE_SHRINK = 0.5; // 옆 기물은 가운데의 절반
+const SPACING = 1.75; // 기물 사이 간격
+const FAR_TIGHTEN = 0.6; // 한 칸 넘게 떨어지면 간격을 좁힘
+const BACK = 1.6; // 옆 기물이 뒤로 물러나는 거리
+const BLUR_MAX = 1.6; // 옆 기물 흐림(px)
+const RUBBER = 0.3; // 양 끝을 넘을 때 버티는 정도
+const FLICK = 0.6; // 손을 뗄 때 속도(px/ms)를 칸으로 바꾸는 비율
+const EASE_BASE = 0.0008; // 1초에 남는 거리 비율
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+/** offset(소수 칸 위치)에 대한 index번 기물의 배치. */
+export function layoutPiece(index, offset) {
+  const d = index - offset;
+  const ad = Math.min(Math.abs(d), 1);
+  const k = ad * ad * (3 - 2 * ad);
+  return {
+    scale: (1 - SIDE_SHRINK * k) * CENTER_SCALE,
+    x: Math.sign(d) * (ad * SPACING + Math.max(Math.abs(d) - 1, 0) * SPACING * FAR_TIGHTEN),
+    z: -k * BACK,
+    blur: k * BLUR_MAX,
+    near: Math.max(0, 1 - Math.abs(d) * 2),
+  };
+}
+
+/** 양 끝을 넘은 만큼을 줄여 고무줄처럼 버티게 한다. */
+export function rubberBand(offset, count = PIECE_COUNT) {
+  const last = count - 1;
+  if (offset < 0) return offset * RUBBER;
+  if (offset > last) return last + (offset - last) * RUBBER;
+  return offset;
+}
+
+/** 손을 뗄 때 멈출 칸. velocity는 px/ms, 오른쪽으로 끌면 양수. 최대 한 칸만 더 간다. */
+export function settleIndex(offset, velocity, count = PIECE_COUNT) {
+  return Math.round(clamp(offset - clamp(velocity * FLICK, -1, 1), 0, count - 1));
+}
+
+/** 튕김 없이 무겁게 감속하는 보간. dt는 초. */
+export function approach(current, target, dt) {
+  return current + (target - current) * (1 - EASE_BASE ** dt);
+}
