@@ -1,5 +1,5 @@
 import { navigate } from '../router.js';
-import { botPortrait, coachPortrait } from '../ui/portrait.js';
+import { coachPortrait } from '../ui/portrait.js';
 import { coachFor } from '../coach/coaches.js';
 import { getPref, setPref } from '../prefs.js';
 import { startGame } from '../game-start.js';
@@ -7,10 +7,13 @@ import { BOT_LEVELS } from '../bot/levels.js';
 
 const LEVEL_NAMES = { 400: '입문', 800: '초급', 1200: '중급', 1600: '중상급', 2000: '고급', 2400: '마스터' };
 const TITLE = { bot: '봇과 플레이', coach: '코치와 플레이' };
+const KICKER = { bot: 'BOT', coach: 'COACH' };
+// 홈 회전판과 같은 기물·바라보는 방향
+const STAGE = { bot: { pieces: ['knight'], face: Math.PI + 0.45 }, coach: { pieces: ['bishop'], face: 0.4 } };
 const COLOR_CHOICES = [
-  ['white', '백', '<span class="cg-wrap"><piece class="king white"></piece></span>'],
-  ['random', '랜덤', '<span class="rand">?</span>'],
-  ['black', '흑', '<span class="cg-wrap"><piece class="king black"></piece></span>'],
+  ['white', '백'],
+  ['black', '흑'],
+  ['random', '무작위'],
 ];
 
 export function mount(container, { mode }) {
@@ -20,9 +23,11 @@ export function mount(container, { mode }) {
     return;
   }
   const root = document.createElement('main');
-  root.className = 'setup';
+  root.className = `setup setup-${mode}`;
   root.innerHTML = `
+    <div class="setup-stage" data-stage aria-hidden="true"></div>
     <div class="setup-inner">
+      <div class="setup-kicker">${KICKER[mode]}</div>
       <h1>${TITLE[mode]}</h1>
       <section>
         <h2 class="setup-label" id="setup-color">내 색</h2>
@@ -32,7 +37,7 @@ export function mount(container, { mode }) {
         <h2 class="setup-label" id="setup-level">${mode === 'coach' ? '코치' : '봇 레이팅'}</h2>
         <div class="option-row levels" role="radiogroup" aria-labelledby="setup-level" data-levels></div>
       </section>
-      <button type="button" class="setup-start" data-start>시작</button>
+      <button type="button" class="btn btn-primary btn-wide" data-start>시작</button>
     </div>`;
   container.append(root);
 
@@ -42,7 +47,7 @@ export function mount(container, { mode }) {
 
   radioGroup(
     root.querySelector('[data-colors]'),
-    COLOR_CHOICES.map(([value, label, html]) => ({ value, label, html })),
+    COLOR_CHOICES.map(([value, label]) => ({ value, label, html: label })),
     color,
     (v) => {
       color = v;
@@ -70,6 +75,18 @@ export function mount(container, { mode }) {
       btn.disabled = false;
     }
   });
+
+  // 3D 기물: 안 되거나 못 불러오면 자리만 비워 둔다
+  let stage = null;
+  let left = false;
+  import('../home3d/single.js')
+    .then(({ mountPiece }) => mountPiece(root.querySelector('[data-stage]'), STAGE[mode]))
+    .then((s) => (left ? s.destroy() : (stage = s)))
+    .catch(() => {});
+  return () => {
+    left = true;
+    stage?.destroy();
+  };
 }
 
 /** 레벨 선택지: 봇은 기물 초상화와 레이팅, 코치는 모노그램 초상화와 이름 */
@@ -85,7 +102,7 @@ function levelOption(mode, elo) {
   return {
     value: elo,
     label: `${elo} ${LEVEL_NAMES[elo]}`,
-    html: `${botPortrait(elo)}<strong>${elo}</strong><small>${LEVEL_NAMES[elo]}</small>`,
+    html: `<strong>${elo}</strong><small>${LEVEL_NAMES[elo]}</small>`,
   };
 }
 
