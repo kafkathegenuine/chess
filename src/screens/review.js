@@ -14,8 +14,10 @@ import { createBoardView } from '../ui/board-view.js';
 import { createMoveList } from '../ui/move-list.js';
 import { createEvalBar } from '../ui/eval-bar.js';
 import { createPlayerStrip } from '../ui/player-strip.js';
-import { createMenu } from '../ui/menu.js';
-import { icon, iconButton } from '../ui/icons.js';
+import { createActionLinks } from '../ui/action-links.js';
+import { createEvalGraph } from '../ui/eval-graph.js';
+import { gradeIcon } from '../ui/grade-icons.js';
+import { iconButton } from '../ui/icons.js';
 import { downloadText } from '../ui/download.js';
 import { confirmDialog } from '../ui/dialog.js';
 import { stripPortrait } from '../ui/portrait.js';
@@ -70,7 +72,6 @@ function mountReview(container, initialRecord, { fromGame }) {
   const root = document.createElement('main');
   root.className = 'play review';
   root.innerHTML = `
-    ${fromGame ? `<a class="icon-btn top-back" href="${backHref}" title="게임으로" aria-label="게임으로">${icon('back')}</a>` : ''}
     <div class="table" data-table>
       <div class="strip-top" data-strip-top></div>
       <div data-eval></div>
@@ -81,15 +82,20 @@ function mountReview(container, initialRecord, { fromGame }) {
       <div class="game-result">
         <strong data-result-title></strong>
         <span data-result-sub></span>
-        <span class="opening" data-opening hidden></span>
       </div>
       <div class="analysis" data-analysis></div>
+      <div data-graph></div>
       <div class="coach-card" data-card hidden>
-        <div class="coach-head"><span class="grade-badge" data-grade></span><span class="coach-move" data-card-move></span></div>
+        <div class="coach-head"><span class="grade-label" data-grade></span><span class="coach-move" data-card-move></span></div>
         <p class="coach-text" data-card-text></p>
       </div>
+      <div class="side-cap">기보</div>
       <div data-moves></div>
+      <div class="move-nav">
+        ${iconButton('first', '처음 (Home)', 'data-nav="first"')}${iconButton('prev', '이전 수 (←)', 'data-nav="prev"')}${iconButton('next', '다음 수 (→)', 'data-nav="next"')}${iconButton('last', '마지막 (End)', 'data-nav="last"')}${iconButton('flip', '보드 뒤집기 (F)', 'data-flip')}
+      </div>
       ${record.chat?.length ? '<section class="chat chat-readonly" aria-label="대국 채팅 기록"><ol class="chat-log" data-chat-log></ol></section>' : ''}
+      <div data-links></div>
     </aside>`;
   container.append(root);
 
@@ -108,13 +114,14 @@ function mountReview(container, initialRecord, { fromGame }) {
   }
   const outcome = myOutcome(record);
   $('[data-result-title]').textContent = outcome ?? resultTitle(record);
-  const term = record.termination ? `${TERMINATION_LABEL[record.termination]}, ` : '';
-  $('[data-result-sub]').textContent = `${term}${formatDateTime(record.createdAt)}`;
   const opening = record.startFen ? null : openingName(fens);
-  if (opening) {
-    $('[data-opening]').textContent = opening;
-    $('[data-opening]').hidden = false;
-  }
+  $('[data-result-sub]').textContent = [
+    record.termination ? TERMINATION_LABEL[record.termination] : null,
+    formatDateTime(record.createdAt),
+    opening,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   const board = createBoardView($('[data-board]'), { onMove: () => {} });
   const moveList = createMoveList($('[data-moves]'));
@@ -123,16 +130,10 @@ function mountReview(container, initialRecord, { fromGame }) {
   const stripBottom = createPlayerStrip($('[data-strip-bottom]'));
   let liveEval = null;
 
-  stripBottom.end.innerHTML =
-    iconButton('first', '처음 (Home)', 'data-nav="first"') +
-    iconButton('prev', '이전 수 (←)', 'data-nav="prev"') +
-    iconButton('next', '다음 수 (→)', 'data-nav="next"') +
-    iconButton('last', '마지막 (End)', 'data-nav="last"');
-  const menu = createMenu(stripBottom.end, () => [
-    { label: '보드 뒤집기', icon: 'flip', onSelect: flip },
+  const graph = createEvalGraph($('[data-graph]'), { onSelect: (p) => go(p) });
+  const links = createActionLinks($('[data-links]'), () => [
     {
       label: '형세 보기',
-      icon: 'eval',
       checked: showEval,
       onSelect: (on) => {
         showEval = on;
@@ -141,8 +142,7 @@ function mountReview(container, initialRecord, { fromGame }) {
       },
     },
     {
-      label: '최선의 수 화살표',
-      icon: 'bulb',
+      label: '최선 수 보기',
       checked: showBest,
       onSelect: (on) => {
         showBest = on;
@@ -150,10 +150,9 @@ function mountReview(container, initialRecord, { fromGame }) {
         renderArrow();
       },
     },
-    { label: 'PGN 내보내기', icon: 'download', onSelect: exportGame },
-    { separator: true },
-    fromGame && { label: '게임으로 돌아가기', icon: 'exit', onSelect: () => navigate(backHref) },
-    { label: '이 게임 삭제', icon: 'trash', onSelect: removeGame },
+    { label: 'PGN 내보내기', onSelect: exportGame },
+    fromGame && { label: '게임으로 돌아가기', onSelect: () => navigate(backHref) },
+    { label: '삭제', onSelect: removeGame },
   ]);
 
   function renderStrips() {
@@ -204,7 +203,7 @@ function mountReview(container, initialRecord, { fromGame }) {
     if (analyzer) {
       const pct = progress ? Math.floor((progress.done / progress.total) * 100) : 0;
       box.innerHTML = `
-        <div class="analysis-progress"><span>분석 중 ${pct}%</span><button type="button" class="btn" data-stop>멈추기</button></div>
+        <div class="analysis-progress"><span>분석 중 ${pct}%</span><button type="button" class="link" data-stop>멈추기</button></div>
         <div class="progress"><div style="width:${pct}%"></div></div>`;
       box.querySelector('[data-stop]').addEventListener('click', stopAnalysis);
       return;
@@ -212,8 +211,8 @@ function mountReview(container, initialRecord, { fromGame }) {
     if (a.state === 'complete' && a.accuracy) {
       box.innerHTML = `
         <div class="accuracy">
-          <div><span class="accuracy-value">${a.accuracy.white ?? '-'}</span><span class="muted">백 정확도</span></div>
-          <div><span class="accuracy-value">${a.accuracy.black ?? '-'}</span><span class="muted">흑 정확도</span></div>
+          <div><span class="accuracy-value">${a.accuracy.white ?? '-'}</span><span class="accuracy-cap">백 정확도</span></div>
+          <div><span class="accuracy-value">${a.accuracy.black ?? '-'}</span><span class="accuracy-cap">흑 정확도</span></div>
         </div>`;
       return;
     }
@@ -234,8 +233,7 @@ function mountReview(container, initialRecord, { fromGame }) {
     card.hidden = !fb?.grade;
     if (card.hidden) return;
     const badge = $('[data-grade]');
-    badge.className = `grade-badge grade-${fb.grade}`;
-    badge.textContent = GRADE_LABEL[fb.grade];
+    badge.innerHTML = `${gradeIcon(fb.grade)}<span>${GRADE_LABEL[fb.grade]}</span>`;
     const m = history[ply - 1];
     $('[data-card-move]').textContent = `${Math.floor((ply - 1) / 2) + 1}${m.color === 'white' ? '.' : '...'} ${m.san}`;
     $('[data-card-text]').textContent = fb.text;
@@ -291,6 +289,8 @@ function mountReview(container, initialRecord, { fromGame }) {
     board.sync({ ...pos, status: 'finished' }, { interactive: false });
     moveList.render(history, { current: ply, onSelect: go, grades: record.grades });
     renderStrips();
+    graph.render(record.evals ?? [], { current: ply, grades: record.grades ?? [] });
+    links.update();
     $('[data-nav="first"]').disabled = $('[data-nav="prev"]').disabled = ply === 0;
     $('[data-nav="last"]').disabled = $('[data-nav="next"]').disabled = ply === last;
     updateEval();
@@ -330,9 +330,10 @@ function mountReview(container, initialRecord, { fromGame }) {
 
   const NAV = { first: () => go(0), prev: () => go(ply - 1), next: () => go(ply + 1), last: () => go(last) };
   root.querySelectorAll('[data-nav]').forEach((b) => b.addEventListener('click', NAV[b.dataset.nav]));
+  $('[data-flip]').addEventListener('click', flip);
 
   const onKey = (e) => {
-    if (isTyping(e) || document.querySelector('.modal-overlay') || menu.isOpen) return;
+    if (isTyping(e) || document.querySelector('.modal-overlay')) return;
     const keys = { ArrowLeft: NAV.prev, ArrowRight: NAV.next, Home: NAV.first, End: NAV.last, f: flip };
     if (keys[e.key]) {
       e.preventDefault();
@@ -350,7 +351,6 @@ function mountReview(container, initialRecord, { fromGame }) {
     analyzer?.stop(); // 채운 데까지는 저장돼 있어 다음에 이어서 분석한다
     analyzer = null;
     liveEval?.stop();
-    menu.destroy();
     document.removeEventListener('keydown', onKey);
     board.destroy();
   };
