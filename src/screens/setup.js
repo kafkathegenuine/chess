@@ -1,6 +1,4 @@
 import { navigate } from '../router.js';
-import { coachPortrait } from '../ui/portrait.js';
-import { coachFor } from '../coach/coaches.js';
 import { getPref, setPref } from '../prefs.js';
 import { startGame } from '../game-start.js';
 import { BOT_LEVELS } from '../bot/levels.js';
@@ -35,7 +33,7 @@ export function mount(container, { mode }) {
         <div class="option-row colors" role="radiogroup" aria-labelledby="setup-color" data-colors></div>
       </section>
       <section>
-        <h2 class="setup-label" id="setup-level">${mode === 'coach' ? '코치' : '봇 레이팅'}</h2>
+        <h2 class="setup-label" id="setup-level">${mode === 'coach' ? '코치 레이팅' : '봇 레이팅'}</h2>
         <div class="option-row levels" role="radiogroup" aria-labelledby="setup-level" data-levels></div>
       </section>
       <button type="button" class="btn btn-primary btn-wide" data-start>시작</button>
@@ -57,7 +55,7 @@ export function mount(container, { mode }) {
   );
   radioGroup(
     root.querySelector('[data-levels]'),
-    BOT_LEVELS.map((l) => levelOption(mode, l.elo)),
+    BOT_LEVELS.map((l) => levelOption(l.elo)),
     elo,
     (v) => {
       elo = v;
@@ -90,16 +88,8 @@ export function mount(container, { mode }) {
   };
 }
 
-/** 레벨 선택지: 봇은 기물 초상화와 레이팅, 코치는 모노그램 초상화와 이름 */
-function levelOption(mode, elo) {
-  if (mode === 'coach') {
-    const name = coachFor(elo).name;
-    return {
-      value: elo,
-      label: `${name} 코치 ${elo} ${LEVEL_NAMES[elo]}`,
-      html: `${coachPortrait(elo)}<strong class="option-name">${name}</strong><small>${elo} · ${LEVEL_NAMES[elo]}</small>`,
-    };
-  }
+/** 레벨 선택지: 레이팅과 수준 이름(코치는 한 명이라 레이팅만 고른다) */
+function levelOption(elo) {
   return {
     value: elo,
     label: `${elo} ${LEVEL_NAMES[elo]}`,
