@@ -36,7 +36,6 @@ export function mount(container) {
     <nav class="home-fallback" data-fallback aria-label="새 게임" hidden></nav>
     <div class="home-dock glass">
       <a class="dock-btn home-me" href="#/profile" data-me></a>
-      <span class="dock-sep" aria-hidden="true"></span>
       <div data-lobby></div>
     </div>`;
   container.append(root);
