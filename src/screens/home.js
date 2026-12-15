@@ -165,7 +165,7 @@ export function mount(container) {
   const tick = setInterval(() => seekingSince() && renderLabel(), 1000);
   const offOnline = onOnlineChange(renderLabel);
   const offPeople = onPeopleChange(() => renderLabel());
-  const offLobby = mountLobby($('[data-lobby]'));
+  const offLobby = mountLobby($('[data-lobby]'), { popHost: root });
 
   // ----- 프로필 아이콘: 손님이면 사람 모양, 로그인했으면 내 사진 -----
   const meLink = $('[data-me]');

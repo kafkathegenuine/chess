@@ -17,6 +17,7 @@ const PATHS = {
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   download: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>',
   upload: '<path d="M12 15V4M7 9l5-5 5 5"/><path d="M5 20h14"/>',
+  arrowUp: '<path d="M12 19V5M6 11l6-6 6 6"/>',
   eval: '<rect x="9" y="3" width="6" height="18" rx="2"/><path d="M9 13h6"/>',
   bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z"/>',
   play: '<path d="M8 5.5v13l10.5-6.5z"/>',
