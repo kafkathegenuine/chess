@@ -307,7 +307,7 @@ button { font: inherit; color: inherit; }
 .room-text small, .room-seat-color { font-size: 12px; color: var(--soft); }
 .room-empty { padding: 14px 4px; font-size: 14px; line-height: 1.5; color: var(--soft); }
 .room-join { flex: none; }
-.room-seat-empty { width: var(--pt); height: var(--pt); border-radius: 50%; border: 1px dashed #c8c8c6; box-sizing: border-box; }
+.room-seat-empty { width: var(--pt); height: var(--pt); border-radius: max(3px, calc(var(--pt) * 0.1)); border: 1px dashed #c8c8c6; box-sizing: border-box; }
 .room-note { margin: 0; font-size: 15px; }
 .room-leave { display: block; margin: 14px auto 0; }
 /* 방 목록 위: 다른 화면에 갔다 와도 열려 있는 내 방 */
@@ -633,7 +633,7 @@ button.move:hover:not(.current) { color: var(--text); background: #f5f5f4; }
 .logo img { height: 22px; width: auto; filter: brightness(0); opacity: 0.85; display: block; }
 .caption { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; color: var(--caption); text-decoration: none; transition: color 0.2s; }
 .caption:hover { color: #000; }
-.topbar-me { display: block; padding: 0; border: 0; background: none; border-radius: 50%; --pt: 28px; }
+.topbar-me { display: block; padding: 0; border: 0; background: none; border-radius: 4px; --pt: 28px; }
 .topbar-me .portrait { display: grid; }
 
 /* ---------- 초상화 ---------- */
@@ -645,7 +645,7 @@ button.move:hover:not(.current) { color: var(--text); background: #f5f5f4; }
   display: inline-grid;
   place-items: center;
   overflow: hidden;
-  border-radius: 50%;
+  border-radius: max(3px, calc(var(--pt, 28px) * 0.1)); /* 모든 프로필은 모서리를 살짝 둥글린 정사각형 */
   background: var(--surface-hover);
   box-sizing: border-box;
 }
@@ -661,9 +661,8 @@ button.move:hover:not(.current) { color: var(--text); background: #f5f5f4; }
   background-repeat: no-repeat;
   will-change: auto;
 }
-.portrait-bot { border-radius: 22%; }
 .portrait-bot img { width: 100%; height: 100%; display: block; }
-.portrait-coach { border-radius: max(3px, calc(var(--pt, 28px) * 0.1)); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06); }
+.portrait-coach { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06); }
 .portrait-coach img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .portrait-local { background: #d9d2c5; }
 .portrait-local piece:first-child { inset: 14% 30% 14% 0 !important; }
@@ -758,7 +757,7 @@ button.set-row { width: 100%; border-width: 0 0 1px; background: none; color: va
 .profile-modal { width: min(420px, 92vw); }
 .profile-preview { display: flex; justify-content: center; margin: 8px 0 16px; --pt: 88px; }
 .avatar-choices { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
-.avatar-choice { padding: 3px; border: 0; border-radius: 50%; background: none; cursor: pointer; --pt: 36px; display: grid; place-items: center; }
+.avatar-choice { padding: 3px; border: 0; border-radius: 7px; background: none; cursor: pointer; --pt: 36px; display: grid; place-items: center; }
 .avatar-choice[aria-checked='true'] { box-shadow: inset 0 0 0 2px var(--text); }
 .avatar-choice.upload { width: 44px; height: 44px; background: var(--surface-hover); color: var(--soft); }
 .avatar-choice.upload:hover { color: var(--text); }
