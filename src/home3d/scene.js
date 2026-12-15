@@ -346,14 +346,16 @@ export async function mountCarousel(host, { index = 1, onChange = () => {}, onAc
       raf = requestAnimationFrame(frame);
     }
 
-    // 기물마다 받침 앞 바닥(그림자 앞 가장자리)의 화면 위치. 이름표를 거기에 붙인다
+    // 이름표 자리: 가로는 받침 가운데, 세로는 받침 앞 바닥(그림자 앞 가장자리).
+    // 가로까지 앞 가장자리로 잡으면 원근 때문에 옆 기물의 이름이 바깥으로 밀려 보인다
     const spotList = pieces.map(() => ({ x: 0, y: 0, scale: 1, blur: 0, opacity: 1 }));
     const ground = new Vector3();
     function spots() {
       pieces.forEach((p, i) => {
-        ground.set(p.position.x, 0, p.position.z + 0.95 * p.scale.x).project(camera);
         const s = spotList[i];
+        ground.set(p.position.x, 0, p.position.z).project(camera);
         s.x = ((ground.x + 1) / 2) * width;
+        ground.set(p.position.x, 0, p.position.z + 0.95 * p.scale.x).project(camera);
         s.y = ((1 - ground.y) / 2) * height;
         Object.assign(s, p.userData.look);
       });
