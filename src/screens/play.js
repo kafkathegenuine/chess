@@ -115,14 +115,15 @@ function mountGame(container, initialRecord) {
       </div>
       <div class="side-cap">기보</div>
       <div data-moves></div>
-      <div data-tools></div>
+      ${isOnline ? '' : '<div data-tools></div>'}
       ${isOnline ? `<section class="chat" data-chat aria-label="채팅">
         <ol class="chat-log" data-chat-log aria-live="polite"></ol>
         <form class="chat-form" data-chat-form>
           <input type="text" class="chat-input" data-chat-input maxlength="${online.CHAT_MAX}" autocomplete="off" enterkeyhint="send" placeholder="메시지 보내기" aria-label="채팅 메시지" />
           <button type="submit" class="chat-send" data-chat-send aria-label="보내기" title="보내기">${icon('send', 18)}</button>
         </form>
-      </section>` : ''}
+      </section>
+      <div data-tools></div>` : ''}
       <div data-links></div>
     </aside>`;
   container.append(root);
@@ -275,13 +276,22 @@ function mountGame(container, initialRecord) {
     const myTurn = !vsBot || session.turn === myColor;
     if (isOnline) {
       const offered = online.drawOffered(session.id);
+      const asked = online.takebackRequested(session.id);
       return [
+        {
+          id: 'takeback',
+          icon: 'undo',
+          label: asked ? '무르기 요청함' : '무르기 요청',
+          group: 0,
+          disabled: busy || ended || !online.canRequestTakeback(session.id),
+          onSelect: () => online.requestTakeback(),
+        },
         {
           id: 'draw',
           icon: 'handshake',
           label: offered ? '무승부 제안함' : '무승부 제안',
           group: 2,
-          disabled: busy || ended || !online.opponentConnected(session.id) || offered,
+          disabled: busy || ended || !online.canOfferDraw(session.id),
           onSelect: () => online.offerDraw(),
         },
         { id: 'resign', icon: 'flag', label: '기권', group: 2, danger: true, disabled: busy || ended, onSelect: resign },
@@ -461,11 +471,7 @@ function mountGame(container, initialRecord) {
     }
   }
 
-  /**
-   * 사이드바로 다른 화면에 갈 때. 대전 중이면 저장할지 묻는다.
-   * 네: 이미 저장된 그대로 나간다(홈의 이어하기). 아니요: 이 게임을 지우고 나간다.
-   * @returns {Promise<boolean>} 홈으로 갈지
-   */
+  /** 온라인: 상대의 연결이 끊겼을 때 결과 없이 끝낸다 */
   async function abandonOnline() {
     const ok = await confirmDialog({
       title: '대국을 중단할까요?',
@@ -475,6 +481,11 @@ function mountGame(container, initialRecord) {
     if (ok && !online.opponentConnected(session.id)) online.abandon();
   }
 
+  /**
+   * 사이드바로 다른 화면에 갈 때. 대전 중이면 저장할지 묻는다.
+   * 네: 이미 저장된 그대로 나간다(홈의 이어하기). 아니요: 이 게임을 지우고 나간다.
+   * @returns {Promise<boolean>} 홈으로 갈지
+   */
   async function leaveGame() {
     if (session.status === 'finished') return true;
     if (isOnline) return true; // 온라인 대국은 다른 화면에 있어도 계속된다(사이드바의 이어하기)
@@ -490,7 +501,7 @@ function mountGame(container, initialRecord) {
   }
 
   async function newGame() {
-    if (isOnline) return navigate('#/');
+    if (isOnline) return navigate('#/online'); // 다음 판은 방 목록에서
     if (!isLocal) return navigate(`#/setup/${session.mode}`);
     const id = await startGame({ mode: 'local' });
     if (id) navigate(`#/game/${id}`);
@@ -714,14 +725,14 @@ function mountGame(container, initialRecord) {
 
   }
 
-  // 온라인 '나가기': 두는 중이면 기권하고 홈으로
+  // 온라인 '나가기': 두는 중이면 기권하고 방 목록으로
   async function exitOnline() {
     if (session.status === 'ongoing') {
       const ok = await confirmDialog({ title: '대국에서 나갈까요?', message: '나가면 기권패로 기록돼요.', okText: '나가기' });
       if (!ok || disposed) return;
       if (session.status === 'ongoing') online.leave();
     }
-    navigate('#/');
+    navigate('#/online');
   }
 
   // 대국 신청을 수락하며 이 게임(봇·코치·로컬)을 끝냈다: 더 두거나 저장하지 않는다

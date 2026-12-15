@@ -17,7 +17,7 @@ import { createPlayerStrip } from '../ui/player-strip.js';
 import { createActionLinks } from '../ui/action-links.js';
 import { createEvalGraph } from '../ui/eval-graph.js';
 import { gradeIcon } from '../ui/grade-icons.js';
-import { iconButton } from '../ui/icons.js';
+import { createIconBar } from '../ui/icon-bar.js';
 import { downloadText } from '../ui/download.js';
 import { confirmDialog } from '../ui/dialog.js';
 import { stripPortrait } from '../ui/portrait.js';
@@ -91,9 +91,7 @@ function mountReview(container, initialRecord, { fromGame }) {
       </div>
       <div class="side-cap">기보</div>
       <div data-moves></div>
-      <div class="move-nav">
-        ${iconButton('first', '처음 (Home)', 'data-nav="first"')}${iconButton('prev', '이전 수 (←)', 'data-nav="prev"')}${iconButton('next', '다음 수 (→)', 'data-nav="next"')}${iconButton('last', '마지막 (End)', 'data-nav="last"')}${iconButton('flip', '보드 뒤집기 (F)', 'data-flip')}
-      </div>
+      <div data-tools></div>
       ${record.chat?.length ? '<section class="chat chat-readonly" aria-label="대국 채팅 기록"><ol class="chat-log" data-chat-log></ol></section>' : ''}
       <div data-links></div>
     </aside>`;
@@ -284,6 +282,7 @@ function mountReview(container, initialRecord, { fromGame }) {
     render();
   }
 
+  let tools = null; // 아래 수 옮기기 버튼 줄(NAV를 만든 뒤에 만든다)
   function render() {
     const pos = positions[ply];
     board.sync({ ...pos, status: 'finished' }, { interactive: false });
@@ -291,8 +290,7 @@ function mountReview(container, initialRecord, { fromGame }) {
     renderStrips();
     graph.render(record.evals ?? [], { current: ply, grades: record.grades ?? [] });
     links.update();
-    $('[data-nav="first"]').disabled = $('[data-nav="prev"]').disabled = ply === 0;
-    $('[data-nav="last"]').disabled = $('[data-nav="next"]').disabled = ply === last;
+    tools?.update();
     updateEval();
     renderAnalysis();
     renderCard();
@@ -329,8 +327,14 @@ function mountReview(container, initialRecord, { fromGame }) {
   }
 
   const NAV = { first: () => go(0), prev: () => go(ply - 1), next: () => go(ply + 1), last: () => go(last) };
-  root.querySelectorAll('[data-nav]').forEach((b) => b.addEventListener('click', NAV[b.dataset.nav]));
-  $('[data-flip]').addEventListener('click', flip);
+  // 기보 아래 유리 버튼 줄(대국 화면과 같은 모양): 수 옮기기 | 보드 뒤집기
+  tools = createIconBar($('[data-tools]'), () => [
+    { id: 'first', icon: 'first', label: '처음', key: 'Home', group: 0, disabled: ply === 0, onSelect: NAV.first },
+    { id: 'prev', icon: 'prev', label: '이전 수', key: '←', group: 0, disabled: ply === 0, onSelect: NAV.prev },
+    { id: 'next', icon: 'next', label: '다음 수', key: '→', group: 0, disabled: ply === last, onSelect: NAV.next },
+    { id: 'last', icon: 'last', label: '마지막', key: 'End', group: 0, disabled: ply === last, onSelect: NAV.last },
+    { id: 'flip', icon: 'flip', label: '보드 뒤집기', key: 'F', group: 1, onSelect: flip },
+  ]);
 
   const onKey = (e) => {
     if (isTyping(e) || document.querySelector('.modal-overlay')) return;

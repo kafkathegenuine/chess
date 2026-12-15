@@ -50,12 +50,44 @@ function mountList(inner) {
     <div class="setup-kicker">ONLINE</div>
     <h1>온라인 대국</h1>
     <button type="button" class="btn btn-primary btn-wide" data-create>방 만들기</button>
+    <div data-mine></div>
     <section class="room-list-section">
       <h2 class="setup-label">열린 방</h2>
       <ul class="room-list" data-rooms></ul>
     </section>`;
   const create = inner.querySelector('[data-create]');
   const ul = inner.querySelector('[data-rooms]');
+  const mineBox = inner.querySelector('[data-mine]');
+
+  /** 열어 둔 내 방(다른 화면에 갔다 왔을 때): 돌아가기·나가기 */
+  function renderMine(r) {
+    mineBox.replaceChildren();
+    create.hidden = Boolean(r);
+    if (!r) return;
+    const box = document.createElement('div');
+    box.className = 'room-mine';
+    const host = r.role === 'host';
+    box.insertAdjacentHTML('beforeend', avatarPortrait(r.host.avatar));
+    const text = document.createElement('div');
+    text.className = 'room-text';
+    const title = document.createElement('strong');
+    title.textContent = r.title;
+    const sub = document.createElement('small');
+    sub.textContent = host ? (r.guest ? `${r.guest.nickname}님이 들어와 있어요` : '상대를 기다리는 중') : '참여 중인 방';
+    text.append(title, sub);
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'btn btn-small btn-primary';
+    back.textContent = '방으로';
+    back.addEventListener('click', () => navigate(`#/online/${r.id}`));
+    const leave = document.createElement('button');
+    leave.type = 'button';
+    leave.className = 'caption room-mine-leave';
+    leave.textContent = host ? '닫기' : '나가기';
+    leave.addEventListener('click', () => leaveRoom());
+    box.append(text, leave, back);
+    mineBox.append(box);
+  }
   create.addEventListener('click', async () => {
     create.disabled = true;
     try {
@@ -67,9 +99,11 @@ function mountList(inner) {
 
   function render() {
     const status = getStatus();
+    const mine = getRoom();
+    renderMine(mine);
     create.disabled = status !== 'ready';
     ul.replaceChildren();
-    const rooms = listRooms();
+    const rooms = listRooms().filter((r) => r.id !== mine?.id); // 내가 들어가 있는 방은 위에
     if (status !== 'ready' || !rooms.length) {
       const li = document.createElement('li');
       li.className = 'room-empty';
@@ -78,7 +112,9 @@ function mountList(inner) {
           ? '연결하지 못했어요. 새로고침해 보세요.'
           : status !== 'ready'
             ? '연결하는 중…'
-            : '열린 방이 없어요. 방을 만들어 상대를 기다려 보세요.';
+            : mine
+              ? '다른 열린 방이 없어요.'
+              : '열린 방이 없어요. 방을 만들어 상대를 기다려 보세요.';
       ul.append(li);
       return;
     }
@@ -194,10 +230,9 @@ function mountRoom(inner, roomId) {
   const offRoom = onRoomChange(render);
   const offPeople = onPeopleChange(() => render(getRoom()));
 
+  // 화면을 떠나도 방은 열어 둔다(방 목록 위에 '방으로', 알림에 '방으로')
   return () => {
     offRoom();
     offPeople();
-    // 시작하지 않고 화면을 떠나면 방에서 나간다
-    if (getRoom()?.id === roomId) leaveRoom();
   };
 }

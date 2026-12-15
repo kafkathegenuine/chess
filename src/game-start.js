@@ -62,5 +62,6 @@ export async function createGame(opts) {
  */
 export async function startGame(opts) {
   if (!(await closeOngoingGame())) return null;
+  window.dispatchEvent(new Event('game-starting')); // 열어 둔 온라인 방에서 나간다(rooms.js)
   return createGame(opts);
 }

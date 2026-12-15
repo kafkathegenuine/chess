@@ -6,7 +6,7 @@ import { openModal, button } from '../ui/dialog.js';
 import { showToast } from '../ui/toast.js';
 import { avatarPortrait } from '../ui/portrait.js';
 import { onMessage, sendTo, setBusy, isOnline } from './lobby.js';
-import { compareMoves, parseLan, cleanChat, CHAT_MAX } from './sync.js';
+import { planSync, parseLan, cleanChat, takebackPlies, validTakeback, CHAT_MAX } from './sync.js';
 
 /**
  * 온라인 대국. 진행 중인 온라인 게임 하나(current)를 화면과 상관없이 여기서 들고 있는다.
@@ -17,13 +17,14 @@ import { compareMoves, parseLan, cleanChat, CHAT_MAX } from './sync.js';
  *  move {gameId, ply, lan}       한 수. ply는 이 수의 순번(0부터)
  *  end {gameId, termination, result}   기권·중단
  *  draw {gameId} / draw-re {gameId, accept}   무승부 제안과 답
+ *  tb {gameId, len, plies} / tb-re {gameId, len, accept}   무르기 요청과 답. len은 요청할 때의 수 개수, plies는 되돌릴 수(1~2)
  *  sync {gameId, moves, end, reply}    다시 만났을 때 서로의 수 목록을 맞춘다
  *  chat {gameId, text}           대국 중 채팅(끝난 뒤에도 다음 게임 전까지 가능)
  */
 export { CHAT_MAX };
 const CHAT_KEEP = 300; // 게임마다 남기는 메시지 수
 
-let current = null; // { session, record, opponent, saveChain, known, remote, discarded, drawOut, drawIn, chat, off }
+let current = null; // adopt()가 만드는 진행 중 온라인 게임 상태(필드 설명은 adopt 안에)
 const listeners = new Set();
 
 
@@ -48,6 +49,7 @@ function oppName(c = current) {
 // ----- 현재 게임 -----
 
 function release() {
+  if (current?.chatSave) persist(current); // 미뤄 둔 채팅 저장을 마친다
   current?.off();
   current = null;
 }
@@ -66,7 +68,17 @@ function adopt(record) {
     discarded: false,
     drawOut: false, // 내가 무승부를 제안하고 답을 기다리는 중
     drawIn: null, // 상대의 무승부 제안 창 { close }
+    tbOut: null, // 내가 보낸 무르기 요청 { len, plies }
+    tbIn: null, // 상대의 무르기 요청 창 { close }
+    // 거절은 그 국면에서만 유효하다: 다음 수가 나올 때까지 같은 제안·요청을 다시 보내지 않고, 와도 묻지 않고 거절한다
+    // (거절당하자마자 다시 보내 상대 화면에 창을 계속 띄우지 못하게). 값은 거절된 때의 수 개수
+    drawDeniedAt: -1, // 내 무승부 제안이 거절됨
+    tbDeniedAt: -1, // 내 무르기 요청이 거절됨
+    drawDeclinedAt: -1, // 내가 상대의 무승부 제안을 거절함
+    tbDeclinedAt: -1, // 내가 상대의 무르기 요청을 거절함
     chat: Array.isArray(record.chat) ? record.chat : [],
+    chatSave: null, // 미뤄 둔 채팅 저장 타이머
+    tb: Number.isInteger(record.takebacks) ? record.takebacks : 0, // 이 대국에서 무르기를 한 횟수
     off: null,
   };
   current.off = session.on(onSessionChange);
@@ -83,7 +95,7 @@ function onSessionChange(session) {
   if (h.length === c.known + 1 && !c.remote && h[h.length - 1].color === session.myColor) {
     sendTo(c.opponent.userId, 'move', { gameId: session.id, ply: h.length - 1, lan: h[h.length - 1].lan });
   }
-  // 수가 바뀌면 걸려 있던 무승부 제안은 없던 일이 된다
+  // 수가 바뀌면 걸려 있던 무승부 제안·무르기 요청은 없던 일이 된다
   if (h.length !== c.known) clearDraws(c);
   c.known = h.length;
   if (session.status === 'finished') {
@@ -94,16 +106,23 @@ function onSessionChange(session) {
   notify();
 }
 
+/** 걸려 있는 무승부 제안·무르기 요청을 모두 거둔다(수가 바뀌었거나 상대가 나갔을 때) */
 function clearDraws(c) {
   c.drawOut = false;
+  c.tbOut = null;
   const d = c.drawIn;
+  const t = c.tbIn;
   c.drawIn = null;
+  c.tbIn = null;
   d?.close('withdrawn');
+  t?.close('withdrawn');
 }
 
 function persist(c) {
+  clearTimeout(c.chatSave); // 채팅도 함께 저장된다
+  c.chatSave = null;
   if (c.discarded) return;
-  c.record = { ...recordFromSession(c.session, c.record), chat: c.chat };
+  c.record = { ...recordFromSession(c.session, c.record), chat: c.chat, takebacks: c.tb };
   const snapshot = c.record;
   c.saveChain = c.saveChain
     // 한 수도 없이 끝난 게임(신청 직후 취소 등)은 남기지 않는다
@@ -143,6 +162,14 @@ export function drawOffered(id) {
   return current?.session.id === id && current.drawOut;
 }
 
+/** 지금 무승부를 제안할 수 있는지(진행 중, 상대 접속, 기다리는 중 아님, 이 국면에서 거절당하지 않음) */
+export function canOfferDraw(id) {
+  const c = current;
+  return Boolean(
+    c && c.session.id === id && c.session.status === 'ongoing' && !c.drawOut && isOnline(c.opponent?.userId) && c.drawDeniedAt !== c.session.history.length,
+  );
+}
+
 function sendEnd(c, extra = {}) {
   const s = c.session;
   sendTo(c.opponent?.userId, 'end', { gameId: s.id, termination: s.termination, result: s.result, ...extra });
@@ -179,10 +206,92 @@ export function abandon() {
 
 export function offerDraw() {
   const c = current;
-  if (!c || c.session.status !== 'ongoing' || c.drawOut) return;
+  if (!c || !canOfferDraw(c.session.id)) return;
   c.drawOut = true;
   sendTo(c.opponent.userId, 'draw', { gameId: c.session.id });
   showToast(`${oppName(c)}님에게 무승부를 제안했어요.`);
+  notify();
+}
+
+// ----- 무르기 요청 -----
+// 내 마지막 수까지 되돌린다. 상대가 이미 응수했으면 그 수와 함께 두 수. 상대가 수락해야 둘 다 되돌린다.
+
+const myTakebackPlies = (s) => takebackPlies(s.history, s.myColor);
+
+/** 지금 무르기를 요청할 수 있는지(진행 중, 상대 접속, 내가 둔 수가 있고, 요청을 기다리는 중이 아님) */
+export function canRequestTakeback(id) {
+  const c = current;
+  return Boolean(
+    c &&
+      c.session.id === id &&
+      c.session.status === 'ongoing' &&
+      !c.tbOut &&
+      isOnline(c.opponent?.userId) &&
+      myTakebackPlies(c.session) > 0 &&
+      c.tbDeniedAt !== c.session.history.length,
+  );
+}
+
+export function takebackRequested(id) {
+  return current?.session.id === id && Boolean(current.tbOut);
+}
+
+export function requestTakeback() {
+  const c = current;
+  if (!c || !canRequestTakeback(c.session.id)) return;
+  const len = c.session.history.length;
+  const plies = myTakebackPlies(c.session);
+  c.tbOut = { len, plies };
+  sendTo(c.opponent.userId, 'tb', { gameId: c.session.id, len, plies });
+  showToast(`${oppName(c)}님에게 무르기를 요청했어요.`);
+  notify();
+}
+
+async function onTakeback(data, from) {
+  if (!mine(data, from)) return;
+  const c = current;
+  const s = c.session;
+  const len = s.history.length;
+  // 요청한 사람과 같은 국면이고, 되돌릴 첫 수가 그 사람의 수여야 한다
+  if (s.status !== 'ongoing' || c.tbIn || c.tbDeclinedAt === len || !validTakeback(s.history, s.myColor, data)) {
+    sendTo(from, 'tb-re', { gameId: s.id, len: data.len, accept: false });
+    return;
+  }
+  const modal = challengeModal({
+    title: `${oppName(c)}님이 무르기를 요청했어요`,
+    message: data.plies === 2 ? '수락하면 내 마지막 수와 상대의 마지막 수가 함께 되돌아가요.' : '수락하면 상대의 마지막 수가 되돌아가요.',
+    avatar: c.opponent?.avatar,
+    actions: [
+      { text: '거절', value: false },
+      { text: '수락', value: true, primary: true },
+    ],
+  });
+  const mineDialog = { close: modal.close };
+  c.tbIn = mineDialog;
+  const answer = await modal.promise;
+  if (answer === 'withdrawn') return; // 수가 바뀌었거나 상대가 나갔다: 답하지 않는다
+  if (c.tbIn === mineDialog) c.tbIn = null;
+  const ok = answer === true && current === c && s.status === 'ongoing' && s.history.length === len;
+  if (!ok && s.history.length === len) c.tbDeclinedAt = len;
+  if (ok) c.tb += 1; // 수보다 먼저 올린다: 수가 바뀌면 바로 저장된다
+  sendTo(from, 'tb-re', { gameId: s.id, len, tb: c.tb, accept: ok });
+  if (ok) applyRemote(() => s.takeBack(data.plies));
+}
+
+function onTakebackReply(data, from) {
+  if (!mine(data, from)) return;
+  const c = current;
+  const out = c.tbOut;
+  if (!out || data.len !== out.len) return; // 그사이 수가 바뀌어 이미 거둔 요청
+  c.tbOut = null;
+  if (data.accept && c.session.status === 'ongoing' && c.session.history.length === out.len) {
+    c.tb = Math.max(c.tb + 1, Number.isInteger(data.tb) ? data.tb : 0);
+    applyRemote(() => c.session.takeBack(out.plies));
+    showToast(`${oppName(c)}님이 무르기를 받아 줬어요.`);
+  } else if (!data.accept) {
+    c.tbDeniedAt = out.len;
+    showToast(`${oppName(c)}님이 무르기를 거절했어요.`);
+  }
   notify();
 }
 
@@ -210,7 +319,7 @@ export async function resignForNewGame(record) {
 function sendSync(reply) {
   const s = current.session;
   const end = s.status === 'finished' ? { termination: s.termination, result: s.result } : null;
-  sendTo(current.opponent.userId, 'sync', { gameId: s.id, moves: s.history.map((m) => m.lan), end, reply });
+  sendTo(current.opponent.userId, 'sync', { gameId: s.id, moves: s.history.map((m) => m.lan), tb: current.tb, end, reply });
 }
 
 // ----- 받은 메시지 -----
@@ -247,6 +356,8 @@ async function onDraw(data, from) {
   const c = current;
   const s = c.session;
   if (s.status !== 'ongoing' || c.drawIn) return;
+  const len = s.history.length;
+  if (c.drawDeclinedAt === len) return sendTo(from, 'draw-re', { gameId: s.id, accept: false }); // 이 국면에서 이미 거절했다
   const fen = s.fen;
   const modal = challengeModal({
     title: `${oppName(c)}님이 무승부를 제안했어요`,
@@ -263,6 +374,7 @@ async function onDraw(data, from) {
   if (answer === 'withdrawn') return; // 수가 바뀌었거나 상대가 나갔다: 답하지 않는다
   if (c.drawIn === mineDialog) c.drawIn = null;
   const ok = answer === true && current === c && s.status === 'ongoing' && s.fen === fen;
+  if (!ok && s.history.length === len) c.drawDeclinedAt = len;
   sendTo(from, 'draw-re', { gameId: s.id, accept: ok });
   if (ok) applyRemote(() => s.agreeDraw());
 }
@@ -274,6 +386,7 @@ function onDrawReply(data, from) {
   if (data.accept) {
     if (c.session.status === 'ongoing') applyRemote(() => c.session.agreeDraw());
   } else {
+    c.drawDeniedAt = c.session.history.length;
     showToast(`${oppName(c)}님이 무승부를 거절했어요.`);
   }
   notify();
@@ -295,26 +408,39 @@ async function onSync(data, from) {
     return;
   }
   if (!mine(data, from) || !Array.isArray(data.moves)) return;
-  const s = current.session;
+  const c = current;
+  const s = c.session;
   const local = s.history.map((m) => m.lan);
-  const cmp = compareMoves(local, data.moves);
-  if (cmp === 'conflict') {
+  const remoteTb = Number.isInteger(data.tb) ? data.tb : 0;
+  const plan = planSync(local, data.moves, c.tb, remoteTb);
+  if (!plan) {
     console.warn('온라인 대국의 수가 서로 달라요', local, data.moves);
     return;
   }
-  if (cmp === 'remote-ahead') {
+  const tookBack = plan.tb > c.tb && s.status === 'ongoing';
+  if (tookBack) c.tb = plan.tb; // 수를 되돌리기 전에: 되돌리면 바로 저장된다
+  if (plan.keep < local.length && s.status === 'ongoing') {
+    // 상대가 받아 준 무르기를 놓쳤다(연결이 끊겼다): 그 국면으로 되돌린다
+    applyRemote(() => s.takeBack(local.length - plan.keep));
+    showToast(`${oppName(c)}님이 무르기를 받아 줬어요.`);
+  }
+  if (plan.add.length && s.status === 'ongoing') {
     applyRemote(() => {
-      for (const lan of data.moves.slice(local.length)) {
+      for (const lan of plan.add) {
         const m = parseLan(lan);
         if (!m || !s.move(m.from, m.to, m.promotion)) break;
       }
     });
   }
+  if (tookBack) {
+    persist(c);
+    notify();
+  }
   const sameNow = s.history.length === data.moves.length;
   if (data.end && sameNow && s.status === 'ongoing') {
     applyRemote(() => s.endExternally(data.end));
   }
-  const iKnowMore = cmp === 'local-ahead' || (s.status === 'finished' && !data.end);
+  const iKnowMore = plan.iKnowMore || (s.status === 'finished' && !data.end);
   if (iKnowMore && !data.reply) sendSync(true);
 }
 
@@ -350,9 +476,12 @@ export function canChat(id) {
   return opponentConnected(id);
 }
 
+const CHAT_SAVE_MS = 1500;
+
+/** 채팅은 메시지마다 게임 기록 전체를 저장하지 않고, 잠깐 모았다가 한 번에(수를 두면 그때 같이) 저장한다 */
 function addChat(c, msg) {
   c.chat = [...c.chat, msg].slice(-CHAT_KEEP);
-  persist(c);
+  c.chatSave ??= setTimeout(() => persist(c), CHAT_SAVE_MS);
   notify();
 }
 
@@ -431,12 +560,18 @@ export function startOnline() {
   onMessage('end', onEnd);
   onMessage('draw', onDraw);
   onMessage('draw-re', onDrawReply);
+  onMessage('tb', onTakeback);
+  onMessage('tb-re', onTakebackReply);
   onMessage('chat', onChat);
   onMessage('sync', onSync);
   onMessage('sync-req', (data, from) => {
     if (mine(data, from)) sendSync(true);
   });
   onMessage('user-join', onUserJoin);
+  // 탭을 닫거나 다른 페이지로 가기 전에 미뤄 둔 채팅을 저장한다
+  window.addEventListener('pagehide', () => {
+    if (current?.chatSave) persist(current);
+  });
   onMessage('user-leave', onUserLeave);
 
   getOngoingGame()

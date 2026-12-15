@@ -254,6 +254,12 @@ button { font: inherit; color: inherit; }
 
 /* ---------- 채팅 (온라인 대국) ---------- */
 .chat { flex: 0 0 34%; min-height: 0; display: flex; flex-direction: column; margin-top: 14px; border-top: 1px solid var(--line); overflow: hidden; }
+/* 대국 채팅: 둥근 사각 테두리 상자. 입력할 때는 테두리가 진해진다 */
+.play .chat { border: 1px solid rgba(0, 0, 0, 0.1); border-radius: 14px; background: #fff; transition: border-color 0.15s; }
+.play .chat:focus-within { border-color: rgba(0, 0, 0, 0.28); }
+.play .chat-log { padding: 10px 12px; }
+.play .chat-form { padding: 4px 6px 4px 12px; }
+.play .chat-input { border-bottom: 0; }
 .chat-log { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 10px 2px; display: flex; flex-direction: column; gap: 6px; scrollbar-width: thin; scrollbar-color: #d6d6d4 transparent; }
 .chat-msg { font-size: 13px; line-height: 1.45; color: var(--caption); overflow-wrap: anywhere; }
 .chat-msg::before { content: '상대'; margin-right: 8px; color: var(--soft); font-size: 11px; letter-spacing: 0.04em; }
@@ -304,6 +310,10 @@ button { font: inherit; color: inherit; }
 .room-seat-empty { width: var(--pt); height: var(--pt); border-radius: 50%; border: 1px dashed #c8c8c6; box-sizing: border-box; }
 .room-note { margin: 0; font-size: 15px; }
 .room-leave { display: block; margin: 14px auto 0; }
+/* 방 목록 위: 다른 화면에 갔다 와도 열려 있는 내 방 */
+.room-mine { display: flex; align-items: center; gap: 12px; margin: 18px 0 34px; padding: 12px 14px; border: 1px solid rgba(0, 0, 0, 0.1); border-radius: 14px; --pt: 32px; }
+.room-mine .room-text small { color: var(--caption); }
+.room-mine .room-mine-leave { flex: none; }
 .colors .option:disabled { cursor: default; }
 .colors .option:disabled:hover { color: var(--soft); }
 .colors .option[aria-checked='true']:disabled:hover { color: var(--text); }
@@ -340,8 +350,6 @@ button { font: inherit; color: inherit; }
 
 .side { width: var(--moves-w); height: calc(var(--board-size) + 2 * var(--strip-h)); padding: var(--strip-h) 0; box-sizing: border-box; display: flex; flex-direction: column; }
 .side-cap { font-size: 11px; letter-spacing: 0.24em; color: var(--soft); font-weight: 600; margin: 0 0 10px 2px; }
-.move-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
-.move-nav:has(> :only-child) { justify-content: flex-end; }
 .side > [data-links] { margin-top: 14px; }
 .side > [data-links]:empty { display: none; }
 /* 기보 아래 아이콘 버튼 줄: 홈 알약과 같은 유리 캡슐. 두기 도구 | 보기 | 대국 끝내기를 폭에 고르게 펼친다 */
@@ -589,6 +597,7 @@ button.move:hover:not(.current) { color: var(--text); background: #f5f5f4; }
   animation: toast-in 0.2s ease-out;
 }
 @keyframes toast-in { from { opacity: 0; translate: -50% 8px; } }
+.toast-action { margin-left: 14px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 /* ---------- 앱 틀: 위쪽 캡션 막대 (모든 화면에 하나) ---------- */
 /* 흰 바탕을 깔아 스크롤하는 내용이 로고·로그인 아래로 지나가도 겹쳐 보이지 않게 한다 */
@@ -753,7 +762,9 @@ button.set-row { width: 100%; border-width: 0 0 1px; background: none; color: va
   /* 온라인 대국: 채팅을 넉넉하게, 기보는 짧게 */
   .play-online .side { height: auto; }
   .play-online .side [data-moves] { height: 64px; flex: none; }
-  .play-online .chat { flex: none; height: 240px; }
+  /* 채팅을 낮게 해서 아래 버튼 줄(기권·나가기)이 스크롤 없이 보이게 */
+  .play-online .chat { flex: none; height: 150px; }
+  .play-online .icon-bar { margin-top: 10px; }
   .play-online .chat-input { font-size: 16px; } /* iOS가 입력할 때 화면을 확대하지 않게 */
 }
 

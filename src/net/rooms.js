@@ -5,9 +5,18 @@ import { getProfile } from '../profile.js';
 import { navigate } from '../router.js';
 import { showToast } from '../ui/toast.js';
 
+const inRoomScreen = (id) => location.hash === `#/online/${id}`;
+/** 방 화면이 아닐 때 알림에 '방으로' 버튼을 붙인다(방장·손님 모두 다른 화면에 가도 방은 열려 있다) */
+function roomToast(text) {
+  if (!room || inRoomScreen(room.id)) return showToast(text);
+  const id = room.id;
+  showToast(text, { action: { text: '방으로', onClick: () => navigate(`#/online/${id}`) } });
+}
+
 /**
  * 온라인 대국 방. 서버가 없으니 방은 방장 브라우저에만 있고, 방장의 접속 상태(presence.room)로 목록에 보인다.
  * 방장이 색(·나중엔 시간)을 정하고, 손님이 들어오면 '시작'으로 대국을 연다. 시작하면 방은 닫힌다.
+ * 방 화면을 떠나도 방은 열려 있다('방 닫기'·'방 나가기'로만 나간다). 봇·코치·로컬 게임을 새로 시작하면 나간다.
  *
  * 메시지(t):
  *  rm-join {roomId}                         손님 → 방장: 들어가고 싶어요
@@ -15,9 +24,12 @@ import { showToast } from '../ui/toast.js';
  *  rm-state {roomId, title, hostColor}      방장 → 손님: 들어왔어요 / 설정이 바뀌었어요
  *  rm-leave {roomId}                        손님 → 방장: 나갈게요
  *  rm-close {roomId}                        방장 → 손님: 방을 닫았어요
- *  rm-start {roomId, gameId, color, createdAt}  방장 → 손님: 대국 시작(color는 손님 색)
+ *  rm-start {roomId, gameId, color, createdAt}  방장 → 손님: 대국 시작(color는 손님 색). 답을 받을 때까지 몇 번 다시 보낸다
+ *  rm-started {gameId}                      손님 → 방장: 시작 받았어요
  */
 const JOIN_TIMEOUT_MS = 8000;
+const START_RETRY_MS = 1500;
+const START_TRIES = 6; // 처음 한 번 + 다시 5번(약 7.5초)
 export const HOST_COLORS = ['white', 'black', 'random'];
 
 /**
@@ -27,6 +39,8 @@ export const HOST_COLORS = ['white', 'black', 'random'];
  */
 let room = null;
 let pending = null; // { hostId, roomId, timer } 들어가기를 기다리는 중
+let starting = null; // 방장: { guestId, gameId, timer } 손님이 시작을 받았다고 답하기를 기다리는 중
+let startedGameId = null; // 손님: 마지막으로 받은 시작(다시 온 rm-start에 답만 한다)
 const listeners = new Set();
 
 const newId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -115,8 +129,26 @@ export async function startRoomGame() {
   const gameId = newId();
   const createdAt = new Date().toISOString();
   closeRoom(false);
-  sendTo(r.guest.userId, 'rm-start', { roomId: r.id, gameId, color: other(myColor), createdAt });
+  sendStart(r.guest.userId, { roomId: r.id, gameId, color: other(myColor), createdAt });
   await beginOnlineGame({ id: gameId, myColor, opponent: r.guest, createdAt });
+}
+
+/** 시작 신호는 놓치면 손님이 방에 갇힌다: 손님이 답할 때까지 몇 번 다시 보낸다 */
+function sendStart(guestId, payload) {
+  stopStarting();
+  let tries = 0;
+  const send = () => {
+    sendTo(guestId, 'rm-start', payload);
+    tries += 1;
+    starting.timer = tries < START_TRIES ? setTimeout(send, START_RETRY_MS) : null;
+  };
+  starting = { guestId, gameId: payload.gameId, timer: null };
+  send();
+}
+
+function stopStarting() {
+  if (starting?.timer) clearTimeout(starting.timer);
+  starting = null;
 }
 
 function onJoin(data, from) {
@@ -127,7 +159,7 @@ function onJoin(data, from) {
   publish();
   sendState();
   notify();
-  if (fresh) showToast(`${room.guest.nickname}님이 들어왔어요.`);
+  if (fresh) roomToast(`${room.guest.nickname}님이 들어왔어요.`);
 }
 
 function guestGone(text) {
@@ -136,7 +168,7 @@ function guestGone(text) {
   room = { ...room, guest: null };
   publish();
   notify();
-  showToast(`${name}님이 ${text}.`);
+  roomToast(`${name}님이 ${text}.`);
 }
 
 // ----- 손님 -----
@@ -199,10 +231,13 @@ function hostGone(text) {
 }
 
 async function onStart(data, from) {
+  if (data.gameId === startedGameId) return sendTo(from, 'rm-started', { gameId: data.gameId }); // 다시 보낸 시작: 답만
   if (room?.role !== 'guest' || room.id !== data.roomId || room.host.userId !== from) return;
   if ((data.color !== 'white' && data.color !== 'black') || typeof data.gameId !== 'string') return;
   const host = room.host;
   room = null;
+  startedGameId = data.gameId;
+  sendTo(from, 'rm-started', { gameId: data.gameId });
   notify();
   await beginOnlineGame({ id: data.gameId, myColor: data.color, opponent: host, createdAt: data.createdAt });
 }
@@ -233,6 +268,9 @@ export function startRooms() {
   onMessage('rm-deny', onDeny);
   onMessage('rm-state', onState);
   onMessage('rm-start', onStart);
+  onMessage('rm-started', (data, from) => {
+    if (starting && starting.guestId === from && starting.gameId === data.gameId) stopStarting();
+  });
   onMessage('rm-leave', (data, from) => {
     if (room?.role === 'host' && room.id === data.roomId && room.guest?.userId === from) guestGone('나갔어요');
   });
@@ -240,6 +278,7 @@ export function startRooms() {
     if (room?.role === 'guest' && room.id === data.roomId && room.host.userId === from) hostGone('방장이 방을 닫았어요.');
   });
   onMessage('user-leave', (_, userId) => {
+    if (starting?.guestId === userId) stopStarting(); // 다시 오면 대국 동기화가 맞춘다
     if (room?.role === 'host' && room.guest?.userId === userId) guestGone('나갔어요');
     if (room?.role === 'guest' && room.host.userId === userId) hostGone('방장이 나갔어요.');
     if (pending?.hostId === userId) {
@@ -258,9 +297,18 @@ export function startRooms() {
     room = room.role === 'host' ? { ...room, guest: fresh } : { ...room, host: fresh };
     notify();
   });
-  // 내 닉네임이 바뀌면 방 제목(기본)도
+  // 봇·코치·로컬 게임을 새로 시작하면 방에서 나간다(game-start.js)
+  window.addEventListener('game-starting', () => leaveRoom());
+  // 내 닉네임이 바뀌면 방의 내 자리와, 방장이면 방 제목도(목록과 손님 화면에)
   window.addEventListener('profile-changed', () => {
-    if (room) room = { ...room, [room.role]: { ...me() } };
+    if (!room) return;
+    const self = me();
+    room = { ...room, [room.role]: self };
+    if (room.role === 'host') {
+      room = { ...room, title: `${self.nickname}님의 방` };
+      publish();
+      sendState();
+    }
     notify();
   });
 }

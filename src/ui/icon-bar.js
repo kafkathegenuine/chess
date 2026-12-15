@@ -64,44 +64,75 @@ export function createIconBar(host, getItems) {
     if (!host.contains(e.relatedTarget) && !host.matches(':hover')) hideLens();
   });
 
+  // 버튼은 id마다 한 번 만들어 두고, 다시 그릴 때는 바뀐 것만 고친다.
+  // 통째로 새로 만들면 누르는 도중(코치 평가가 도착할 때 등) 버튼이 바뀌어 클릭이 씹히고 마우스 올림도 풀린다.
+  const buttons = new Map(); // id → { el, item }
+  let layout = ''; // 지금 놓인 버튼 순서·묶음
+
+  function button(id) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.id = id;
+    b.addEventListener('click', () => {
+      const { item } = buttons.get(id);
+      if (typeof item.checked === 'boolean') item.onSelect?.(!item.checked);
+      else item.onSelect?.();
+      update();
+    });
+    return b;
+  }
+
+  function fill(b, item) {
+    const set = (k, v) => {
+      if (b.dataset[k] !== v) {
+        b.dataset[k] = v;
+        return true;
+      }
+      return false;
+    };
+    if (set('icon', item.icon)) b.innerHTML = icon(item.icon);
+    b.className = item.danger ? 'icon-btn danger' : 'icon-btn';
+    b.title = item.key ? `${item.label} (${item.key})` : item.label;
+    b.setAttribute('aria-label', item.label);
+    b.disabled = Boolean(item.disabled);
+    if (typeof item.checked === 'boolean') b.setAttribute('aria-pressed', String(item.checked));
+    else b.removeAttribute('aria-pressed');
+  }
+
   function update() {
-    // 다시 그려도 키보드 포커스가 같은 버튼에 남게 한다
-    const focusedId = host.contains(document.activeElement) ? document.activeElement.dataset.id : null;
     const items = getItems().filter(Boolean);
-    host.replaceChildren(lens);
-    let prev = null;
     host.classList.toggle('single-group', new Set(items.map((i) => i.group)).size < 2);
     for (const item of items) {
-      if (prev !== null && item.group !== prev) {
-        const sep = document.createElement('span');
-        sep.className = 'icon-bar-sep';
-        sep.setAttribute('aria-hidden', 'true');
-        host.append(sep);
+      let entry = buttons.get(item.id);
+      if (!entry) buttons.set(item.id, (entry = { el: button(item.id), item }));
+      entry.item = item;
+      fill(entry.el, item);
+    }
+    const next = items.map((i) => `${i.group}:${i.id}`).join(' ');
+    if (next !== layout) {
+      // 버튼이 늘거나 줄었을 때만 다시 놓는다(포커스는 같은 버튼에 남는다)
+      layout = next;
+      const focused = host.contains(document.activeElement) ? document.activeElement : null;
+      const ids = new Set(items.map((i) => i.id));
+      for (const id of [...buttons.keys()]) if (!ids.has(id)) buttons.delete(id);
+      const kids = [lens];
+      let prev = null;
+      for (const item of items) {
+        if (prev !== null && item.group !== prev) {
+          const sep = document.createElement('span');
+          sep.className = 'icon-bar-sep';
+          sep.setAttribute('aria-hidden', 'true');
+          kids.push(sep);
+        }
+        prev = item.group;
+        kids.push(buttons.get(item.id).el);
       }
-      prev = item.group;
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = item.danger ? 'icon-btn danger' : 'icon-btn';
-      b.dataset.id = item.id;
-      b.innerHTML = icon(item.icon);
-      b.title = item.key ? `${item.label} (${item.key})` : item.label;
-      b.setAttribute('aria-label', item.label);
-      b.disabled = Boolean(item.disabled);
-      const isToggle = typeof item.checked === 'boolean';
-      if (isToggle) b.setAttribute('aria-pressed', String(item.checked));
-      b.addEventListener('click', () => {
-        if (isToggle) item.onSelect?.(!item.checked);
-        else item.onSelect?.();
-        update();
-      });
-      host.append(b);
+      host.replaceChildren(...kids);
+      if (focused && !host.contains(focused)) host.querySelector('button:not(:disabled)')?.focus();
+      else focused?.focus();
     }
-    if (focusedId) {
-      const b = host.querySelector(`[data-id="${focusedId}"]`);
-      (b && !b.disabled ? b : host.querySelector('button:not(:disabled)'))?.focus();
-    }
-    // 다시 그려도 렌즈는 같은 버튼 위에(그 버튼이 막혔으면 내린다)
-    if (lensId) moveLens(host.querySelector(`[data-id="${lensId}"]`), false);
+    // 렌즈는 같은 버튼 위에(그 버튼이 막혔거나 없어졌으면 내린다)
+    if (lensId) moveLens(buttons.get(lensId)?.el, false);
   }
   update();
   return { update };

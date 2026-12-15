@@ -58,6 +58,7 @@ export function recordFromSession(session, prev) {
     analysis: prev?.analysis ?? emptyAnalysis(),
     coach: prev?.coach ?? { retries: 0 },
     ...(prev?.chat ? { chat: prev.chat } : {}), // 온라인 대국 채팅
+    ...(prev?.takebacks ? { takebacks: prev.takebacks } : {}), // 온라인 대국에서 무르기를 한 횟수(동기화용)
   };
 }
 
