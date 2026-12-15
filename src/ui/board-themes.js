@@ -2,7 +2,7 @@ import { getPref } from '../prefs.js';
 
 /** 보드 색 테마: 밝은 칸·어두운 칸, last: 마지막 수 칸에 덮는 색(없으면 기본 노랑) */
 export const BOARD_THEMES = [
-  { id: 'mono', name: '연회색', light: '#f3f3f1', dark: '#c9c9c6', last: 'rgba(70, 70, 30, 0.1)' },
+  { id: 'mono', name: '연회색', light: '#f3f3f1', dark: '#c9c9c6', last: 'rgba(240, 196, 50, 0.45)' },
   { id: 'green', name: '초록', light: '#efe6d6', dark: '#8a9a6f' },
   { id: 'brown', name: '갈색', light: '#f0d9b5', dark: '#b58863' },
   { id: 'blue', name: '파랑', light: '#dee3e6', dark: '#8ca2ad' },

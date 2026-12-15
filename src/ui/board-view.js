@@ -21,6 +21,10 @@ export function createBoardView(el, { onMove }) {
     drawable: { enabled: true },
   });
 
+  // 오른쪽 클릭으로 화살표·원을 그릴 때 브라우저 메뉴가 뜨지 않게 한다
+  const noMenu = (e) => e.preventDefault();
+  el.addEventListener('contextmenu', noMenu);
+
   let orientation = 'white';
 
   return {
@@ -60,6 +64,7 @@ export function createBoardView(el, { onMove }) {
       return orientation;
     },
     destroy() {
+      el.removeEventListener('contextmenu', noMenu);
       cg.destroy();
     },
   };
