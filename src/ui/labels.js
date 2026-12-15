@@ -57,7 +57,7 @@ export function playerParts(g, color, nickname = '나') {
   return { name: opponentName(g), sub: g.botElo ? String(g.botElo) : '' };
 }
 
-/** 사이드바 기록 줄의 상대: "봇 800", "Helen", 온라인 상대 닉네임, "로컬 대국" */
+/** 사이드바 기록 줄의 상대: "봇 800", "프리렌", 온라인 상대 닉네임, "로컬 대국" */
 export function matchLabel(g) {
   if (g.mode === 'local') return '로컬 대국';
   if (g.mode === 'imported' || !g.myColor) return '가져온 게임';

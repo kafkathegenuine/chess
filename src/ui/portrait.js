@@ -1,4 +1,5 @@
 import logoUrl from '../assets/logo.png';
+import coachUrl from '../assets/avatars/coach.png';
 import { icon } from './icons.js';
 
 /** 봇 레벨 → 초상화 기물: 레벨이 높을수록 점수가 높은 기물 */
@@ -13,7 +14,7 @@ export const AVATAR_PRESETS = [
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const piece = (role, color = 'white') => `<piece class="${role} ${color}"></piece>`;
 
-// 봇은 로봇(DiceBear bottts-neutral), 코치는 사람 그림(DiceBear avataaars). 레벨마다 한 장씩
+// 봇은 로봇(DiceBear bottts-neutral), 레벨마다 한 장씩. 코치는 프리렌 한 장
 const AVATAR_URLS = import.meta.glob('../assets/avatars/*.svg', { eager: true, query: '?url', import: 'default' });
 const avatarUrl = (kind, elo) => AVATAR_URLS[`../assets/avatars/${kind}-${elo}.svg`] ?? AVATAR_URLS[`../assets/avatars/${kind}-400.svg`];
 
@@ -22,9 +23,9 @@ export function botPortrait(elo) {
   return `<span class="portrait portrait-bot" aria-hidden="true"><img src="${avatarUrl('bot', elo)}" alt="" /></span>`;
 }
 
-/** 코치 초상화 */
-export function coachPortrait(elo) {
-  return `<span class="portrait portrait-coach" aria-hidden="true"><img src="${avatarUrl('coach', elo)}" alt="" /></span>`;
+/** 코치 초상화(레벨과 관계없이 같은 얼굴). 둥근 모서리 정사각형 */
+export function coachPortrait() {
+  return `<span class="portrait portrait-coach" aria-hidden="true"><img src="${coachUrl}" alt="" /></span>`;
 }
 
 /** 로컬 게임: 백 폰과 흑 폰이 반씩 겹친 그림 */

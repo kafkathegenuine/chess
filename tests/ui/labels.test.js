@@ -10,7 +10,7 @@ const local = { mode: 'local', botElo: null, myColor: null, status: 'finished', 
 describe('coaches', () => {
   it('has one coach for every bot level', () => {
     expect(COACHES.map((c) => c.elo)).toEqual(BOT_LEVELS.map((l) => l.elo));
-    expect(coachFor(1200).name).toBe('Margaret');
+    expect(coachFor(1200).name).toBe('프리렌');
     expect(coachFor(999)).toBeNull();
   });
 });
@@ -19,7 +19,7 @@ describe('playerParts', () => {
   it('uses the nickname for me and the coach name for the coach', () => {
     expect(playerParts(bot, 'white', '아처')).toEqual({ name: '아처', sub: '' });
     expect(playerParts(bot, 'black', '아처')).toEqual({ name: '봇', sub: '800' });
-    expect(playerParts(coach, 'black', '아처')).toEqual({ name: 'Margaret', sub: '1200' });
+    expect(playerParts(coach, 'black', '아처')).toEqual({ name: '프리렌', sub: '1200' });
     expect(playerParts(local, 'white', '아처')).toEqual({ name: '백', sub: '' });
   });
 });
@@ -27,7 +27,7 @@ describe('playerParts', () => {
 describe('matchLabel', () => {
   it('names the opponent first', () => {
     expect(matchLabel(bot)).toBe('봇 800');
-    expect(matchLabel(coach)).toBe('Margaret');
+    expect(matchLabel(coach)).toBe('프리렌');
     expect(matchLabel(local)).toBe('로컬 대국');
     expect(matchLabel({ mode: 'imported', myColor: null })).toBe('가져온 게임');
   });
