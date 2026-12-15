@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { loadPieceGeometries } from './pieces.js';
 import { studioEnvironment, pieceMaterial, shadowTexture } from './studio.js';
-import { PIECE_COUNT, layoutPiece, rubberBand, settleIndex, approach, keyAction, pixelRect, blurFilter } from './carousel.js';
+import { PIECE_COUNT, layoutPiece, rubberBand, settleIndex, approach, keyAction, pixelRect, blurFilter, labelLook } from './carousel.js';
 
 /*
  * 3D 기물 회전판 (확정 시안 v12).
@@ -26,11 +26,13 @@ const TAP_PX = 5; // 이보다 덜 움직이면 누름으로 본다
 
 /**
  * @param {HTMLElement} host 회전판을 채울 상자(position·isolation은 부르는 쪽이 정한다)
- * @param {{ index: number, onChange(index: number): void, onActivate(index: number): void }} opts
+ * @param {{ index: number, onChange(index: number): void, onActivate(index: number): void,
+ *   onFrame?(spots: Array<{ x: number, y: number, scale: number, blur: number, opacity: number }>): void }} opts
+ *   onFrame: 매 프레임 기물마다 받침 앞 바닥의 화면 위치(host 기준 CSS 픽셀)와 이름 모양(labelLook). 이름을 기물에 붙여 움직일 때 쓴다
  * @returns {Promise<{ select(index: number): void, press(): void, destroy(): void }>}
  *   기물을 다 불러온 뒤 resolve. WebGL이 없거나 불러오지 못하면 reject(만든 것은 모두 치운다).
  */
-export async function mountCarousel(host, { index = 1, onChange = () => {}, onActivate = () => {} } = {}) {
+export async function mountCarousel(host, { index = 1, onChange = () => {}, onActivate = () => {}, onFrame = null } = {}) {
   const cleanups = [];
   let destroyed = false;
   const destroy = () => {
@@ -172,6 +174,7 @@ export async function mountCarousel(host, { index = 1, onChange = () => {}, onAc
         p.position.z = l.z;
         p.userData.mesh.rotation.y = p.userData.face + Math.sin(t * 0.35) * SWAY * l.near;
         p.userData.blur = l.blur;
+        p.userData.look = labelLook(l);
       });
       const c = center();
       if (c !== shown) {
@@ -339,7 +342,22 @@ export async function mountCarousel(host, { index = 1, onChange = () => {}, onAc
         }
       }
       draw();
+      if (onFrame) onFrame(spots());
       raf = requestAnimationFrame(frame);
+    }
+
+    // 기물마다 받침 앞 바닥(그림자 앞 가장자리)의 화면 위치. 이름표를 거기에 붙인다
+    const spotList = pieces.map(() => ({ x: 0, y: 0, scale: 1, blur: 0, opacity: 1 }));
+    const ground = new Vector3();
+    function spots() {
+      pieces.forEach((p, i) => {
+        ground.set(p.position.x, 0, p.position.z + 0.95 * p.scale.x).project(camera);
+        const s = spotList[i];
+        s.x = ((ground.x + 1) / 2) * width;
+        s.y = ((1 - ground.y) / 2) * height;
+        Object.assign(s, p.userData.look);
+      });
+      return spotList;
     }
     const onVisibility = () => {
       if (document.hidden) {

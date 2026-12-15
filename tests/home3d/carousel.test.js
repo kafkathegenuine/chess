@@ -102,3 +102,18 @@ describe('blurFilter (흐림 값을 0.05px 단위로)', () => {
     expect(blurFilter(1.6)).toBe('blur(1.60px)');
   });
 });
+
+import { labelLook } from '../../src/home3d/carousel.js';
+
+describe('labelLook (기물 아래 이름의 크기·흐림·진하기)', () => {
+  it('가운데 기물의 이름은 원래 크기, 선명', () => {
+    const l = layoutPiece(1, 1);
+    expect(labelLook(l)).toEqual({ scale: 1, blur: 0, opacity: 1 });
+  });
+  it('옆 기물의 이름은 작고 흐리고 옅다(기물만큼 줄지는 않음)', () => {
+    const look = labelLook(layoutPiece(2, 1));
+    expect(look.scale).toBeCloseTo(0.75, 5);
+    expect(look.blur).toBeCloseTo(1.6, 5);
+    expect(look.opacity).toBeCloseTo(0.55, 5);
+  });
+});

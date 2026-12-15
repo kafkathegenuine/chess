@@ -87,3 +87,9 @@ export function blurFilter(px) {
   const q = Math.round(px * 20) / 20;
   return q < 0.05 ? 'none' : `blur(${q.toFixed(2)}px)`;
 }
+
+/** 기물 아래 이름의 모양: 옆으로 갈수록 기물처럼 작고 흐리고 옅게(글자는 읽히게 기물보다 덜 준다). */
+export function labelLook(layout) {
+  const k = layout.blur / BLUR_MAX; // 0 가운데 ~ 1 옆
+  return { scale: 1 - 0.25 * k, blur: layout.blur, opacity: 1 - 0.45 * k };
+}
