@@ -11,6 +11,7 @@ import { applyBoardTheme } from './ui/board-themes.js';
 import { startLobby } from './net/lobby.js';
 import { startOnline } from './net/online-game.js';
 import { startLobbyChat } from './net/lobby-chat.js';
+import { startRooms } from './net/rooms.js';
 import { startCloudSync } from './net/cloud-sync.js';
 import { isAuthReturn, finishLogin } from './net/cloud.js';
 import { showToast } from './ui/toast.js';
@@ -19,6 +20,7 @@ import * as setup from './screens/setup.js';
 import * as play from './screens/play.js';
 import * as review from './screens/review.js';
 import * as profile from './screens/profile.js';
+import * as online from './screens/online.js';
 
 const routes = [
   { pattern: '#/', screen: home },
@@ -26,6 +28,8 @@ const routes = [
   { pattern: '#/game/:id', screen: play },
   { pattern: '#/review/:id', screen: review },
   { pattern: '#/review/:id/:from', screen: review },
+  { pattern: '#/online', screen: online },
+  { pattern: '#/online/:roomId', screen: online },
   { pattern: '#/profile', screen: profile }, // 대전 기록·설정·계정. 옛 #/settings·#/history는 router.js가 여기로 보낸다
 ];
 
@@ -41,6 +45,7 @@ const notFound = {
 applyBoardTheme();
 createTopbar(document.getElementById('topbar'));
 startOnline();
+startRooms();
 startLobbyChat();
 startCloudSync().catch((err) => console.error('동기화를 시작하지 못했어요', err));
 // 다른 탭에서 프로필을 바꾸면 이 탭도 따라간다(위 막대·접속자 목록)

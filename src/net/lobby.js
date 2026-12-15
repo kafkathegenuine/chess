@@ -21,7 +21,7 @@ let msgAction = null;
 let selfId = null;
 let status = 'off'; // 'off' | 'connecting' | 'ready' | 'error'
 let busy = false;
-let seekSince = null; // 온라인 상대를 찾는 중이면 시작 시각
+let roomInfo = null; // 내가 연 방 { id, title, full }. 접속자들의 방 목록에 보인다
 let people = [];
 const peopleListeners = new Set();
 const messageHandlers = new Map(); // t → Set<fn>
@@ -43,7 +43,14 @@ function publicAvatar(avatar) {
 
 function myPresence() {
   const p = getProfile();
-  return { nickname: p.nickname, avatar: publicAvatar(p.avatar), busy, seekSince };
+  return { nickname: p.nickname, avatar: publicAvatar(p.avatar), busy, room: roomInfo };
+}
+
+/** 남이 올린 방 정보 검사 */
+function cleanRoom(r) {
+  if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !r.id || r.id.length > 64) return null;
+  const title = String(r.title ?? '').replace(/\p{Cc}/gu, ' ').trim().slice(0, 30);
+  return { id: r.id, title, full: Boolean(r.full) };
 }
 
 function validPresence(v) {
@@ -63,7 +70,7 @@ function rebuildPeople() {
         nickname: publicName(all[id].nickname, id),
         avatar: publicAvatar(all[id].avatar),
         busy: Boolean(all[id].busy),
-        seeking: !all[id].busy && Number.isFinite(all[id].seekSince),
+        room: all[id].busy ? null : cleanRoom(all[id].room),
       }))
       .sort((a, b) => a.nickname.localeCompare(b.nickname, 'ko'));
   }
@@ -138,11 +145,9 @@ export function setBusy(on) {
   if (status === 'ready') presence.set(myPresence()).catch(() => {});
 }
 
-/** 온라인 상대 찾기 표시를 켜고 끈다(online-game.js) */
-export function setSeeking(on) {
-  const next = on ? Date.now() : null;
-  if ((seekSince !== null) === on) return;
-  seekSince = next;
+/** 내가 연 방을 목록에 올린다. null이면 내린다(rooms.js) */
+export function setRoomInfo(info) {
+  roomInfo = info ? { id: info.id, title: info.title, full: Boolean(info.full) } : null;
   if (status === 'ready') presence.set(myPresence()).catch(() => {});
 }
 

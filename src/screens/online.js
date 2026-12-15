@@ -1,0 +1,203 @@
+import { navigate } from '../router.js';
+import { getStatus, onPeopleChange } from '../net/lobby.js';
+import {
+  createRoom,
+  joinRoom,
+  leaveRoom,
+  listRooms,
+  onRoomChange,
+  onRoomsChange,
+  joiningRoomId,
+  setHostColor,
+  startRoomGame,
+  myColorIn,
+  getRoom,
+} from '../net/rooms.js';
+import { avatarPortrait } from '../ui/portrait.js';
+import { radioGroup } from '../ui/radio-group.js';
+
+const COLOR_NAME = { white: '백', black: '흑', random: '무작위' };
+const STAGE = { pieces: ['rook'], face: 0.15 }; // 홈 회전판의 온라인 기물
+
+/**
+ * 온라인: #/online 은 열린 방 목록과 '방 만들기', #/online/:roomId 는 방 안(색·시간을 정하고 시작).
+ */
+export function mount(container, { roomId }) {
+  const root = document.createElement('main');
+  root.className = 'setup setup-online';
+  root.innerHTML = `<div class="setup-stage" data-stage aria-hidden="true"></div><div class="setup-inner" data-inner></div>`;
+  container.append(root);
+  const inner = root.querySelector('[data-inner]');
+  const off = roomId ? mountRoom(inner, roomId) : mountList(inner);
+
+  let stage = null;
+  let left = false;
+  import('../home3d/single.js')
+    .then(({ mountPiece }) => mountPiece(root.querySelector('[data-stage]'), STAGE))
+    .then((s) => (left ? s.destroy() : (stage = s)))
+    .catch(() => {});
+  return () => {
+    left = true;
+    off();
+    stage?.destroy();
+  };
+}
+
+// ----- 방 목록 -----
+
+function mountList(inner) {
+  inner.innerHTML = `
+    <div class="setup-kicker">ONLINE</div>
+    <h1>온라인 대국</h1>
+    <button type="button" class="btn btn-primary btn-wide" data-create>방 만들기</button>
+    <section class="room-list-section">
+      <h2 class="setup-label">열린 방</h2>
+      <ul class="room-list" data-rooms></ul>
+    </section>`;
+  const create = inner.querySelector('[data-create]');
+  const ul = inner.querySelector('[data-rooms]');
+  create.addEventListener('click', async () => {
+    create.disabled = true;
+    try {
+      await createRoom();
+    } finally {
+      create.disabled = getStatus() !== 'ready';
+    }
+  });
+
+  function render() {
+    const status = getStatus();
+    create.disabled = status !== 'ready';
+    ul.replaceChildren();
+    const rooms = listRooms();
+    if (status !== 'ready' || !rooms.length) {
+      const li = document.createElement('li');
+      li.className = 'room-empty';
+      li.textContent =
+        status === 'error'
+          ? '연결하지 못했어요. 새로고침해 보세요.'
+          : status !== 'ready'
+            ? '연결하는 중…'
+            : '열린 방이 없어요. 방을 만들어 상대를 기다려 보세요.';
+      ul.append(li);
+      return;
+    }
+    const joining = joiningRoomId();
+    for (const r of rooms) {
+      const li = document.createElement('li');
+      li.className = 'room-item';
+      li.insertAdjacentHTML('beforeend', avatarPortrait(r.host.avatar));
+      const text = document.createElement('div');
+      text.className = 'room-text';
+      const title = document.createElement('strong');
+      title.textContent = r.title;
+      const host = document.createElement('small');
+      host.textContent = r.host.nickname;
+      text.append(title, host);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn btn-small room-join';
+      b.textContent = r.id === joining ? '들어가는 중…' : r.full ? '꽉 참' : '입장';
+      b.disabled = r.full || Boolean(joining);
+      b.addEventListener('click', () => joinRoom(r.host.userId, r.id));
+      li.append(text, b);
+      ul.append(li);
+    }
+  }
+  const offRooms = onRoomsChange(render);
+  const offRoom = onRoomChange(render); // 들어가는 중 표시
+  return () => {
+    offRooms();
+    offRoom();
+  };
+}
+
+// ----- 방 안 -----
+
+function mountRoom(inner, roomId) {
+  const r0 = getRoom();
+  if (!r0 || r0.id !== roomId) {
+    queueMicrotask(() => navigate('#/online'));
+    return () => {};
+  }
+  const host = r0.role === 'host';
+  inner.innerHTML = `
+    <div class="setup-kicker">ROOM</div>
+    <h1 data-title></h1>
+    <section>
+      <h2 class="setup-label">플레이어</h2>
+      <ul class="room-seats" data-seats></ul>
+    </section>
+    <section>
+      <h2 class="setup-label" id="room-color">${host ? '내 색' : '내 색 (방장이 정해요)'}</h2>
+      <div class="option-row colors" role="radiogroup" aria-labelledby="room-color" data-colors></div>
+    </section>
+    <section>
+      <h2 class="setup-label">시간</h2>
+      <p class="room-note">무제한 <span class="muted">· 시간 설정은 준비 중이에요</span></p>
+    </section>
+    <button type="button" class="btn btn-primary btn-wide" data-start></button>
+    <button type="button" class="caption room-leave" data-leave>${host ? '방 닫기' : '방 나가기'}</button>`;
+  const $ = (sel) => inner.querySelector(sel);
+
+  const colors = radioGroup(
+    $('[data-colors]'),
+    Object.entries(COLOR_NAME).map(([value, label]) => ({ value, label, html: label })),
+    myColorIn(r0),
+    (v) => setHostColor(v),
+  );
+  if (!host) colors.disable(true);
+
+  const start = $('[data-start]');
+  start.addEventListener('click', async () => {
+    start.disabled = true;
+    await startRoomGame();
+  });
+  $('[data-leave]').addEventListener('click', () => {
+    leaveRoom();
+    navigate('#/online');
+  });
+
+  function seat(p, label) {
+    const li = document.createElement('li');
+    li.className = 'room-seat';
+    if (p) li.insertAdjacentHTML('beforeend', avatarPortrait(p.avatar));
+    else li.insertAdjacentHTML('beforeend', '<span class="portrait room-seat-empty" aria-hidden="true"></span>');
+    const name = document.createElement('span');
+    name.className = 'room-seat-name';
+    name.textContent = p ? p.nickname : '상대를 기다리는 중…';
+    const tag = document.createElement('span');
+    tag.className = 'room-seat-color';
+    tag.textContent = label;
+    li.append(name, tag);
+    return li;
+  }
+
+  function render(r) {
+    if (!r || r.id !== roomId) return; // 방이 닫히면 rooms.js가 목록으로 보낸다
+    $('[data-title]').textContent = r.title;
+    const hc = r.hostColor;
+    const hostLabel = hc === 'random' ? '무작위' : COLOR_NAME[hc];
+    const guestLabel = hc === 'random' ? '무작위' : COLOR_NAME[hc === 'white' ? 'black' : 'white'];
+    const seats = $('[data-seats]');
+    seats.replaceChildren(seat(r.host, `방장 · ${hostLabel}`), seat(r.guest, r.guest ? guestLabel : ''));
+    colors.set(myColorIn(r));
+    if (host) {
+      start.hidden = false;
+      start.disabled = !r.guest;
+      start.textContent = r.guest ? '시작' : '상대를 기다리는 중';
+    } else {
+      start.disabled = true;
+      start.textContent = '방장이 시작하기를 기다리는 중';
+    }
+  }
+  const offRoom = onRoomChange(render);
+  const offPeople = onPeopleChange(() => render(getRoom()));
+
+  return () => {
+    offRoom();
+    offPeople();
+    // 시작하지 않고 화면을 떠나면 방에서 나간다
+    if (getRoom()?.id === roomId) leaveRoom();
+  };
+}

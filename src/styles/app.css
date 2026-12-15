@@ -291,6 +291,22 @@ button { font: inherit; color: inherit; }
 .levels .option small { font-size: 11px; color: var(--soft); }
 .levels .option[aria-checked='true'] { background: var(--text); color: #fff; }
 .levels .option[aria-checked='true'] small { color: rgba(255, 255, 255, 0.6); }
+/* 온라인: 방 목록과 방 안 */
+.setup-online .btn-primary + .room-list-section { margin-top: 34px; }
+.room-list, .room-seats { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.room-item, .room-seat { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 4px; border-bottom: 1px solid rgba(0, 0, 0, 0.06); --pt: 32px; }
+.room-text { flex: 1; min-width: 0; display: grid; }
+.room-text strong, .room-seat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+.room-seat-name { flex: 1; min-width: 0; }
+.room-text small, .room-seat-color { font-size: 12px; color: var(--soft); }
+.room-empty { padding: 14px 4px; font-size: 14px; line-height: 1.5; color: var(--soft); }
+.room-join { flex: none; }
+.room-seat-empty { width: var(--pt); height: var(--pt); border-radius: 50%; border: 1px dashed #c8c8c6; box-sizing: border-box; }
+.room-note { margin: 0; font-size: 15px; }
+.room-leave { display: block; margin: 14px auto 0; }
+.colors .option:disabled { cursor: default; }
+.colors .option:disabled:hover { color: var(--soft); }
+.colors .option[aria-checked='true']:disabled:hover { color: var(--text); }
 /* 코치: 얇은 선으로 나눈 목록 */
 .setup-coach .option-row.levels { display: block; border-top: 1px solid var(--line); }
 .setup-coach .levels .option { width: 100%; height: 46px; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 4px; border-radius: 0; border-bottom: 1px solid rgba(0, 0, 0, 0.06); }

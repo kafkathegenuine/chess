@@ -1,7 +1,6 @@
 import { navigate } from '../router.js';
 import { startGame } from '../game-start.js';
 import { getStatus, onPeopleChange } from '../net/lobby.js';
-import { startSeek, stopSeek, seekingSince, onOnlineChange } from '../net/online-game.js';
 import { mountLobby } from '../ui/lobby-popover.js';
 import { blurFilter } from '../home3d/carousel.js';
 import { go } from '../router.js';
@@ -14,11 +13,6 @@ import { icon } from '../ui/icons.js';
 const MODES = ['로컬', '봇', '코치', '온라인'];
 const ONLINE = 3;
 const START = 1; // 처음엔 나이트(봇)
-
-const elapsed = (since) => {
-  const sec = Math.max(0, Math.floor((Date.now() - since) / 1000));
-  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
-};
 
 /**
  * 홈: 흰 바탕에 검은 3D 기물 회전판. 가운데 기물을 누르면 그 모드로 들어간다.
@@ -55,10 +49,7 @@ export function mount(container) {
         if (id && alive) navigate(`#/game/${id}`);
       } else if (i === 1) navigate('#/setup/bot');
       else if (i === 2) navigate('#/setup/coach');
-      else if (i === ONLINE) {
-        if (seekingSince()) stopSeek();
-        else if (getStatus() === 'ready') await startSeek();
-      }
+      else if (i === ONLINE) navigate('#/online');
     } finally {
       busy = false;
       renderLabel();
@@ -66,11 +57,10 @@ export function mount(container) {
   }
 
   function nameFor(i) {
-    if (i === ONLINE && seekingSince()) return elapsed(seekingSince());
     return MODES[i];
   }
   function subFor(i) {
-    if (i !== ONLINE || seekingSince()) return '';
+    if (i !== ONLINE) return '';
     const s = getStatus();
     if (s === 'error') return '연결하지 못했어요';
     if (s !== 'ready') return '연결하는 중';
@@ -130,7 +120,6 @@ export function mount(container) {
     }
     [...nav.children].forEach((b, i) => {
       b.textContent = nameFor(i);
-      b.disabled = i === ONLINE && !seekingSince() && getStatus() !== 'ready';
     });
   }
 
@@ -161,9 +150,7 @@ export function mount(container) {
       renderFallback();
     });
 
-  // ----- 온라인 찾기·로비 상태 -----
-  const tick = setInterval(() => seekingSince() && renderLabel(), 1000);
-  const offOnline = onOnlineChange(renderLabel);
+  // ----- 로비 상태 -----
   const offPeople = onPeopleChange(() => renderLabel());
   const offLobby = mountLobby($('[data-lobby]'), { popHost: root });
 
@@ -188,9 +175,6 @@ export function mount(container) {
 
   return () => {
     alive = false;
-    stopSeek(); // 홈을 떠나면 상대 찾기를 그만둔다
-    clearInterval(tick);
-    offOnline();
     offPeople();
     offLobby();
     window.removeEventListener('profile-changed', renderMe);
