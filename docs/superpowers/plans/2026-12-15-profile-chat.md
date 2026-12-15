@@ -106,7 +106,7 @@ describe('historyMeta', () => {
 **Interfaces:**
 - Consumes: Task 1 `mountGameHistory`, Task 2 `mountSettingsPanel`·`mountDataPanel`, Task 3 `mountProfileEditor`
 
-- [ ] **Step 1:** 마크업: `.pf-hero`(편집기) 다음에 `.pf-body` 2열(왼쪽 `nav.pf-index` 180px, 오른쪽 520px 이하). 섹션은 `대전 기록`(`#pf-history`), `설정`, `데이터`, `계정`(로그인했을 때만)이고, 계정 아래에 '만든 것들'을 작은 글씨로 둔다. 각 섹션 제목은 26px/700. 대전 기록 제목 옆에는 기록 개수를 캡션으로 둔다(Task 1에서 개수를 알려 주는 콜백 대신 `games-changed` 후 `ul` 자식 수가 아니라 `listGames()` 결과 길이로 쓴다. 구현은 `mountGameHistory(host, { onCount })` 옵션 하나 추가로).
+- [ ] **Step 1:** 마크업: `.pf-hero`(편집기) 다음에 `.pf-body` 2열(왼쪽 `nav.pf-index` 180px, 오른쪽 520px 이하). 섹션은 `대전 기록`(`#pf-history`), `설정`, `데이터`, `계정`(로그인했을 때만)이고, 계정 아래에 '만든 것들'을 작은 글씨로 둔다. 각 섹션 제목은 26px/700. 대전 기록 제목 옆에는 기록 개수를 캡션으로 둔다. `mountGameHistory(host, { onCount })` 옵션을 더해, 불러올 때마다 `listGames()` 결과 길이로 부른다.
 - [ ] **Step 2:** 목차: `01 대전 기록 / 02 설정 / 03 데이터 / 04 계정`. 누르면 `scrollIntoView({behavior:'smooth'})`(해시 라우터를 건드리지 않게 `preventDefault`). `IntersectionObserver`로 보이는 섹션에 `.on`을 붙인다. 계정이 숨으면 목차 줄도 숨긴다. `position: sticky; top: 104px`. 760px 이하에서는 목차를 숨기고 1열.
 - [ ] **Step 3:** 계정 섹션: 로그인했을 때만 보이고 메일, 동기화 상태, 로그아웃(지금 코드 그대로). 손님 분기(구글 로그인 버튼)는 지운다(Task 3의 머리 버튼이 대신함). `cloudEnabled`가 거짓이면 늘 숨긴다.
 - [ ] **Step 4:** 해제 함수에서 옵저버·리스너를 모두 푼다.
@@ -150,7 +150,7 @@ it('빈 목록은 빈 배열', () => expect(groupChat([], 'me')).toEqual([]));
 - [ ] **Step 5: 팝업 반영**
   - 머리 `<div class="lobby-head"><b>로비</b><span>N명 접속</span></div>`.
   - 로그는 `groupChat` 결과로 그린다. 시간 줄은 `li.lobby-time`(timeFmt, 가운데 작은 회색). 메시지는 `li.lobby-msg(.mine)(.cont)` 안에 얼굴(`avatarPortrait`, 24px, 남의 첫 글만 보이고 이어진 글은 자리만 차지) + `.lobby-name`(남의 첫 글만) + `.lobby-bubble`.
-  - 얼굴은 `people`에서 `id === msg.from`으로 찾고, 없으면 `{type:'logo'}`. (`onPeopleChange`가 주는 항목에 id가 있는지 `net/lobby.js:60` 근처에서 확인하고, 없으면 id를 함께 넘기게 거기를 고친다.)
+  - 얼굴은 `people`에서 `p.userId === msg.from`으로 찾고(`onPeopleChange` 항목은 `{userId, nickname, avatar, busy, seeking}`), 없으면 `{type:'logo'}`.
   - 마우스를 올리면 보이는 시간(`li.title`)은 유지한다.
   - 입력: 폼 안에 입력칸과 `button.lobby-send`(위 화살표 아이콘, 검은 원). Enter도 그대로 된다. 비활성일 때는 버튼도 비활성.
   - 접속자: `li`마다 얼굴 26px + 초록 점(`#34c759`) + 이름. '나'는 굵게, 내 얼굴은 `getProfile().avatar`.
