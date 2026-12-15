@@ -70,3 +70,35 @@ describe('keyAction', () => {
     expect(keyAction({ key: 'ArrowLeft', altKey: true })).toBeNull();
   });
 });
+
+import { pixelRect, blurFilter } from '../../src/home3d/carousel.js';
+
+describe('pixelRect (기물이 차지하는 화면 영역)', () => {
+  it('NDC 점들을 위-왼쪽 기준 픽셀 상자로 바꾸고 여백을 더한다', () => {
+    // 가운데 절반: x -0.5~0.5, y -0.5~0.5 → 100×100 캔버스의 25~75
+    const r = pixelRect([{ x: -0.5, y: 0.5 }, { x: 0.5, y: -0.5 }], 100, 100, 5);
+    expect(r).toEqual({ x: 20, y: 20, w: 60, h: 60 });
+  });
+  it('y는 위가 0이다(NDC는 위가 +1)', () => {
+    const r = pixelRect([{ x: -1, y: 1 }, { x: 0, y: 0.5 }], 200, 100, 0);
+    expect(r).toEqual({ x: 0, y: 0, w: 100, h: 25 });
+  });
+  it('캔버스 밖으로 나간 부분은 잘라 낸다', () => {
+    const r = pixelRect([{ x: 0.8, y: 0.2 }, { x: 1.5, y: -0.2 }], 100, 100, 4);
+    expect(r).toEqual({ x: 86, y: 36, w: 14, h: 28 });
+  });
+  it('완전히 화면 밖이면 null', () => {
+    expect(pixelRect([{ x: 1.2, y: 0 }, { x: 1.6, y: 0.3 }], 100, 100, 2)).toBeNull();
+  });
+});
+
+describe('blurFilter (흐림 값을 0.05px 단위로)', () => {
+  it('아주 작으면 흐림 없음', () => {
+    expect(blurFilter(0.02)).toBe('none');
+  });
+  it('0.05px 단위로 맞춰서 조금 바뀐 값은 같은 글자가 된다', () => {
+    expect(blurFilter(0.81)).toBe('blur(0.80px)');
+    expect(blurFilter(0.82)).toBe('blur(0.80px)');
+    expect(blurFilter(1.6)).toBe('blur(1.60px)');
+  });
+});

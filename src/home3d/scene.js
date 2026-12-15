@@ -1,15 +1,16 @@
 import {
   WebGLRenderer, NeutralToneMapping, Scene, Mesh, PlaneGeometry, MeshBasicMaterial,
-  PerspectiveCamera, Group, Raycaster, Vector2, Clock,
+  PerspectiveCamera, Group, Raycaster, Vector2, Vector3, Box3, Clock,
 } from 'three';
 import { loadPieceGeometries } from './pieces.js';
 import { studioEnvironment, pieceMaterial, shadowTexture } from './studio.js';
-import { PIECE_COUNT, layoutPiece, rubberBand, settleIndex, approach, keyAction } from './carousel.js';
+import { PIECE_COUNT, layoutPiece, rubberBand, settleIndex, approach, keyAction, pixelRect, blurFilter } from './carousel.js';
 
 /*
  * 3D 기물 회전판 (확정 시안 v12).
  * - 배경은 페이지(CSS #fff)가 칠한다. WebGL은 투명하게 그려서 톤 보정이 배경에 닿지 않는다.
  * - 기물마다 2D 캔버스 한 장: 공유 렌더러로 그 기물만 그려 옮기고, 옆 기물 캔버스에만 CSS blur를 건다
+ *   (그리기·옮기기는 그 기물이 차지하는 영역만. 흐림·쌓는 순서는 바뀔 때만 건드린다)
  *   (후처리 심도 효과는 픽셀이 깨져 보이고 배경을 회색으로 만들었다).
  * - 맨 위의 투명한 WebGL 캔버스가 끌기·누르기를 받는다.
  */
@@ -128,10 +129,13 @@ export async function mountCarousel(host, { index = 1, onChange = () => {}, onAc
       const vNeed = (2 * Math.atan(Math.tan(needHalf / 2) / aspect) * 180) / Math.PI;
       camera.fov = Math.max(FOV, vNeed);
       camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
       for (const c of layers) {
         c.width = Math.round(width * dpr);
         c.height = Math.round(height * dpr);
       }
+      // 캔버스 크기를 바꾸면 내용이 지워진다: 칠한 영역 기록도 비운다
+      drawn.forEach((d) => (d.rect = null));
     }
     const ro = new ResizeObserver(resize);
     ro.observe(host);
@@ -176,24 +180,64 @@ export async function mountCarousel(host, { index = 1, onChange = () => {}, onAc
       }
     }
 
+    // 기물마다 지난번에 칠한 영역·흐림·쌓는 순서. 바뀐 것만 다시 한다
+    const drawn = layers.map(() => ({ rect: null, filter: '', z: '' }));
+    const box = new Box3();
+    const corner = new Vector3();
+    const cornersNdc = Array.from({ length: 8 }, () => ({ x: 0, y: 0 }));
+
+    /** 기물(그림자 포함)이 화면에서 차지하는 영역(캔버스 픽셀, 위-왼쪽 기준). 화면 밖이면 null */
+    function pieceRect(p) {
+      box.setFromObject(p);
+      for (let k = 0; k < 8; k++) {
+        corner.set(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z);
+        corner.project(camera);
+        cornersNdc[k].x = corner.x;
+        cornersNdc[k].y = corner.y;
+      }
+      return pixelRect(cornersNdc, width * dpr, height * dpr, 2 * dpr + 2);
+    }
+
     function draw() {
+      const H = height * dpr;
+      renderer.setScissorTest(true);
       pieces.forEach((p, i) => {
-        pieces.forEach((q) => {
-          q.visible = q === p;
-        });
-        renderer.render(scene, camera);
         const c = layers[i];
         const ctx = c.getContext('2d');
-        ctx.clearRect(0, 0, c.width, c.height);
-        ctx.drawImage(input, 0, 0);
-        const b = p.userData.blur;
-        c.style.filter = b < 0.03 ? 'none' : `blur(${b.toFixed(2)}px)`;
-        c.dataset.depth = String(b);
+        const before = drawn[i].rect;
+        const r = pieceRect(p);
+        if (before) ctx.clearRect(before.x, before.y, before.w, before.h);
+        drawn[i].rect = r;
+        if (r) {
+          pieces.forEach((q) => {
+            q.visible = q === p;
+          });
+          // setScissor는 CSS 픽셀, 아래-왼쪽 기준. 한 칸 넉넉히 잡아 옮길 영역을 다 덮는다
+          const x = Math.max(0, r.x / dpr - 1);
+          const y = Math.max(0, (H - r.y - r.h) / dpr - 1);
+          renderer.setScissor(x, y, r.w / dpr + 2, r.h / dpr + 2);
+          renderer.render(scene, camera);
+          ctx.clearRect(r.x, r.y, r.w, r.h);
+          ctx.drawImage(input, r.x, r.y, r.w, r.h, r.x, r.y, r.w, r.h);
+        }
+        const f = blurFilter(p.userData.blur);
+        if (f !== drawn[i].filter) {
+          c.style.filter = f;
+          drawn[i].filter = f;
+        }
       });
+      renderer.setScissorTest(false);
       // 가운데(덜 흐린) 기물이 위로 오게. 모두 음수라 홈의 글자·버튼 아래에 있다
-      [...layers].sort((a, b) => b.dataset.depth - a.dataset.depth).forEach((c, n) => {
-        c.style.zIndex = String(n - 10);
-      });
+      pieces
+        .map((p, i) => ({ i, b: p.userData.blur }))
+        .sort((a, b) => b.b - a.b)
+        .forEach(({ i }, n) => {
+          const z = String(n - 10);
+          if (z !== drawn[i].z) {
+            layers[i].style.zIndex = z;
+            drawn[i].z = z;
+          }
+        });
       pieces.forEach((q) => {
         q.visible = true;
       });

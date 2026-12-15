@@ -57,3 +57,33 @@ export function keyAction(e) {
   if (e.key === 'Enter' && !e.repeat) return 'press';
   return null;
 }
+
+/**
+ * 기물이 차지하는 화면 영역. NDC 점들(x·y는 -1~1, y는 위가 +1)을 위-왼쪽 기준 픽셀 상자로 바꾸고
+ * 사방에 pad를 더한 뒤 캔버스 안으로 자른다. 화면 밖이면 null.
+ * @param {Array<{ x: number, y: number }>} points
+ * @returns {{ x: number, y: number, w: number, h: number } | null}
+ */
+export function pixelRect(points, width, height, pad) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of points) {
+    const px = ((p.x + 1) / 2) * width;
+    const py = ((1 - p.y) / 2) * height;
+    x0 = Math.min(x0, px);
+    x1 = Math.max(x1, px);
+    y0 = Math.min(y0, py);
+    y1 = Math.max(y1, py);
+  }
+  const left = Math.max(0, Math.floor(x0 - pad));
+  const top = Math.max(0, Math.floor(y0 - pad));
+  const right = Math.min(width, Math.ceil(x1 + pad));
+  const bottom = Math.min(height, Math.ceil(y1 + pad));
+  if (right <= left || bottom <= top) return null;
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
+/** CSS 흐림. 0.05px 단위로 맞춰서, 눈에 안 보이는 변화로 브라우저가 흐림을 다시 계산하지 않게 한다. */
+export function blurFilter(px) {
+  const q = Math.round(px * 20) / 20;
+  return q < 0.05 ? 'none' : `blur(${q.toFixed(2)}px)`;
+}
