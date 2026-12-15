@@ -30,8 +30,8 @@ export function mount(container) {
   root.innerHTML = `
     <div class="home-stage" data-stage></div>
     <div class="home-label" data-label>
-      <div class="home-name" data-name aria-live="polite"></div>
-      <div class="home-sub" data-sub></div>
+      <nav class="home-modes" data-modes aria-label="모드"><span class="home-modes-bar" aria-hidden="true"></span></nav>
+      <div class="home-sub" data-sub aria-live="polite"></div>
     </div>
     <nav class="home-fallback" data-fallback aria-label="새 게임" hidden></nav>
     <div class="home-dock glass">
@@ -67,9 +67,6 @@ export function mount(container) {
     }
   }
 
-  // ----- 기물 아래 이름 -----
-  let shownName = null;
-  let fadeTimer = null;
   function nameFor(i) {
     if (i === ONLINE && seekingSince()) return elapsed(seekingSince());
     return MODES[i];
@@ -81,29 +78,39 @@ export function mount(container) {
     if (s !== 'ready') return '연결하는 중';
     return '';
   }
+  // 기물 아래: 모드 이름 네 개를 한 줄로. 지금 모드만 검정, 그 아래 밑줄이 따라 움직인다.
+  // 다른 이름을 누르면 그 기물로 넘어가고, 지금 모드 이름을 누르면 기물을 누른 것과 같다.
+  const modesNav = $('[data-modes]');
+  const bar = modesNav.querySelector('.home-modes-bar');
+  const modeBtns = MODES.map((_, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'home-mode-btn';
+    b.addEventListener('click', () => {
+      if (!carousel) return;
+      if (i !== current) return carousel.select(i);
+      carousel.press(); // 들렸다 내려앉는 모양만
+      activate(i);
+    });
+    modesNav.append(b);
+    return b;
+  });
+  function placeBar() {
+    const b = modeBtns[current];
+    bar.style.width = `${b.offsetWidth}px`;
+    bar.style.transform = `translateX(${b.offsetLeft}px)`;
+  }
+  const barObserver = new ResizeObserver(placeBar); // 글꼴이 늦게 오거나 찾는 시간 글자 폭이 바뀌어도 맞춘다
+  barObserver.observe(modesNav);
+
   function renderLabel() {
     if (fallback) return renderFallback();
-    const name = nameFor(current);
     $('[data-sub]').textContent = subFor(current);
-    const el = $('[data-name]');
-    // 모드가 바뀔 때만 살짝 사라졌다 나타난다(찾는 시간은 그 자리에서 바뀐다)
-    const mode = current === ONLINE && seekingSince() ? 'seek' : current;
-    if (shownName === mode) {
-      el.textContent = name;
-      return;
-    }
-    const first = shownName === null;
-    shownName = mode;
-    clearTimeout(fadeTimer);
-    if (first) {
-      el.textContent = name;
-      return;
-    }
-    el.classList.add('fading');
-    fadeTimer = setTimeout(() => {
-      el.textContent = nameFor(current);
-      el.classList.remove('fading');
-    }, 120);
+    modeBtns.forEach((b, i) => {
+      b.textContent = nameFor(i);
+      b.setAttribute('aria-current', String(i === current));
+    });
+    placeBar();
   }
 
   // ----- 대체 화면: 글자 버튼 네 개 -----
@@ -140,6 +147,7 @@ export function mount(container) {
       if (!alive) return c.destroy(); // 불러오는 사이에 떠났으면 바로 치운다
       carousel = c;
       root.classList.add('ready');
+      requestAnimationFrame(() => modesNav.classList.add('bar-ready')); // 처음 자리 잡을 때는 미끄러지지 않게
     })
     .catch((err) => {
       if (!alive) return;
@@ -179,7 +187,7 @@ export function mount(container) {
     alive = false;
     stopSeek(); // 홈을 떠나면 상대 찾기를 그만둔다
     clearInterval(tick);
-    clearTimeout(fadeTimer);
+    barObserver.disconnect();
     offOnline();
     offPeople();
     offLobby();

@@ -95,8 +95,14 @@ button { font: inherit; color: inherit; }
 .home-stage .c3d-input.dragging { cursor: var(--cur-down) !important; }
 .home-label { position: absolute; left: 0; right: 0; bottom: 16vh; z-index: 1; text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
 .home.ready .home-label { opacity: 1; }
-.home-name { display: inline-block; min-height: 1.4em; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); font-variant-numeric: tabular-nums; transition: opacity 0.25s; }
-.home-name.fading { opacity: 0; }
+/* 모드 이름 네 개: 지금 모드만 검정, 밑줄이 따라 미끄러진다 */
+.home-modes { position: relative; display: inline-flex; gap: clamp(22px, 4vw, 40px); padding-bottom: 6px; pointer-events: auto; }
+.home-mode-btn { padding: 6px 0; border: 0; background: none; font: inherit; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; color: #bdbdba; font-variant-numeric: tabular-nums; white-space: nowrap; transition: color 0.3s; }
+.home-mode-btn:hover { color: #7a7a77; }
+.home-mode-btn[aria-current='true'] { color: var(--text); }
+.home-mode-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 4px; }
+.home-modes-bar { position: absolute; left: 0; bottom: 2px; width: 0; height: 1.5px; border-radius: 1px; background: var(--text); }
+.home-modes.bar-ready .home-modes-bar { transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .home-sub { min-height: 1.4em; margin-top: 2px; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; color: var(--soft); }
 /* 3D를 못 그릴 때: 글자 버튼 네 개 */
 .home-fallback { position: absolute; inset: 0; z-index: 1; display: flex; justify-content: center; align-items: center; gap: clamp(24px, 6vw, 64px); }
