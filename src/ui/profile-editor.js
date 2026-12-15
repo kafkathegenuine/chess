@@ -1,14 +1,17 @@
 import { getProfile, setProfile, photoToAvatar, NICKNAME_MAX, cleanNickname, DEFAULT_PROFILE } from '../profile.js';
 import { getSelfId, publicName, onPeopleChange } from '../net/lobby.js';
 import { AVATAR_PRESETS, avatarPortrait } from './portrait.js';
-import { icon } from './icons.js';
+import { icon, googleIcon } from './icons.js';
+import { cloudEnabled, signInWithGoogle } from '../net/cloud.js';
+import { getSyncState } from '../net/cloud-sync.js';
 import { showToast } from './toast.js';
 
 const sameAvatar = (a, b) =>
   a?.type === b?.type && (a.type !== 'piece' || a.role === b.role) && (a.type !== 'photo' || a.dataUrl === b.dataUrl);
 
 /**
- * 내 프로필: 프로필 이미지(기본 그림 또는 사진)와 닉네임을 페이지 안에서 바로 고친다.
+ * 프로필 머리: 큰 프로필 그림, 큰 닉네임, 그림 고르기, (손님이면) 구글 Login 버튼을 가운데 세로로 둔다.
+ * 프로필 이미지(기본 그림 또는 사진)와 닉네임을 페이지 안에서 바로 고친다.
  * 그림을 누르면 바로 저장하고, 닉네임은 Enter나 입력칸을 벗어날 때 저장한다.
  * 닉네임을 비우면 손님 이름(Guest-xxxx)으로 돌아간다.
  * @param {HTMLElement} host
@@ -19,10 +22,9 @@ export function mountProfileEditor(host) {
   root.className = 'profile-editor';
   root.innerHTML = `
     <div class="profile-preview" data-preview></div>
-    <div class="profile-fields">
-      <input type="text" class="profile-nick" maxlength="${NICKNAME_MAX}" autocomplete="off" spellcheck="false" aria-label="닉네임" data-nickname />
-      <div class="avatar-choices" role="radiogroup" aria-label="프로필 이미지" data-choices></div>
-    </div>
+    <input type="text" class="profile-nick" maxlength="${NICKNAME_MAX}" autocomplete="off" spellcheck="false" aria-label="닉네임" data-nickname />
+    <div class="avatar-choices" role="radiogroup" aria-label="프로필 이미지" data-choices></div>
+    <button type="button" class="login-btn" data-login hidden>${googleIcon(18)}<span>Login</span></button>
     <input type="file" accept="image/*" hidden data-file />`;
   host.append(root);
   const $ = (sel) => root.querySelector(sel);
@@ -100,6 +102,24 @@ export function mountProfileEditor(host) {
   });
   nick.addEventListener('blur', commitNick);
 
+  // ----- 구글 Login: 손님이고 동기화를 쓰는 빌드에서만 -----
+  const login = $('[data-login]');
+  const renderLogin = () => {
+    login.hidden = !cloudEnabled || Boolean(getSyncState().user);
+  };
+  login.addEventListener('click', async () => {
+    login.disabled = true;
+    try {
+      await signInWithGoogle(); // 구글 화면으로 넘어간다
+    } catch (err) {
+      console.error(err);
+      showToast('로그인 화면을 열지 못했어요. 잠시 뒤에 다시 해 주세요.');
+      login.disabled = false;
+    }
+  });
+  window.addEventListener('sync-changed', renderLogin);
+  renderLogin();
+
   const render = () => {
     renderNick();
     renderChoices();
@@ -111,6 +131,7 @@ export function mountProfileEditor(host) {
   return () => {
     offPeople();
     window.removeEventListener('profile-changed', render);
+    window.removeEventListener('sync-changed', renderLogin);
     root.remove();
   };
 }
