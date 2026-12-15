@@ -21,7 +21,7 @@ const elapsed = (since) => {
 
 /**
  * 홈: 흰 바탕에 검은 3D 기물 회전판. 가운데 기물을 누르면 그 모드로 들어간다.
- * 로고는 위 막대(topbar.js)가 맡는다. 홈에서는 위 막대의 프로필을 숨기고, 아래 가운데 유리 알약 둘(프로필·로비)이 대신한다.
+ * 로고는 위 막대(topbar.js)가 맡는다. 홈에서는 위 막대의 프로필을 숨기고, 아래 가운데 유리 알약 하나(프로필·로비 아이콘)가 대신한다.
  * 3D 코드는 여기서만 import()로 불러온다. WebGL이 없거나 기물을 못 불러오면 글자 버튼 네 개로 대신한다.
  */
 export function mount(container) {
@@ -34,8 +34,9 @@ export function mount(container) {
       <div class="home-sub" data-sub></div>
     </div>
     <nav class="home-fallback" data-fallback aria-label="새 게임" hidden></nav>
-    <div class="home-dock">
-      <a class="glass-pill home-me" href="#/profile" data-me></a>
+    <div class="home-dock glass">
+      <a class="dock-btn home-me" href="#/profile" data-me></a>
+      <span class="dock-sep" aria-hidden="true"></span>
       <div data-lobby></div>
     </div>`;
   container.append(root);
@@ -156,12 +157,13 @@ export function mount(container) {
   const offPeople = onPeopleChange(() => renderLabel());
   const offLobby = mountLobby($('[data-lobby]'));
 
-  // ----- 프로필 알약: 손님이면 '로그인', 로그인했으면 내 사진과 '프로필' -----
+  // ----- 프로필 아이콘: 손님이면 사람 모양, 로그인했으면 내 사진 -----
   const meLink = $('[data-me]');
   function renderMe() {
-    meLink.innerHTML = getSyncState().user
-      ? `${avatarPortrait(getProfile().avatar)}<span>프로필</span>`
-      : `${icon('user', 19)}<span>로그인</span>`;
+    const signed = Boolean(getSyncState().user);
+    meLink.innerHTML = signed ? avatarPortrait(getProfile().avatar) : icon('user', 20);
+    meLink.setAttribute('aria-label', signed ? '프로필' : '로그인');
+    meLink.title = signed ? '프로필' : '로그인';
   }
   meLink.addEventListener('click', (e) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;

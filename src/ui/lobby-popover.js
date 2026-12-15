@@ -8,7 +8,7 @@ import { icon } from './icons.js';
 const timeFmt = new Intl.DateTimeFormat('ko', { hour: '2-digit', minute: '2-digit', hour12: false });
 
 /**
- * 홈 아래 가운데 '로비' 유리 알약: 새 채팅 녹색 점, 누르면 알약 위로 유리 팝업(왼쪽 채팅, 오른쪽 접속자).
+ * 홈 아래 가운데 유리 알약 안의 로비 아이콘: 새 채팅 녹색 점, 누르면 알약 위로 유리 팝업(왼쪽 채팅, 오른쪽 접속자).
  * 녹색 점은 페이지를 연 뒤(또는 로비를 마지막으로 연 뒤) 다른 사람이 보낸 메시지만 센다.
  * 읽음 상태는 저장하지 않는다. 팝업 바깥을 누르거나 Esc를 누르면 닫힌다.
  * @param {HTMLElement} host
@@ -18,8 +18,8 @@ export function mountLobby(host) {
   const root = document.createElement('div');
   root.className = 'lobby';
   root.innerHTML = `
-    <button type="button" class="glass-pill lobby-btn" aria-label="로비 열기" aria-expanded="false" aria-haspopup="dialog">
-      ${icon('chat', 19)}<span>로비</span><span class="lobby-dot" aria-hidden="true"></span>
+    <button type="button" class="dock-btn lobby-btn" title="로비" aria-label="로비 열기" aria-expanded="false" aria-haspopup="dialog">
+      ${icon('chat', 20)}<span class="lobby-dot" aria-hidden="true"></span>
     </button>
     <div class="lobby-pop" role="dialog" aria-label="로비" hidden>
       <div class="lobby-chat">
