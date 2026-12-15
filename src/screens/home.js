@@ -3,6 +3,11 @@ import { startGame } from '../game-start.js';
 import { getStatus, onPeopleChange } from '../net/lobby.js';
 import { startSeek, stopSeek, seekingSince, onOnlineChange } from '../net/online-game.js';
 import { mountLobby } from '../ui/lobby-popover.js';
+import { go } from '../router.js';
+import { getProfile } from '../profile.js';
+import { getSyncState } from '../net/cloud-sync.js';
+import { avatarPortrait } from '../ui/portrait.js';
+import { icon } from '../ui/icons.js';
 
 /** 기물 순서 = 모드 순서: 폰 로컬, 나이트 봇, 비숍 코치, 룩 온라인 */
 const MODES = ['로컬', '봇', '코치', '온라인'];
@@ -16,7 +21,7 @@ const elapsed = (since) => {
 
 /**
  * 홈: 흰 바탕에 검은 3D 기물 회전판. 가운데 기물을 누르면 그 모드로 들어간다.
- * 로고·로그인은 위 막대(topbar.js)가 맡고, 왼쪽 아래에 로비가 있다.
+ * 로고는 위 막대(topbar.js)가 맡는다. 홈에서는 위 막대의 프로필을 숨기고, 아래 가운데 유리 알약 둘(프로필·로비)이 대신한다.
  * 3D 코드는 여기서만 import()로 불러온다. WebGL이 없거나 기물을 못 불러오면 글자 버튼 네 개로 대신한다.
  */
 export function mount(container) {
@@ -29,7 +34,10 @@ export function mount(container) {
       <div class="home-sub" data-sub></div>
     </div>
     <nav class="home-fallback" data-fallback aria-label="새 게임" hidden></nav>
-    <div data-lobby></div>`;
+    <div class="home-dock">
+      <a class="glass-pill home-me" href="#/profile" data-me></a>
+      <div data-lobby></div>
+    </div>`;
   container.append(root);
   const $ = (sel) => root.querySelector(sel);
 
@@ -147,6 +155,23 @@ export function mount(container) {
   const offOnline = onOnlineChange(renderLabel);
   const offPeople = onPeopleChange(() => renderLabel());
   const offLobby = mountLobby($('[data-lobby]'));
+
+  // ----- 프로필 알약: 손님이면 '로그인', 로그인했으면 내 사진과 '프로필' -----
+  const meLink = $('[data-me]');
+  function renderMe() {
+    meLink.innerHTML = getSyncState().user
+      ? `${avatarPortrait(getProfile().avatar)}<span>프로필</span>`
+      : `${icon('user', 19)}<span>로그인</span>`;
+  }
+  meLink.addEventListener('click', (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    go('#/profile');
+  });
+  window.addEventListener('profile-changed', renderMe);
+  window.addEventListener('sync-changed', renderMe);
+  renderMe();
+  document.body.classList.add('on-home');
   renderLabel();
 
   return () => {
@@ -157,6 +182,9 @@ export function mount(container) {
     offOnline();
     offPeople();
     offLobby();
+    window.removeEventListener('profile-changed', renderMe);
+    window.removeEventListener('sync-changed', renderMe);
+    document.body.classList.remove('on-home');
     carousel?.destroy();
   };
 }

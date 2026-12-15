@@ -3,13 +3,12 @@ import { onPeopleChange, getStatus, getSelfId, publicName } from '../net/lobby.j
 import { onLobbyChat, sendLobbyChat, canLobbyChat } from '../net/lobby-chat.js';
 import { CHAT_MAX } from '../net/sync.js';
 import { hasUnreadSince, getUnreadMark, markLobbyRead } from '../net/lobby-unread.js';
-import { avatarPortrait } from './portrait.js';
+import { icon } from './icons.js';
 
-const MAX_FACES = 3;
 const timeFmt = new Intl.DateTimeFormat('ko', { hour: '2-digit', minute: '2-digit', hour12: false });
 
 /**
- * 홈 왼쪽 아래 로비: 접속자 얼굴 묶음(최대 3), 새 채팅 녹색 점, 누르면 유리 팝업(왼쪽 채팅, 오른쪽 접속자).
+ * 홈 아래 가운데 '로비' 유리 알약: 새 채팅 녹색 점, 누르면 알약 위로 유리 팝업(왼쪽 채팅, 오른쪽 접속자).
  * 녹색 점은 페이지를 연 뒤(또는 로비를 마지막으로 연 뒤) 다른 사람이 보낸 메시지만 센다.
  * 읽음 상태는 저장하지 않는다. 팝업 바깥을 누르거나 Esc를 누르면 닫힌다.
  * @param {HTMLElement} host
@@ -19,8 +18,8 @@ export function mountLobby(host) {
   const root = document.createElement('div');
   root.className = 'lobby';
   root.innerHTML = `
-    <button type="button" class="lobby-btn" aria-label="로비 열기" aria-expanded="false" aria-haspopup="dialog">
-      <span class="lobby-faces" data-faces></span><span class="lobby-dot" aria-hidden="true"></span>
+    <button type="button" class="glass-pill lobby-btn" aria-label="로비 열기" aria-expanded="false" aria-haspopup="dialog">
+      ${icon('chat', 19)}<span>로비</span><span class="lobby-dot" aria-hidden="true"></span>
     </button>
     <div class="lobby-pop" role="dialog" aria-label="로비" hidden>
       <div class="lobby-chat">
@@ -42,13 +41,9 @@ export function mountLobby(host) {
   let messages = [];
   const isOpen = () => !pop.hidden;
 
-  // ----- 얼굴 묶음과 점 -----
-  function renderFaces() {
+  // ----- 알약과 점 -----
+  function renderButton() {
     const status = getStatus();
-    const others = people.slice(0, MAX_FACES);
-    const faces = others.length ? others.map((p) => p.avatar) : [getProfile().avatar];
-    $('[data-faces]').innerHTML = faces.map((a) => avatarPortrait(a)).join('');
-    root.classList.toggle('alone', !others.length);
     root.classList.toggle('offline', status !== 'ready');
     btn.setAttribute('aria-label', status === 'ready' ? `로비 열기, 접속 ${people.length + 1}명` : '로비 열기');
   }
@@ -141,12 +136,11 @@ export function mountLobby(host) {
   });
   const offPeople = onPeopleChange((list) => {
     people = list;
-    renderFaces();
+    renderButton();
     renderPeople();
     renderInput();
   });
   const onProfile = () => {
-    renderFaces();
     renderPeople();
   };
   window.addEventListener('profile-changed', onProfile);

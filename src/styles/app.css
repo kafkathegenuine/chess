@@ -104,18 +104,49 @@ button { font: inherit; color: inherit; }
 .home-mode:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
 .home-mode:disabled { color: var(--soft); }
 
-/* 로비: 왼쪽 아래 얼굴 묶음 + 녹색 점, 누르면 유리 팝업 */
-.lobby { position: absolute; left: 28px; bottom: 26px; z-index: 2; }
-.lobby-btn { position: relative; display: flex; padding: 4px 0; border: 0; background: none; }
-.lobby-faces { display: flex; --pt: 22px; }
-.lobby-faces .portrait { box-shadow: 0 0 0 1.5px #fff; }
-.lobby-faces .portrait + .portrait { margin-left: -6px; }
-.lobby.alone .lobby-faces, .lobby.offline .lobby-faces { opacity: 0.4; }
-.lobby-dot { position: absolute; top: 2px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: #34c759; box-shadow: 0 0 0 1.5px #fff; transform: scale(0); transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1); }
+/* 홈 아래 가운데: 유리 알약 둘(프로필·로비). 위 막대의 프로필은 홈에서 숨긴다 */
+.on-home .topbar [data-me] { visibility: hidden; }
+.home-dock { position: absolute; left: 50%; bottom: 28px; z-index: 2; translate: -50% 0; display: flex; gap: 10px; }
+/* 아이폰 리퀴드 글래스: 반투명 + 흐림, 위아래 빛 반사, 그림자 두 겹 */
+.glass-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.38));
+  -webkit-backdrop-filter: blur(18px) saturate(2);
+  backdrop-filter: blur(18px) saturate(2);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 12px 32px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.06),
+    inset 0 1.5px 1px #fff, inset 0 -1px 1.5px rgba(0, 0, 0, 0.06), inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform 0.2s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.glass-pill::after { content: ''; position: absolute; inset: 1px 10% auto; height: 45%; border-radius: 999px 999px 40% 40%; background: linear-gradient(180deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0)); pointer-events: none; }
+.glass-pill:hover { transform: scale(1.03); }
+.glass-pill:active { transform: scale(0.97); }
+.glass-pill:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+.glass-pill svg { flex: none; }
+.home-me .portrait { --pt: 24px; margin-left: -4px; }
+
+/* 로비 알약: 새 채팅이면 아이콘 오른쪽 위에 녹색 점, 누르면 알약 위로 유리 팝업 */
+.lobby { position: static; }
+.lobby.offline .lobby-btn { color: var(--soft); }
+.lobby-dot { position: absolute; top: 9px; left: 28px; width: 8px; height: 8px; border-radius: 50%; background: #34c759; box-shadow: 0 0 0 1.5px #fff; transform: scale(0); transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .lobby.unread .lobby-dot { transform: scale(1); }
 .lobby-pop {
   position: absolute;
-  left: -8px;
+  left: 50%;
+  translate: -50% 0;
   bottom: calc(100% + 14px);
   width: min(460px, calc(100vw - 40px));
   height: 320px;
@@ -140,7 +171,7 @@ button { font: inherit; color: inherit; }
 .lobby-people li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lobby-people li.me { font-weight: 600; }
 @media (max-width: 600px) {
-  .lobby { left: 18px; bottom: 20px; }
+  .home-dock { bottom: 20px; }
   .lobby-pop { grid-template-columns: minmax(0, 1fr) 100px; height: 300px; }
   .lobby-input { font-size: 16px; } /* iOS가 입력할 때 화면을 확대하지 않게 */
 }
