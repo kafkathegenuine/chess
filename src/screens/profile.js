@@ -2,7 +2,7 @@ import { cloudEnabled, signInWithGoogle, signOut } from '../net/cloud.js';
 import { getSyncState } from '../net/cloud-sync.js';
 import { mountProfileEditor } from '../ui/profile-editor.js';
 import { mountGameHistory } from '../ui/game-history.js';
-import { mountSettingsPanel } from '../ui/settings-panel.js';
+import { mountSettingsPanel, mountDataPanel } from '../ui/settings-panel.js';
 import { showToast } from '../ui/toast.js';
 
 const LICENSE_URL = 'https://creativecommons.org/licenses/by/4.0/';
@@ -34,6 +34,7 @@ export function mount(container) {
   const offEditor = mountProfileEditor($('[data-me]'));
   const offHistory = mountGameHistory($('[data-history]'));
   mountSettingsPanel($('[data-settings]'));
+  mountDataPanel($('[data-settings]'));
 
   function renderAccount() {
     const account = $('[data-account]');

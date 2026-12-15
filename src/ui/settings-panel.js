@@ -4,7 +4,6 @@ import { exportPgns, parsePgns } from '../core/pgn.js';
 import { confirmDialog, alertDialog } from './dialog.js';
 import { downloadText, datedFilename } from './download.js';
 import { BOARD_THEMES, applyBoardTheme } from './board-themes.js';
-import { icon } from './icons.js';
 
 const SWITCHES = {
   play: [
@@ -19,8 +18,8 @@ const SWITCHES = {
 };
 
 /**
- * 설정: 보드 색, 좌표, 착수 소리, 퀸 자동 승격, 형세 막대 기본값, 데이터(PGN 가져오기·내보내기·전체 삭제).
- * 프로필 페이지 안에 그린다.
+ * 설정: 보드 색, 좌표, 착수 소리, 퀸 자동 승격, 형세 막대 기본값. 프로필 페이지 안에 그린다.
+ * 데이터(PGN 가져오기·내보내기·전체 삭제)는 mountDataPanel이 따로 그린다.
  * @param {HTMLElement} host
  */
 export function mountSettingsPanel(host) {
@@ -40,15 +39,7 @@ export function mountSettingsPanel(host) {
         <h3>형세 막대 기본값</h3>
         <div data-eval-switches></div>
       </section>
-      <section>
-        <h3>데이터</h3>
-        <div class="set-actions">
-          <button type="button" class="btn" data-import>${icon('upload', 18)}PGN 가져오기</button>
-          <button type="button" class="btn" data-export>${icon('download', 18)}모두 내보내기</button>
-          <button type="button" class="btn btn-danger" data-clear>${icon('trash', 18)}기록 전체 삭제</button>
-        </div>
-        <input type="file" accept=".pgn,text/plain" multiple hidden data-file>
-      </section>`;
+`;
   host.append(root);
   const $ = (sel) => root.querySelector(sel);
 
@@ -100,7 +91,24 @@ export function mountSettingsPanel(host) {
   $('[data-play-switches]').append(...SWITCHES.play.map(([p, l]) => switchRow(p, l)));
   $('[data-eval-switches]').append(...SWITCHES.eval.map(([p, l]) => switchRow(p, l)));
 
-  // ----- 데이터 -----
+  renderThemes();
+}
+
+/**
+ * 데이터: PGN 가져오기, 모두 내보내기, 기록 전체 삭제. 줄마다 왼쪽 이름, 오른쪽 작은 동작 글자.
+ * @param {HTMLElement} host
+ */
+export function mountDataPanel(host) {
+  const root = document.createElement('div');
+  root.className = 'settings data-panel';
+  root.innerHTML = `
+      <button type="button" class="set-row" data-import><span>PGN 가져오기</span><span class="set-act">파일 고르기</span></button>
+      <button type="button" class="set-row" data-export><span>모두 내보내기</span><span class="set-act">PGN 받기</span></button>
+      <button type="button" class="set-row" data-clear><span>기록 전체 삭제</span><span class="set-act danger">삭제</span></button>
+      <input type="file" accept=".pgn,text/plain" multiple hidden data-file>`;
+  host.append(root);
+  const $ = (sel) => root.querySelector(sel);
+
   $('[data-import]').addEventListener('click', () => $('[data-file]').click());
   $('[data-file]').addEventListener('change', async (e) => {
     const files = [...e.target.files];
@@ -137,6 +145,4 @@ export function mountSettingsPanel(host) {
     await deleteAllGames();
     await alertDialog({ title: '기록을 모두 삭제했어요' });
   });
-
-  renderThemes();
 }
