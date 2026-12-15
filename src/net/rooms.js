@@ -41,6 +41,11 @@ let room = null;
 let pending = null; // { hostId, roomId, timer } 들어가기를 기다리는 중
 let starting = null; // 방장: { guestId, gameId, timer } 손님이 시작을 받았다고 답하기를 기다리는 중
 let startedGameId = null; // 손님: 마지막으로 받은 시작(다시 온 rm-start에 답만 한다)
+// 같은 브라우저의 탭들은 userId가 같아서, 한 사람에게 보낸 메시지가 그 사람의 모든 탭에 간다.
+// 그래서 이 탭과 상관없는 방 메시지에는 답하지 않는다(다른 탭이 '없는 방'·'나갈게요'로 답해 입장을 깨지 않게).
+// 이 탭이 직접 닫았거나 그만둔 방만 기억해 두고 답한다.
+const closedHere = new Set(); // 방장: 이 탭이 닫은 방 → 들어오려 하면 '없어졌어요'
+const gaveUpHere = new Set(); // 손님: 이 탭이 기다리다 그만둔 방 → 뒤늦게 받아 주면 '나갈게요'
 const listeners = new Set();
 
 const newId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -152,7 +157,10 @@ function stopStarting() {
 }
 
 function onJoin(data, from) {
-  if (room?.role !== 'host' || data.roomId !== room.id) return sendTo(from, 'rm-deny', { roomId: data.roomId, reason: 'gone' });
+  if (room?.role !== 'host' || data.roomId !== room.id) {
+    if (closedHere.has(data.roomId)) sendTo(from, 'rm-deny', { roomId: data.roomId, reason: 'gone' });
+    return; // 내 다른 탭의 방일 수 있다: 그 탭이 답한다
+  }
   if (room.guest && room.guest.userId !== from) return sendTo(from, 'rm-deny', { roomId: room.id, reason: 'full' });
   const fresh = !room.guest;
   room = { ...room, guest: person(from) };
@@ -184,6 +192,7 @@ export async function joinRoom(hostId, roomId) {
     roomId,
     timer: setTimeout(() => {
       if (pending?.roomId !== roomId) return;
+      gaveUpHere.add(roomId);
       pending = null;
       notify();
       showToast('방장이 답하지 않았어요.');
@@ -203,8 +212,8 @@ function onState(data, from) {
   const joining = pending && pending.roomId === data.roomId && pending.hostId === from;
   const inIt = room?.role === 'guest' && room.id === data.roomId && room.host.userId === from;
   if (!joining && !inIt) {
-    // 기다리지 않는 방에서 받아 줬다(시간이 지나 그만뒀다): 나간다고 알린다
-    sendTo(from, 'rm-leave', { roomId: data.roomId });
+    // 기다리다 그만둔 방에서 뒤늦게 받아 줬다: 나간다고 알린다. 모르는 방이면 내 다른 탭의 일이니 가만히 둔다
+    if (gaveUpHere.has(data.roomId)) sendTo(from, 'rm-leave', { roomId: data.roomId });
     return;
   }
   clearPending();
@@ -254,6 +263,7 @@ function closeRoom(tell) {
   const r = room;
   if (!r) return notify();
   room = null;
+  if (r.role === 'host') closedHere.add(r.id);
   if (tell) {
     if (r.role === 'host' && r.guest) sendTo(r.guest.userId, 'rm-close', { roomId: r.id });
     if (r.role === 'guest') sendTo(r.host.userId, 'rm-leave', { roomId: r.id });

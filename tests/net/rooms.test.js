@@ -56,9 +56,17 @@ describe('방장', () => {
     expect(sentOf('rm-deny')).toEqual([{ to: 'other', t: 'rm-deny', roomId: id, reason: 'full' }]);
   });
 
-  it('없는 방에 들어오려 하면 거절', () => {
-    recv('rm-join', { roomId: 'x' }, 'guest');
-    expect(sentOf('rm-deny')[0].reason).toBe('gone');
+  it('이 탭이 닫은 방에 들어오려 하면 없어졌다고 답한다', async () => {
+    await rooms.createRoom();
+    const id = rooms.getRoom().id;
+    rooms.leaveRoom();
+    recv('rm-join', { roomId: id }, 'guest');
+    expect(sentOf('rm-deny')).toEqual([{ to: 'guest', t: 'rm-deny', roomId: id, reason: 'gone' }]);
+  });
+
+  it('모르는 방(내 다른 탭의 방일 수 있다)이면 답하지 않는다', () => {
+    recv('rm-join', { roomId: 'other-tab-room' }, 'guest');
+    expect(sentOf('rm-deny')).toEqual([]);
   });
 
   it('시작: 손님 색은 반대, 답이 올 때까지 다시 보낸다', async () => {
@@ -114,6 +122,19 @@ describe('손님', () => {
     await joinAsGuest();
     await recv('rm-start', { roomId: 'r1', gameId: 'g2', color: 'black' }, 'other');
     expect(begin).not.toHaveBeenCalled();
+  });
+
+  it('내 다른 탭이 들어간 방의 소식에는 나간다고 답하지 않는다', () => {
+    recv('rm-state', { roomId: 'r9', title: '방', hostColor: 'white' }, 'host');
+    expect(sentOf('rm-leave')).toEqual([]);
+    expect(rooms.getRoom()).toBeNull();
+  });
+
+  it('기다리다 그만둔 방이 뒤늦게 받아 주면 나간다고 알린다', async () => {
+    await rooms.joinRoom('host', 'r7');
+    vi.advanceTimersByTime(8000);
+    recv('rm-state', { roomId: 'r7', title: '방', hostColor: 'white' }, 'host');
+    expect(sentOf('rm-leave')).toEqual([{ to: 'host', t: 'rm-leave', roomId: 'r7' }]);
   });
 
   it('방장이 답하지 않으면 그만 기다린다', async () => {
