@@ -30,7 +30,7 @@ export function mount(container) {
   root.innerHTML = `
     <div class="home-stage" data-stage></div>
     <div class="home-label" data-label>
-      <nav class="home-modes" data-modes aria-label="모드"><span class="home-modes-bar" aria-hidden="true"></span></nav>
+      <nav class="home-modes glass" data-modes aria-label="모드"><span class="home-modes-lens" aria-hidden="true"></span></nav>
       <div class="home-sub" data-sub aria-live="polite"></div>
     </div>
     <nav class="home-fallback" data-fallback aria-label="새 게임" hidden></nav>
@@ -78,10 +78,10 @@ export function mount(container) {
     if (s !== 'ready') return '연결하는 중';
     return '';
   }
-  // 기물 아래: 모드 이름 네 개를 한 줄로. 지금 모드만 검정, 그 아래 밑줄이 따라 움직인다.
+  // 기물 아래: 모드 이름 네 개가 든 유리 캡슐. 지금 모드 뒤에 맑은 유리 방울(렌즈)이 따라 움직인다.
   // 다른 이름을 누르면 그 기물로 넘어가고, 지금 모드 이름을 누르면 기물을 누른 것과 같다.
   const modesNav = $('[data-modes]');
-  const bar = modesNav.querySelector('.home-modes-bar');
+  const lens = modesNav.querySelector('.home-modes-lens');
   const modeBtns = MODES.map((_, i) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -95,12 +95,20 @@ export function mount(container) {
     modesNav.append(b);
     return b;
   });
-  function placeBar() {
+  // 렌즈는 앞쪽 끝이 빨리, 뒤쪽 끝이 늦게 따라가서 움직일 때 물방울처럼 늘어났다 줄어든다
+  let lensAt = current;
+  function placeLens(animate = true) {
     const b = modeBtns[current];
-    bar.style.width = `${b.offsetWidth}px`;
-    bar.style.transform = `translateX(${b.offsetLeft}px)`;
+    const fast = '0.28s cubic-bezier(0.3, 1.2, 0.4, 1)';
+    const slow = '0.5s cubic-bezier(0.3, 1.25, 0.4, 1)';
+    if (!animate || !modesNav.classList.contains('lens-ready')) lens.style.transition = 'none';
+    else if (current > lensAt) lens.style.transition = `right ${fast}, left ${slow}`;
+    else if (current < lensAt) lens.style.transition = `left ${fast}, right ${slow}`;
+    lens.style.left = `${b.offsetLeft}px`;
+    lens.style.right = `${modesNav.clientWidth - b.offsetLeft - b.offsetWidth}px`;
+    lensAt = current;
   }
-  const barObserver = new ResizeObserver(placeBar); // 글꼴이 늦게 오거나 찾는 시간 글자 폭이 바뀌어도 맞춘다
+  const barObserver = new ResizeObserver(() => placeLens(false)); // 글꼴이 늦게 오거나 찾는 시간 글자 폭이 바뀌어도 맞춘다
   barObserver.observe(modesNav);
 
   function renderLabel() {
@@ -110,7 +118,7 @@ export function mount(container) {
       b.textContent = nameFor(i);
       b.setAttribute('aria-current', String(i === current));
     });
-    placeBar();
+    placeLens();
   }
 
   // ----- 대체 화면: 글자 버튼 네 개 -----
@@ -147,7 +155,7 @@ export function mount(container) {
       if (!alive) return c.destroy(); // 불러오는 사이에 떠났으면 바로 치운다
       carousel = c;
       root.classList.add('ready');
-      requestAnimationFrame(() => modesNav.classList.add('bar-ready')); // 처음 자리 잡을 때는 미끄러지지 않게
+      requestAnimationFrame(() => modesNav.classList.add('lens-ready')); // 처음 자리 잡을 때는 미끄러지지 않게
     })
     .catch((err) => {
       if (!alive) return;
