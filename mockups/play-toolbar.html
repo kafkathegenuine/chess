@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<title>대국 버튼 줄 시안</title>
+<link rel="stylesheet" href="/node_modules/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" />
+<link rel="stylesheet" href="/src/styles/app.css" />
+<style>
+  body { margin: 0; font-family: 'Pretendard Variable', Pretendard, system-ui, sans-serif; }
+  .page { max-width: 1180px; margin: 0 auto; padding: 36px 40px 60px; }
+  .page h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: -0.02em; }
+  .page > p { margin: 0 0 30px; color: var(--soft); font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
+  .v-cap { font-size: 11px; letter-spacing: .24em; color: var(--soft); font-weight: 600; }
+  .v-name { margin: 4px 0 4px; font-size: 17px; font-weight: 700; }
+  .v-desc { margin: 0 0 14px; font-size: 13px; color: var(--caption); min-height: 40px; }
+  /* 오른쪽 열을 흉내 낸 칸 (실제 폭 300px) */
+  .mock { width: 300px; height: 330px; display: flex; flex-direction: column; padding: 18px 0 0; }
+  .mock .cap { font-size: 11px; letter-spacing: .24em; color: var(--soft); font-weight: 600; margin: 0 0 8px 2px; }
+  .mock .mv { display: grid; grid-template-columns: 26px 1fr 1fr; row-gap: 6px; font-size: 14px; padding: 8px 2px; border-top: 1px solid var(--line); }
+  .mock .mv span:nth-child(3n+1) { color: var(--soft); font-size: 12px; }
+  .mock .fill { flex: 1; }
+  .tip { min-height: 16px; margin-top: 8px; font-size: 12px; color: var(--soft); }
+  button { font: inherit; }
+
+  /* ---------- A. 유리 알약 ---------- */
+  .va .bar { position: relative; display: flex; align-items: center; gap: 2px; padding: 5px 8px; }
+  .va .b { position: relative; width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: #3a3a3a; cursor: pointer; transition: transform .15s, background .15s, color .15s; }
+  .va .b:hover:not(:disabled) { background: rgba(255,255,255,.75); color: #000; transform: translateY(-1px); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+  .va .b:active:not(:disabled) { transform: scale(.94); }
+  .va .b:disabled { opacity: .28; cursor: default; }
+  .va .b[aria-pressed='true'] { color: #000; }
+  .va .b[aria-pressed='true']::after { content: ''; position: absolute; bottom: 3px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: #111; }
+  .va .b.danger:hover:not(:disabled) { color: var(--loss); }
+  .va .sep { width: 1px; height: 18px; margin: 0 5px; background: rgba(0,0,0,.12); }
+  .va .push { margin-left: auto; }
+
+  /* ---------- B. 입체 키 ---------- */
+  .vb .bar { display: flex; align-items: center; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .vb .b { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid rgba(0,0,0,.09); border-radius: 11px; background: linear-gradient(#fff, #f6f6f5); color: #3a3a3a; cursor: pointer; box-shadow: 0 2px 0 rgba(0,0,0,.07), 0 3px 8px rgba(0,0,0,.04), inset 0 1px 0 #fff; transition: transform .08s, box-shadow .08s, color .15s; }
+  .vb .b:hover:not(:disabled) { color: #000; border-color: rgba(0,0,0,.16); }
+  .vb .b:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 0 0 rgba(0,0,0,.07), inset 0 1px 2px rgba(0,0,0,.08); }
+  .vb .b:disabled { opacity: .35; cursor: default; box-shadow: none; background: #fafafa; }
+  .vb .b[aria-pressed='true'] { background: linear-gradient(#2a2a2a, #111); color: #fff; border-color: #000; box-shadow: 0 2px 0 #000, inset 0 1px 0 rgba(255,255,255,.12); }
+  .vb .b.danger:hover:not(:disabled) { color: var(--loss); border-color: rgba(194,65,43,.35); }
+  .vb .sep { width: 4px; }
+  .vb .push { margin-left: auto; }
+
+  /* ---------- C. 이름 붙은 알약 ---------- */
+  .vc .bar { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .vc .row { display: flex; align-items: center; gap: 6px; }
+  .vc .seg { display: flex; padding: 3px; border-radius: 12px; background: var(--surface); }
+  .vc .seg .b { height: 34px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border: 0; border-radius: 9px; background: none; color: var(--caption); font-size: 13px; font-weight: 600; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
+  .vc .seg .b.icon-only { padding: 0 8px; }
+  .vc .seg .b:hover:not(:disabled) { background: #fff; color: #000; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  .vc .seg .b:disabled { opacity: .35; cursor: default; }
+  .vc .seg .b[aria-pressed='true'] { background: #fff; color: #000; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .vc .chip { height: 34px; display: flex; align-items: center; gap: 6px; padding: 0 12px; border: 1px solid rgba(0,0,0,.1); border-radius: 999px; background: #fff; color: var(--caption); font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .15s, color .15s; }
+  .vc .chip:hover { border-color: rgba(0,0,0,.3); color: #000; }
+  .vc .chip.danger:hover { border-color: rgba(194,65,43,.5); color: var(--loss); }
+  .vc .chip svg, .vc .seg svg { width: 18px; height: 18px; }
+  .vc .push { margin-left: auto; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>대국 버튼 줄 시안</h1>
+  <p>세 가지 모두 눌러 볼 수 있어요(무르기·무르기 취소·힌트·형세). 실제 앱 아이콘과 색을 썼어요.</p>
+  <div class="grid">
+    <section class="va">
+      <div class="v-cap">A</div><div class="v-name">유리 알약</div>
+      <p class="v-desc">홈 화면 아래 알약과 같은 유리 캡슐 안에 버튼을 넣어요. 켜진 것은 아이콘 아래 작은 점.</p>
+      <div class="mock" data-mock="a"></div>
+    </section>
+    <section class="vb">
+      <div class="v-cap">B</div><div class="v-name">입체 키</div>
+      <p class="v-desc">키보드 키처럼 살짝 솟은 네모 버튼. 누르면 쑥 들어가고, 켜진 것은 검은 키.</p>
+      <div class="mock" data-mock="b"></div>
+    </section>
+    <section class="vc">
+      <div class="v-cap">C</div><div class="v-name">이름 붙은 알약</div>
+      <p class="v-desc">자주 쓰는 무르기·힌트에 이름을 붙인 묶음 버튼, 무승부·기권은 아래 줄 테두리 알약.</p>
+      <div class="mock" data-mock="c"></div>
+    </section>
+  </div>
+</div>
+<script type="module">
+import { icon } from '/src/ui/icons.js';
+
+const S = { a: st(), b: st(), c: st() };
+function st() { return { ply: 3, undone: 0, hint: 0, eval: true }; }
+
+function items(s) {
+  return [
+    { id: 'undo', icon: 'undo', label: '무르기', key: 'Ctrl+Z', g: 0, disabled: s.ply === 0 },
+    { id: 'redo', icon: 'redo', label: '무르기 취소', key: 'Ctrl+Y', g: 0, disabled: s.undone === 0 },
+    { id: 'hint', icon: 'bulb', label: s.hint ? `힌트 ${s.hint}/2` : '힌트', key: 'H', g: 0, pressed: s.hint > 0 },
+    { id: 'eval', icon: 'eval', label: '형세 보기', g: 1, pressed: s.eval },
+    { id: 'draw', icon: 'handshake', label: '무승부 제안', g: 2 },
+    { id: 'resign', icon: 'flag', label: '기권', g: 2, danger: true },
+  ];
+}
+
+const attrs = (it) => `data-id="${it.id}" title="${it.key ? `${it.label} (${it.key})` : it.label}" aria-label="${it.label}" ${it.pressed !== undefined ? `aria-pressed="${it.pressed}"` : ''} ${it.disabled ? 'disabled' : ''}`;
+
+function barAB(list) {
+  let h = '', prev = null;
+  for (const it of list) {
+    if (prev !== null && it.g !== prev) h += `<span class="${it.g === 2 ? 'push' : 'sep'}"></span>`;
+    prev = it.g;
+    h += `<button type="button" class="b${it.danger ? ' danger' : ''}" ${attrs(it)}>${icon(it.icon, 20)}</button>`;
+  }
+  return h;
+}
+
+function barC(list) {
+  const top = list.filter((i) => i.g < 2);
+  const end = list.filter((i) => i.g === 2);
+  const named = { undo: '무르기', hint: null };
+  const seg = (arr) => `<div class="seg">${arr.map((it) => {
+    const text = it.id === 'undo' ? '무르기' : it.id === 'hint' ? (it.pressed ? it.label : '힌트') : '';
+    return `<button type="button" class="b${text ? '' : ' icon-only'}" ${attrs(it)}>${icon(it.icon, 18)}${text ? `<span>${text}</span>` : ''}</button>`;
+  }).join('')}</div>`;
+  return `<div class="row">${seg(top.filter((i) => i.g === 0))}${seg(top.filter((i) => i.g === 1))}</div>
+    <div class="row">${end.map((it) => `<button type="button" class="chip${it.danger ? ' danger' : ''}" ${attrs(it)}>${icon(it.icon, 18)}<span>${it.id === 'draw' ? '무승부' : it.label}</span></button>`).join('')}</div>`;
+}
+
+function render(v) {
+  const s = S[v];
+  const host = document.querySelector(`[data-mock="${v}"]`);
+  const list = items(s);
+  const mv = ['1', 'e4', 'e5', '2', 'Nf3', 'Nc6'].slice(0, s.ply >= 3 ? 6 : [0, 2, 3][s.ply]);
+  const bar = v === 'a' ? `<div class="bar glass">${barAB(list)}</div>` : v === 'b' ? `<div class="bar">${barAB(list)}</div>` : `<div class="bar">${barC(list)}</div>`;
+  host.innerHTML = `<div class="cap">기보</div><div class="mv">${mv.map((m) => `<span>${m}</span>`).join('')}</div><div class="fill"></div>${bar}<div class="tip"></div>`;
+  const tip = host.querySelector('.tip');
+  host.querySelectorAll('button[data-id]').forEach((b) => {
+    b.addEventListener('mouseenter', () => (tip.textContent = b.title));
+    b.addEventListener('mouseleave', () => (tip.textContent = ''));
+    b.addEventListener('click', () => {
+      const id = b.dataset.id;
+      if (id === 'undo' && s.ply) { s.ply--; s.undone++; }
+      else if (id === 'redo' && s.undone) { s.ply++; s.undone--; }
+      else if (id === 'hint') s.hint = (s.hint + 1) % 3;
+      else if (id === 'eval') s.eval = !s.eval;
+      render(v);
+    });
+  });
+}
+['a', 'b', 'c'].forEach(render);
+</script>
+</body>
+</html>

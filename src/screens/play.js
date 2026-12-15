@@ -10,8 +10,9 @@ import { createMoveList } from '../ui/move-list.js';
 import { createEvalBar } from '../ui/eval-bar.js';
 import { createPlayerStrip } from '../ui/player-strip.js';
 import { createActionLinks } from '../ui/action-links.js';
+import { createIconBar } from '../ui/icon-bar.js';
 import { gradeIcon } from '../ui/grade-icons.js';
-import { icon, iconButton } from '../ui/icons.js';
+import { icon } from '../ui/icons.js';
 import { showToast } from '../ui/toast.js';
 import { openResultCard } from '../ui/result-card.js';
 import { choosePromotion } from '../ui/promotion-dialog.js';
@@ -33,6 +34,8 @@ import * as online from '../net/online-game.js';
 import { coachFor } from '../coach/coaches.js';
 
 const FLIP_DELAY_MS = 350;
+// 무르기·무르기 취소로 두 수(내 수와 봇의 응수)를 움직일 때 사이 간격. 한꺼번에 움직이면 같이 움직이는 것처럼 보인다
+const STEP_MS = 280;
 // 봇이 수마다 '생각하는' 최소 시간(ms). 엔진 탐색 시간도 여기에 포함된다
 const BOT_THINK_MIN_MS = 500;
 const BOT_THINK_MAX_MS = 1500;
@@ -107,13 +110,12 @@ function mountGame(container, initialRecord) {
           <p class="coach-text" data-reply-text></p>
         </div>
         <div class="action-links coach-links">
-          <button type="button" class="link" data-hint>힌트</button>
           <button type="button" class="link" data-retry hidden>다시 두기</button>
         </div>
       </div>
       <div class="side-cap">기보</div>
       <div data-moves></div>
-      <div class="move-nav">${iconButton('flip', '보드 뒤집기 (F)', 'data-flip')}</div>
+      <div data-tools></div>
       ${isOnline ? `<section class="chat" data-chat aria-label="채팅">
         <ol class="chat-log" data-chat-log aria-live="polite"></ol>
         <form class="chat-form" data-chat-form>
@@ -141,11 +143,14 @@ function mountGame(container, initialRecord) {
   let liveEval = null;
   let clearFlash = null;
   let clearSaveError = null;
+  let stepTimer = null; // 무르기 두 수 사이
+  let quietMoves = false; // 무르기·무르기 취소 중(착수 소리 없음)
   let hintFen = null; // 힌트를 보여 준 국면
   let hintLevel = 0; // 0 없음, 1 움직일 기물, 2 최선의 수 화살표
 
   const board = createBoardView($('[data-board]'), { onMove: handleMove });
-  // 오른쪽 열 맨 아래 캡션 링크 (예전 ⋯ 메뉴와 무르기 버튼 자리)
+  // 기보 아래 아이콘 버튼 줄(무르기·힌트·형세·무승부·기권)과 그 아래 캡션 링크(복기·다시 하기 등)
+  const tools = createIconBar($('[data-tools]'), toolItems);
   const links = createActionLinks($('[data-links]'), linkItems);
 
   // ----- 봇 -----
@@ -199,7 +204,7 @@ function mountGame(container, initialRecord) {
     const i = lastMyMove(session.history, myColor);
     const j = lastMyMove(session.history, botColor);
     const showReply = j > i;
-    $('[data-coach]').hidden = false; // 힌트 링크가 있어 첫 수 전에도 보인다
+    $('[data-coach]').hidden = i < 0 && !showReply; // 첫 수 전에는 보일 것이 없다
     $('[data-coach-mine]').hidden = i < 0;
     $('[data-reply]').hidden = !showReply;
     if (i >= 0) {
@@ -224,6 +229,11 @@ function mountGame(container, initialRecord) {
     return isCoach && session.status === 'ongoing' && session.turn === myColor && !thinking && !busy;
   }
 
+  /** 지금 국면에서 보여 준 힌트 단계(0 없음) */
+  function hintShown() {
+    return hintFen === session.fen ? hintLevel : 0;
+  }
+
   function showHint() {
     if (!canHint()) return;
     if (hintFen !== session.fen) {
@@ -232,6 +242,7 @@ function mountGame(container, initialRecord) {
     }
     hintLevel = Math.min(2, hintLevel + 1);
     applyHint();
+    tools.update();
   }
 
   function applyHint() {
@@ -247,7 +258,7 @@ function mountGame(container, initialRecord) {
   }
 
   async function maybeBotMove() {
-    if (!bot || thinking || discarded || session.status !== 'ongoing' || session.turn !== botColor) return;
+    if (!bot || thinking || stepTimer || discarded || session.status !== 'ongoing' || session.turn !== botColor) return;
     thinking = true;
     render();
     const fen = session.fen;
@@ -258,38 +269,54 @@ function mountGame(container, initialRecord) {
     render();
   }
 
-  // ----- 캡션 링크 -----
-  function linkItems() {
+  // ----- 아이콘 버튼 줄 -----
+  function toolItems() {
     const ended = session.status === 'finished';
     const myTurn = !vsBot || session.turn === myColor;
-    const after = ended
-      ? [
-          { label: '복기하기', onSelect: () => navigate(`#/review/${session.id}/game`) },
-          { label: '다시 하기', onSelect: newGame },
-        ]
-      : [];
     if (isOnline) {
-      const connected = online.opponentConnected(session.id);
+      const offered = online.drawOffered(session.id);
       return [
-        ...after,
         {
-          label: online.drawOffered(session.id) ? '무승부 제안함' : '무승부 제안',
-          icon: 'draw',
-          disabled: busy || ended || !connected || online.drawOffered(session.id),
+          id: 'draw',
+          icon: 'handshake',
+          label: offered ? '무승부 제안함' : '무승부 제안',
+          group: 2,
+          disabled: busy || ended || !online.opponentConnected(session.id) || offered,
           onSelect: () => online.offerDraw(),
         },
-        { label: '기권', icon: 'flag', disabled: busy || ended, onSelect: resign },
-        !ended && !connected && { label: '대국 중단 (상대 연결 끊김)', icon: 'flag', onSelect: abandonOnline },
-        { label: '나가기', onSelect: exitOnline },
+        { id: 'resign', icon: 'flag', label: '기권', group: 2, danger: true, disabled: busy || ended, onSelect: resign },
+        { id: 'exit', icon: 'exit', label: '나가기', group: 2, onSelect: exitOnline },
       ];
     }
     return [
-      ...after,
-      { label: '무르기', disabled: !canUndo(), onSelect: doUndo },
-      { label: '무르기 취소', disabled: !canRedo(), onSelect: doRedo },
+      { id: 'undo', icon: 'undo', label: '무르기', key: 'Ctrl+Z', group: 0, disabled: !canUndo(), onSelect: doUndo },
+      { id: 'redo', icon: 'redo', label: '무르기 취소', key: 'Ctrl+Y', group: 0, disabled: !canRedo(), onSelect: doRedo },
+      isCoach && {
+        id: 'hint',
+        icon: 'bulb',
+        label: hintShown() === 1 ? '힌트 (한 번 더 누르면 수까지)' : '힌트',
+        key: 'H',
+        group: 0,
+        disabled: !canHint() || hintShown() === 2,
+        onSelect: showHint,
+      },
+      {
+        id: 'eval',
+        icon: 'eval',
+        label: '형세 보기',
+        group: 1,
+        checked: settings.showEval,
+        onSelect: (on) => {
+          settings.showEval = on;
+          setPref(evalPref, on);
+          updateEval();
+        },
+      },
       isLocal && {
-        label: '자동 뒤집기',
+        id: 'autoflip',
         icon: 'autoflip',
+        label: '자동 뒤집기',
+        group: 1,
         checked: settings.autoFlip,
         onSelect: (on) => {
           settings.autoFlip = on;
@@ -298,24 +325,30 @@ function mountGame(container, initialRecord) {
         },
       },
       {
-        label: '형세 보기',
-        icon: 'eval',
-        checked: settings.showEval,
-        onSelect: (on) => {
-          settings.showEval = on;
-          setPref(evalPref, on);
-          updateEval();
-        },
-      },
-      { separator: true },
-      {
+        id: 'draw',
+        icon: 'handshake',
         label: vsBot ? '무승부 제안' : '무승부',
-        icon: 'draw',
+        group: 2,
         disabled: busy || ended || drawPending || (vsBot && (!myTurn || thinking)),
         onSelect: offerDraw,
       },
-      { label: '기권', icon: 'flag', disabled: busy || ended, onSelect: resign },
+      { id: 'resign', icon: 'flag', label: '기권', group: 2, danger: true, disabled: busy || ended, onSelect: resign },
     ];
+  }
+
+  // ----- 캡션 링크: 끝난 뒤 할 일, 상대가 끊겼을 때 중단 -----
+  function linkItems() {
+    const ended = session.status === 'finished';
+    const after = ended
+      ? [
+          { label: '복기하기', onSelect: () => navigate(`#/review/${session.id}/game`) },
+          { label: '다시 하기', onSelect: newGame },
+        ]
+      : [];
+    if (isOnline && !ended && !online.opponentConnected(session.id)) {
+      return [...after, { label: '대국 중단 (상대 연결 끊김)', onSelect: abandonOnline }];
+    }
+    return after;
   }
 
   // ----- 사람의 수 -----
@@ -341,25 +374,46 @@ function mountGame(container, initialRecord) {
   // 봇이 생각 중이면(내 수만 둔 상태) 생각을 멈추고 내 수만 되돌린다.
   function canUndo() {
     if (isOnline) return false;
-    if (busy || EXTERNAL_ENDS.includes(session.termination)) return false;
+    if (busy || stepTimer || EXTERNAL_ENDS.includes(session.termination)) return false;
     if (!vsBot) return session.history.length > 0;
     return session.history.some((m) => m.color === myColor); // 봇의 첫 수만 있으면 무를 게 없다
   }
 
   function canRedo() {
-    return !isOnline && !busy && !thinking && session.canRedo;
+    return !isOnline && !busy && !thinking && !stepTimer && session.canRedo;
+  }
+
+  // 무르기·무르기 취소는 소리 없이. 두 수를 움직일 때는 하나씩, 사이에 STEP_MS를 둔다(그 사이 봇은 두지 않는다)
+  function quietly(fn) {
+    quietMoves = true;
+    try {
+      return fn();
+    } finally {
+      quietMoves = false;
+    }
+  }
+  function stepTwice(step) {
+    stepTimer = setTimeout(() => {
+      stepTimer = null;
+      if (disposed) return;
+      quietly(step);
+      render(); // 두 번째가 움직인 게 없어도 버튼·봇 차례를 다시 본다
+    }, STEP_MS);
+    quietly(step);
   }
 
   function doUndo() {
     if (!canUndo()) return;
     if (thinking) bot.cancel();
     if (isCoach) record = { ...record, coach: { retries: (record.coach?.retries ?? 0) + 1 } };
-    session.takeBack(vsBot && session.turn === myColor ? 2 : 1);
+    if (vsBot && session.turn === myColor) stepTwice(() => session.takeBack(1)); // 봇의 응수 먼저, 그다음 내 수
+    else quietly(() => session.takeBack(1));
   }
 
   function doRedo() {
     if (!canRedo()) return;
-    session.replay(vsBot ? 2 : 1); // 봇 대전: 내 수와 봇의 응수를 함께
+    if (vsBot) stepTwice(() => session.replay(1)); // 봇 대전: 내 수, 그다음 봇의 응수
+    else quietly(() => session.replay(1));
   }
 
   // ----- 무승부·기권 -----
@@ -535,8 +589,8 @@ function mountGame(container, initialRecord) {
     renderCoach();
     applyHint();
 
+    tools.update();
     links.update();
-    if (isCoach) $('[data-hint]').disabled = !canHint();
     scheduleAutoFlip();
     if (!busy) updateEval();
 
@@ -602,11 +656,10 @@ function mountGame(container, initialRecord) {
   let soundPlies = session.history.length;
   const offSound = session.on(() => {
     const n = session.history.length;
-    if (n === soundPlies + 1 && getPref('moveSound')) playMoveSound({ capture: Boolean(session.history[n - 1].captured) });
+    if (n === soundPlies + 1 && !quietMoves && getPref('moveSound')) playMoveSound({ capture: Boolean(session.history[n - 1].captured) });
     soundPlies = n;
   });
 
-  $('[data-flip]').addEventListener('click', flip);
   const offOnline = isOnline
     ? online.onOnlineChange(() => {
         render();
@@ -681,7 +734,6 @@ function mountGame(container, initialRecord) {
   };
   window.addEventListener('game-closed', onGameClosed);
   $('[data-retry]').addEventListener('click', doUndo);
-  if (isCoach) $('[data-hint]').addEventListener('click', showHint);
 
   const onKey = (e) => {
     if (isTyping(e) || document.querySelector('.modal-overlay')) return;
@@ -707,6 +759,7 @@ function mountGame(container, initialRecord) {
   return () => {
     disposed = true;
     clearTimeout(flipTimer);
+    clearTimeout(stepTimer);
     clearFlash?.();
     clearSaveError?.();
     bot?.cancel();
