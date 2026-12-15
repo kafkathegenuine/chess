@@ -20,7 +20,11 @@ const PATHS = {
   upload: '<path d="M12 15V4M7 9l5-5 5 5"/><path d="M5 20h14"/>',
   arrowUp: '<path d="M12 19V5M6 11l6-6 6 6"/>',
   eval: '<rect x="9" y="3" width="6" height="18" rx="2"/><path d="M9 13h6"/>',
+  // 켜진 형세 보기: 막대 아래쪽이 차 있다
+  evalOn: '<rect x="9" y="3" width="6" height="18" rx="2"/><path d="M9 12h6v7a2 2 0 01-2 2h-2a2 2 0 01-2-2z" fill="currentColor"/>',
   bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z"/>',
+  // 켜진 힌트: 전구 안이 찬다
+  bulbOn: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z" fill="currentColor"/>',
   play: '<path d="M8 5.5v13l10.5-6.5z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',

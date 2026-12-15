@@ -361,7 +361,7 @@ button { font: inherit; color: inherit; }
 }
 .icon-bar.single-group { justify-content: center; gap: 14px; }
 .icon-bar-lens {
-  /* 가만히 있을 때는 유리 위의 옅은 회색 캡슐, 옮겨 가는 동안에는 맑은 유리 방울로 부풀었다 가라앉는다 */
+  /* 유리 위의 옅은 회색 캡슐. 옮겨 가는 동안 모양은 그대로 두고 살짝만 부푼다 */
   position: absolute;
   top: 7px;
   bottom: 7px;
@@ -371,30 +371,22 @@ button { font: inherit; color: inherit; }
   background: rgba(30, 30, 40, 0.055);
   box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.9), inset 0 0 0 0.5px rgba(0, 0, 0, 0.03);
   opacity: 0;
-  scale: 0.7;
+  scale: 0.85;
   pointer-events: none;
   transition:
-    transform 0.4s cubic-bezier(0.3, 1.3, 0.5, 1),
-    width 0.3s,
-    opacity 0.2s,
-    scale 0.3s cubic-bezier(0.3, 1.5, 0.5, 1),
-    background 0.25s,
-    box-shadow 0.25s;
+    translate 0.34s cubic-bezier(0.25, 1, 0.3, 1),
+    opacity 0.18s,
+    scale 0.26s cubic-bezier(0.25, 1, 0.3, 1);
 }
 .icon-bar-lens.on { opacity: 1; scale: 1; }
 .icon-bar-lens.no-slide { transition: none; }
-.icon-bar-lens.squish {
-  scale: 1.14 1.12;
-  background: rgba(255, 255, 255, 0.55);
-  box-shadow: 0 4px 12px rgba(20, 20, 40, 0.1), 0 0 0 0.5px rgba(0, 0, 0, 0.06), inset 0 1px 1px #fff, inset 0 -1px 2px rgba(0, 0, 0, 0.04);
-}
+.icon-bar-lens.squish { scale: 1.08 1.04; }
 .icon-bar .icon-btn { position: relative; z-index: 1; width: 38px; height: 38px; color: var(--caption); background: none; transition: transform 0.2s, color 0.15s; }
 .icon-bar .icon-btn:hover:not(:disabled) { color: #000; background: none; }
 .icon-bar .icon-btn:active:not(:disabled) { transform: scale(0.9); }
 .icon-bar .icon-btn:focus-visible { outline: none; }
 .icon-bar .icon-btn:disabled { opacity: 0.28; }
 .icon-bar .icon-btn[aria-pressed='true'] { color: #000; }
-.icon-bar .icon-btn[aria-pressed='true']::after { content: ''; position: absolute; bottom: 3px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--text); }
 .icon-bar .icon-btn.danger:hover:not(:disabled) { color: var(--loss); }
 .icon-bar-sep { width: 1px; height: 18px; background: rgba(0, 0, 0, 0.12); }
 .game-result { display: grid; gap: 4px; margin-bottom: 18px; }

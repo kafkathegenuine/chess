@@ -293,7 +293,7 @@ function mountGame(container, initialRecord) {
       { id: 'redo', icon: 'redo', label: '무르기 취소', key: 'Ctrl+Y', group: 0, disabled: !canRedo(), onSelect: doRedo },
       isCoach && {
         id: 'hint',
-        icon: 'bulb',
+        icon: hintShown() ? 'bulbOn' : 'bulb',
         label: hintShown() === 1 ? '힌트 (한 번 더 누르면 수까지)' : '힌트',
         key: 'H',
         group: 0,
@@ -302,7 +302,7 @@ function mountGame(container, initialRecord) {
       },
       {
         id: 'eval',
-        icon: 'eval',
+        icon: settings.showEval ? 'evalOn' : 'eval',
         label: '형세 보기',
         group: 1,
         checked: settings.showEval,

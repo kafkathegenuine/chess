@@ -19,22 +19,29 @@ export function createIconBar(host, getItems) {
   let lensId = null; // 렌즈가 올라가 있는 버튼
   let squishTimer = null;
 
-  function moveLens(b) {
+  /**
+   * 방울을 버튼 b 위로. 위치는 CSS translate로 준다: transform으로 주면 늘어나는(scale) 효과가 이동 거리까지 키워
+   * 방울이 버튼보다 더 멀리 튀었다 돌아온다.
+   * @param {boolean} animate false면 미끄러지지 않고 조용히 맞춘다(버튼을 다시 그렸을 때)
+   */
+  function moveLens(b, animate = true) {
     if (!b || b.disabled) return hideLens();
-    const first = !lens.classList.contains('on');
+    const shown = lens.classList.contains('on');
+    if (shown && lensId === b.dataset.id && animate) return; // 같은 버튼 안에서 아이콘 선을 넘나드는 것은 무시
     lensId = b.dataset.id;
+    const slide = shown && animate;
+    if (!slide) lens.classList.add('no-slide');
     lens.style.width = `${b.offsetWidth + 10}px`;
-    lens.style.transform = `translateX(${b.offsetLeft - 5}px)`;
-    if (first) {
-      // 처음 나타날 때는 미끄러지지 않고 그 자리에서 맺힌다
-      lens.classList.add('no-slide');
+    lens.style.translate = `${b.offsetLeft - 5}px 0`;
+    if (!slide) {
+      // 처음 나타날 때·다시 그릴 때는 그 자리에 바로 놓는다
       void lens.offsetWidth;
       lens.classList.remove('no-slide');
     } else {
-      // 옮겨 갈 때 물방울처럼 잠깐 옆으로 늘어난다
+      // 옮겨 가는 동안 살짝 부푼다(색은 그대로)
       lens.classList.add('squish');
       clearTimeout(squishTimer);
-      squishTimer = setTimeout(() => lens.classList.remove('squish'), 260);
+      squishTimer = setTimeout(() => lens.classList.remove('squish'), 220);
     }
     lens.classList.add('on');
   }
@@ -42,7 +49,11 @@ export function createIconBar(host, getItems) {
     lensId = null;
     lens.classList.remove('on');
   }
-  host.addEventListener('pointerover', (e) => moveLens(e.target.closest('button')));
+  // 버튼 사이 틈이나 흐린 버튼 위를 지날 때는 방울을 그 자리에 둔다(꺼졌다 켜지며 깜빡이지 않게). 줄을 벗어나야 사라진다
+  host.addEventListener('pointerover', (e) => {
+    const b = e.target.closest('button');
+    if (b && !b.disabled) moveLens(b);
+  });
   host.addEventListener('pointerleave', () => {
     if (!host.contains(document.activeElement) || !document.activeElement.matches(':focus-visible')) hideLens();
   });
@@ -90,7 +101,7 @@ export function createIconBar(host, getItems) {
       (b && !b.disabled ? b : host.querySelector('button:not(:disabled)'))?.focus();
     }
     // 다시 그려도 렌즈는 같은 버튼 위에(그 버튼이 막혔으면 내린다)
-    if (lensId) moveLens(host.querySelector(`[data-id="${lensId}"]`));
+    if (lensId) moveLens(host.querySelector(`[data-id="${lensId}"]`), false);
   }
   update();
   return { update };
