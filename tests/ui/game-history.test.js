@@ -12,3 +12,16 @@ describe('sortHistory', () => {
     expect(games[0].id).toBe('a');
   });
 });
+
+import { historyMeta, HISTORY_PREVIEW } from '../../src/ui/game-history.js';
+
+describe('historyMeta', () => {
+  it('날짜 · 끝난 방식 · 수', () => {
+    const g = { status: 'finished', createdAt: '2026-12-09T05:05:00Z', termination: 'checkmate', evals: new Array(62) };
+    expect(historyMeta(g)).toMatch(/^2026\.12\.\d\d \d\d:\d\d · 체크메이트 · 31수$/);
+  });
+  it('진행 중이면 끝난 방식 없이 날짜 · 수', () => {
+    expect(historyMeta({ status: 'ongoing', createdAt: '2026-12-09T05:05:00Z', evals: [0] })).toMatch(/^2026\.12\.\d\d \d\d:\d\d · 0수$/);
+  });
+  it('처음 보이는 개수는 8', () => expect(HISTORY_PREVIEW).toBe(8));
+});
