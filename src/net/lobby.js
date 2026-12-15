@@ -1,5 +1,6 @@
 import { joinRoom } from 'trystero';
 import { getProfile, DEFAULT_PROFILE } from '../profile.js';
+import { onlineTabState, onOnlineTabChange } from './online-tab.js';
 
 /**
  * 접속자 목록(로비). 서버 없이 Trystero(공개 Nostr 릴레이로 서로 찾은 뒤 WebRTC로 직접 연결)를 쓴다.
@@ -19,7 +20,7 @@ let room = null;
 let presence = null;
 let msgAction = null;
 let selfId = null;
-let status = 'off'; // 'off' | 'connecting' | 'ready' | 'error'
+let status = 'off'; // 'off' | 'connecting' | 'ready' | 'error'. 다른 탭이 온라인을 쓰면 getStatus()는 'elsewhere'
 let busy = false;
 let roomInfo = null; // 내가 연 방 { id, title, full }. 접속자들의 방 목록에 보인다
 let people = [];
@@ -152,10 +153,15 @@ export function setRoomInfo(info) {
 }
 
 export const getSelfId = () => selfId;
-export const getStatus = () => status;
+export const getStatus = () => (status === 'off' && onlineTabState() === 'elsewhere' ? 'elsewhere' : status);
 export const getPeople = () => people;
 export const findPerson = (userId) => people.find((p) => p.userId === userId) ?? null;
 export const isOnline = (userId) => Boolean(room && userId && room.getUsers()[userId]);
+
+// 온라인을 쓰는 탭이 바뀌면(다른 탭 ↔ 이 탭) 상태를 보는 화면들을 다시 그리게 한다
+onOnlineTabChange(() => {
+  for (const fn of peopleListeners) fn(people);
+});
 
 /** @returns 해제 함수. 바로 한 번 부른다 */
 export function onPeopleChange(fn) {

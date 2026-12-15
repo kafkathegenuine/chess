@@ -12,6 +12,7 @@ import { startLobby } from './net/lobby.js';
 import { startOnline } from './net/online-game.js';
 import { startLobbyChat } from './net/lobby-chat.js';
 import { startRooms } from './net/rooms.js';
+import { claimOnlineTab } from './net/online-tab.js';
 import { startCloudSync } from './net/cloud-sync.js';
 import { isAuthReturn, finishLogin } from './net/cloud.js';
 import { showToast } from './ui/toast.js';
@@ -44,15 +45,18 @@ const notFound = {
 
 applyBoardTheme();
 createTopbar(document.getElementById('topbar'));
-startOnline();
-startRooms();
-startLobbyChat();
+// 로비·방·온라인 대국은 브라우저에서 탭 하나만 쓴다(다른 탭은 '다른 탭에서 열려 있어요')
+claimOnlineTab(() => {
+  startOnline();
+  startRooms();
+  startLobbyChat();
+  startLobby(); // 앱을 연 사람은 모두 접속자 목록에 들어간다
+});
 startCloudSync().catch((err) => console.error('동기화를 시작하지 못했어요', err));
 // 다른 탭에서 프로필을 바꾸면 이 탭도 따라간다(위 막대·접속자 목록)
 window.addEventListener('storage', (e) => {
   if (e.key === 'chess.profile') window.dispatchEvent(new Event('profile-changed'));
 });
-startLobby(); // 앱을 연 사람은 모두 접속자 목록에 들어간다
 
 // 앱은 늘 홈에서 시작한다. 진행 중인 게임은 프로필 페이지 대전 기록 맨 위에서 이어 둔다
 async function start() {

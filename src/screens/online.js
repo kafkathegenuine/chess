@@ -15,6 +15,7 @@ import {
 } from '../net/rooms.js';
 import { avatarPortrait } from '../ui/portrait.js';
 import { radioGroup } from '../ui/radio-group.js';
+import { mountOnlineElsewhere, onlineHere } from '../ui/online-elsewhere.js';
 
 const COLOR_NAME = { white: '백', black: '흑', random: '무작위' };
 const STAGE = { pieces: ['rook'], face: 0.15 }; // 홈 회전판의 온라인 기물
@@ -23,6 +24,7 @@ const STAGE = { pieces: ['rook'], face: 0.15 }; // 홈 회전판의 온라인 �
  * 온라인: #/online 은 열린 방 목록과 '방 만들기', #/online/:roomId 는 방 안(색·시간을 정하고 시작).
  */
 export function mount(container, { roomId }) {
+  if (!onlineHere()) return mountOnlineElsewhere(container); // 다른 탭이 온라인을 쓰는 중
   const root = document.createElement('main');
   root.className = 'setup setup-online';
   root.innerHTML = `<div class="setup-stage" data-stage aria-hidden="true"></div><div class="setup-inner" data-inner></div>`;

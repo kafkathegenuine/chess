@@ -106,7 +106,7 @@ export function mountLobby(host, { popHost = null } = {}) {
   function renderInput() {
     input.disabled = !canLobbyChat();
     $('[data-send]').disabled = input.disabled;
-    input.placeholder = input.disabled ? '' : '메시지';
+    input.placeholder = input.disabled ? (getStatus() === 'elsewhere' ? '다른 탭에서 열려 있어요' : '') : '메시지';
   }
 
   // ----- 팝업: 접속자 -----

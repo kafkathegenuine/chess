@@ -9,7 +9,7 @@ import { playerName, pgnDate, isoFromPgnDate } from './players.js';
  */
 
 const MODES = ['local', 'bot', 'coach', 'online', 'imported'];
-const EXTERNAL_ENDS = ['resign', 'draw-agreed', 'abandoned'];
+const EXTERNAL_ENDS = ['resign', 'draw-agreed', 'abandoned', 'left'];
 
 function header(name, value) {
   return `[${name} "${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"]`;

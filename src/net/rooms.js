@@ -309,6 +309,7 @@ export function startRooms() {
   });
   // 봇·코치·로컬 게임을 새로 시작하면 방에서 나간다(game-start.js)
   window.addEventListener('game-starting', () => leaveRoom());
+  window.addEventListener('online-tab-leaving', () => leaveRoom()); // 다른 탭이 온라인을 이어받는다
   // 내 닉네임이 바뀌면 방의 내 자리와, 방장이면 방 제목도(목록과 손님 화면에)
   window.addEventListener('profile-changed', () => {
     if (!room) return;

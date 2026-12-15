@@ -1,5 +1,6 @@
 import { Chessground } from 'chessground';
 import { getPref } from '../prefs.js';
+import { gradeIcon } from './grade-icons.js';
 
 /**
  * chessground 래핑. 게임 규칙은 모르고, GameSession 상태를 그대로 그린다.
@@ -26,6 +27,29 @@ export function createBoardView(el, { onMove }) {
   el.addEventListener('contextmenu', noMenu);
 
   let orientation = 'white';
+  // 수 등급 표시: 기물이 도착한 칸 오른쪽 위 모서리에 등급 아이콘(?!, ?? 등)
+  const mark = document.createElement('div');
+  mark.className = 'board-mark';
+  mark.hidden = true;
+  let markAt = null; // { square, grade }
+
+  function placeMark() {
+    if (!markAt) {
+      mark.hidden = true;
+      return;
+    }
+    if (mark.parentElement !== el) el.append(mark); // chessground가 다시 그리면 떨어져 나간다
+    const file = markAt.square.charCodeAt(0) - 97;
+    const rank = Number(markAt.square[1]) - 1;
+    const col = orientation === 'white' ? file : 7 - file;
+    const row = orientation === 'white' ? 7 - rank : rank;
+    mark.style.left = `${(col + 1) * 12.5}%`;
+    mark.style.top = `${row * 12.5}%`;
+    // 보드 가장자리 칸이면 아이콘이 보드 밖으로 나가지 않게 안쪽으로 당긴다
+    mark.classList.toggle('edge-right', col === 7);
+    mark.classList.toggle('edge-top', row === 0);
+    mark.hidden = false;
+  }
 
   return {
     /**
@@ -35,6 +59,7 @@ export function createBoardView(el, { onMove }) {
      */
     sync(session, { orientation: o, interactive = true } = {}) {
       if (o) orientation = o;
+      queueMicrotask(placeMark);
       const canMove = interactive && session.status === 'ongoing';
       cg.set({
         fen: session.fen,
@@ -48,6 +73,19 @@ export function createBoardView(el, { onMove }) {
         },
       });
     },
+    /** 수 등급 아이콘을 칸에 단다. square나 grade가 없으면 지운다 */
+    setMark(square, grade) {
+      const next = square && grade ? { square, grade } : null;
+      if (next?.square !== markAt?.square || next?.grade !== markAt?.grade) {
+        markAt = next;
+        mark.innerHTML = next ? gradeIcon(next.grade) : '';
+        // 새 표시만 톡 튀어나오게 애니메이션을 다시 건다
+        mark.classList.remove('pop');
+        void mark.offsetWidth;
+        if (next) mark.classList.add('pop');
+      }
+      placeMark();
+    },
     /** 힌트용 표시. [{ orig, dest?, brush }] dest가 없으면 칸에 원 */
     setShapes(shapes) {
       cg.setAutoShapes(shapes);
@@ -59,6 +97,7 @@ export function createBoardView(el, { onMove }) {
     setOrientation(color) {
       orientation = color;
       cg.set({ orientation });
+      placeMark();
     },
     get orientation() {
       return orientation;

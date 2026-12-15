@@ -63,6 +63,7 @@ export function mount(container) {
     if (i !== ONLINE) return '';
     const s = getStatus();
     if (s === 'error') return '연결하지 못했어요';
+    if (s === 'elsewhere') return '다른 탭에서 열려 있어요';
     if (s !== 'ready') return '연결하는 중';
     return '';
   }

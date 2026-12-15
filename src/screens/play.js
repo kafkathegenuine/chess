@@ -11,6 +11,7 @@ import { createEvalBar } from '../ui/eval-bar.js';
 import { createPlayerStrip } from '../ui/player-strip.js';
 import { createActionLinks } from '../ui/action-links.js';
 import { createIconBar } from '../ui/icon-bar.js';
+import { mountOnlineElsewhere, onlineHere } from '../ui/online-elsewhere.js';
 import { gradeIcon } from '../ui/grade-icons.js';
 import { icon } from '../ui/icons.js';
 import { showToast } from '../ui/toast.js';
@@ -27,11 +28,14 @@ import { getLevel, botAcceptsDraw } from '../bot/levels.js';
 import { createBotPlayer } from '../bot/bot-player.js';
 import { createCoachAnalyzer } from '../coach/coach-analyzer.js';
 import { evalOrder, gradesFor, lastMyMove, feedbackFor } from '../coach/coach-review.js';
-import { GRADE_LABEL, BAD_GRADES } from '../analysis/classify.js';
+import { GRADE_LABEL } from '../analysis/classify.js';
 import { loadOpenings } from '../analysis/openings.js';
 import { withAnalysis } from '../analysis/analysis-record.js';
 import * as online from '../net/online-game.js';
 import { coachFor } from '../coach/coaches.js';
+import { moveIdea, aboutMyMove, aboutCoachMove, shouldPause, greeting, farewell } from '../coach/coach-talk.js';
+import { openingName } from '../analysis/openings.js';
+import { coachPortrait } from '../ui/portrait.js';
 
 const FLIP_DELAY_MS = 350;
 // 무르기·무르기 취소로 두 수(내 수와 봇의 응수)를 움직일 때 사이 간격. 한꺼번에 움직이면 같이 움직이는 것처럼 보인다
@@ -39,15 +43,11 @@ const STEP_MS = 280;
 // 봇이 수마다 '생각하는' 최소 시간(ms). 엔진 탐색 시간도 여기에 포함된다
 const BOT_THINK_MIN_MS = 500;
 const BOT_THINK_MAX_MS = 1500;
-const EXTERNAL_ENDS = ['resign', 'draw-agreed', 'abandoned'];
+const EXTERNAL_ENDS = ['resign', 'draw-agreed', 'abandoned', 'left'];
 const COACH_DEPTH = 16;
 // 코치가 둔 수가 좋지 않을 때 카드에 보이는 말(무엇을 둘지는 알려 주지 않는다)
-const REPLY_NOTE = {
-  inaccuracy: '코치도 조금 흔들렸어요.',
-  mistake: '코치가 실수했어요. 기회를 찾아보세요.',
-  miss: '코치가 기회를 놓쳤어요.',
-  blunder: '코치가 큰 실수를 했어요. 놓치지 마세요!',
-};
+// 코치전: 내 수의 등급이 나올 때까지 코치는 이만큼 기다린다(그 뒤엔 평가를 기다리지 않고 둔다)
+const GRADE_WAIT_MS = 4000;
 const EVAL_PREF = { local: 'showEvalBar', bot: 'showEvalBarBot', coach: 'showEvalBarCoach' };
 
 export function mount(container, { id }) {
@@ -58,6 +58,11 @@ export function mount(container, { id }) {
     .then(([record]) => {
       if (disposed) return;
       if (!record) return mountMissing(container);
+      // 진행 중인 온라인 대국은 온라인을 쓰는 탭에서만 둔다(다른 탭에서 두면 기보가 갈라진다)
+      if (record.mode === 'online' && record.status === 'ongoing' && !onlineHere()) {
+        cleanup = mountOnlineElsewhere(container);
+        return;
+      }
       cleanup = mountGame(container, record);
     })
     .catch((err) => {
@@ -100,19 +105,10 @@ function mountGame(container, initialRecord) {
         <strong data-result-title></strong>
         <span data-result-sub></span>
       </div>
-      <div class="coach-card" data-coach hidden aria-live="polite">
-        <div class="coach-mine" data-coach-mine>
-          <div class="coach-head"><span class="grade-badge" data-grade></span><span class="coach-move" data-coach-move></span></div>
-          <p class="coach-text" data-coach-text></p>
-        </div>
-        <div class="coach-reply" data-reply hidden>
-          <div class="coach-head"><span class="coach-who" data-reply-who></span><span class="coach-move" data-reply-move></span><span class="grade-badge" data-reply-grade></span></div>
-          <p class="coach-text" data-reply-text></p>
-        </div>
-        <div class="action-links coach-links">
-          <button type="button" class="link" data-retry hidden>다시 두기</button>
-        </div>
-      </div>
+      ${isCoach ? `<div class="coach-talk" data-coach>
+        ${coachPortrait(session.botElo)}
+        <div class="coach-bubbles" data-bubbles aria-live="polite"></div>
+      </div>` : ''}
       <div class="side-cap">기보</div>
       <div data-moves></div>
       ${isOnline ? '' : '<div data-tools></div>'}
@@ -199,30 +195,130 @@ function mountGame(container, initialRecord) {
     el.innerHTML = grade ? `${gradeIcon(grade)}<span>${GRADE_LABEL[grade]}</span>` : '평가 중';
   }
 
-  // 코치 카드: 위는 내 마지막 수, 아래는 그 뒤 코치가 둔 수
+  // ----- 코치의 말풍선 -----
+  // 코치 얼굴 옆에 말풍선이 한두 개: 내 마지막 수에 대한 한마디, 그 뒤 코치가 둔 수의 생각.
+  // 내가 큰 실수를 하면 코치는 두기 전에 멈추고 '계속 두기 / 다시 두기'를 묻는다.
+  let decidedPly = -1; // 나쁜 수를 그대로 두기로 한 내 수
+  let myMoveAt = 0; // 내가 마지막으로 둔 때(등급을 얼마나 기다렸는지)
+  let gradeTimer = null;
+  // 내가 둔 때를 기억한다. 화면 그리기(봇 차례 확인)보다 먼저 불리게 여기서 등록한다
+  let plies = session.history.length;
+  const offMyMove = session.on(() => {
+    const h = session.history;
+    if (h.length === plies + 1 && h[h.length - 1].color === myColor) myMoveAt = Date.now();
+    plies = h.length;
+  });
+
+  /** 코치가 지금 내 수 때문에 기다리는지: 'grading'(평가 중) | 'ask'(실수, 내 선택을 기다림) | null */
+  function coachHold() {
+    if (!isCoach || session.status !== 'ongoing' || session.turn !== botColor) return null;
+    const i = session.history.length - 1;
+    if (i < 0 || session.history[i].color !== myColor) return null;
+    const fb = feedbackFor(i, session.fens, session.history, getEval);
+    if (!fb.grade) return Date.now() - myMoveAt < GRADE_WAIT_MS ? 'grading' : null;
+    return shouldPause(fb.grade) && decidedPly !== i ? 'ask' : null;
+  }
+
+  function myMoveText(i) {
+    const fb = feedbackFor(i, session.fens, session.history, getEval);
+    const idea = moveIdea(session.history[i], session.fens[i], i);
+    const opening = fb.grade === 'book' ? openingName(session.fens.slice(0, i + 2)) : null;
+    return { fb, text: aboutMyMove(fb, idea, i, opening) };
+  }
+
+  function bubbles() {
+    const h = session.history;
+    const list = [];
+    if (session.status === 'finished') {
+      const r = session.result;
+      const outcome = r === '1/2-1/2' || r === '*' ? 'draw' : (r === '1-0') === (myColor === 'white') ? 'win' : 'loss';
+      return [{ key: `end-${h.length}`, text: farewell(outcome) }];
+    }
+    const i = lastMyMove(h, myColor);
+    const j = lastMyMove(h, botColor);
+    if (i < 0 && j < 0) return [{ key: 'hello', text: greeting(coachName) }];
+    if (i >= 0) {
+      const { fb, text } = myMoveText(i);
+      const hold = j < i ? coachHold() : null;
+      list.push({
+        key: `me-${i}`,
+        grade: fb.grade,
+        move: `${moveNo(i)} ${fb.san}`,
+        text: fb.grade ? text : '음, 어디 볼까요…',
+        thinking: !fb.grade,
+        ask: hold === 'ask',
+      });
+    }
+    if (j > i) {
+      const fb = feedbackFor(j, session.fens, session.history, getEval);
+      const idea = moveIdea(h[j], session.fens[j], j);
+      list.push({ key: `coach-${j}`, who: `${coachName} · ${moveNo(j)} ${h[j].san}`, text: aboutCoachMove(fb.grade, idea, j) });
+    } else if (i < 0 && j >= 0) {
+      // 내가 흑: 코치가 먼저 뒀다
+      const idea = moveIdea(h[j], session.fens[j], j);
+      list.push({ key: `coach-${j}`, who: `${coachName} · ${moveNo(j)} ${h[j].san}`, text: aboutCoachMove(null, idea, j) });
+    }
+    return list;
+  }
+
+  /** 말풍선을 그린다. 같은 말풍선은 그대로 두고(다시 튀어나오지 않게) 바뀐 것만 새로 만든다 */
   function renderCoach() {
     if (!isCoach) return;
-    const i = lastMyMove(session.history, myColor);
-    const j = lastMyMove(session.history, botColor);
-    const showReply = j > i;
-    $('[data-coach]').hidden = i < 0 && !showReply; // 첫 수 전에는 보일 것이 없다
-    $('[data-coach-mine]').hidden = i < 0;
-    $('[data-reply]').hidden = !showReply;
-    if (i >= 0) {
-      const fb = feedbackFor(i, session.fens, session.history, getEval);
-      setBadge($('[data-grade]'), fb.grade);
-      $('[data-coach-move]').textContent = `${moveNo(i)} ${fb.san}`;
-      $('[data-coach-text]').textContent = fb.text ?? '';
-      $('[data-retry]').hidden = !BAD_GRADES.has(fb.grade) || !canUndo();
+    // 마지막 수(나든 코치든)의 등급을 그 기물 위에
+    const last = session.history.length - 1;
+    board.setMark(session.history[last]?.to, last >= 0 ? feedbackFor(last, session.fens, session.history, getEval).grade : null);
+    const box = $('[data-bubbles]');
+    const want = bubbles();
+    const sig = (b) => JSON.stringify([b.key, b.text, b.grade, b.ask, b.thinking]);
+    const have = [...box.children];
+    if (have.length === want.length && have.every((el, k) => el.dataset.sig === sig(want[k]))) return;
+    const keep = new Map(have.map((el) => [el.dataset.sig, el]));
+    box.replaceChildren(...want.map((b) => keep.get(sig(b)) ?? bubbleEl(b, sig(b))));
+  }
+
+  function bubbleEl(b, signature) {
+    const el = document.createElement('div');
+    el.className = `bubble${b.thinking ? ' thinking' : ''}${b.ask ? ' ask' : ''}`;
+    el.dataset.sig = signature;
+    if (b.move) {
+      const head = document.createElement('div');
+      head.className = 'bubble-head';
+      const badge = document.createElement('span');
+      setBadge(badge, b.grade);
+      const mv = document.createElement('span');
+      mv.className = 'coach-move';
+      mv.textContent = b.move;
+      head.append(badge, mv);
+      el.append(head);
+    } else if (b.who) {
+      const head = document.createElement('div');
+      head.className = 'bubble-head coach-move';
+      head.textContent = b.who;
+      el.append(head);
     }
-    if (showReply) {
-      const fb = feedbackFor(j, session.fens, session.history, getEval);
-      $('[data-reply-who]').textContent = coachName;
-      $('[data-reply-move]').textContent = `${moveNo(j)} ${fb.san}`;
-      setBadge($('[data-reply-grade]'), fb.grade);
-      // 코치의 설명은 코치 입장이라 그대로 보이지 않는다. 코치가 흔들렸을 때만 기회를 알린다(답은 힌트로)
-      $('[data-reply-text]').textContent = REPLY_NOTE[fb.grade] ?? '';
+    const p = document.createElement('p');
+    p.textContent = b.text;
+    el.append(p);
+    if (b.ask) {
+      const row = document.createElement('div');
+      row.className = 'bubble-actions';
+      const go = document.createElement('button');
+      go.type = 'button';
+      go.className = 'btn btn-small';
+      go.textContent = '계속 두기';
+      go.addEventListener('click', () => {
+        decidedPly = session.history.length - 1;
+        render();
+      });
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'btn btn-small btn-primary';
+      retry.textContent = '다시 두기';
+      retry.addEventListener('click', doUndo);
+      row.append(go, retry);
+      el.append(row);
     }
+    return el;
   }
 
   // 힌트: 1번째는 움직일 기물, 2번째는 최선의 수 화살표. 국면이 바뀌면 사라진다.
@@ -260,6 +356,13 @@ function mountGame(container, initialRecord) {
 
   async function maybeBotMove() {
     if (!bot || thinking || stepTimer || discarded || session.status !== 'ongoing' || session.turn !== botColor) return;
+    // 코치전: 내 수의 평가를 잠깐 기다리고, 큰 실수면 내 선택(계속·다시 두기)을 기다린다
+    const hold = coachHold();
+    if (hold === 'grading') {
+      clearTimeout(gradeTimer);
+      gradeTimer = setTimeout(() => !disposed && render(), GRADE_WAIT_MS - (Date.now() - myMoveAt) + 20);
+    }
+    if (hold) return;
     thinking = true;
     render();
     const fen = session.fen;
@@ -355,8 +458,15 @@ function mountGame(container, initialRecord) {
           { label: '다시 하기', onSelect: newGame },
         ]
       : [];
+    if (isOnline && !ended && online.hasConflict(session.id)) {
+      return [...after, { label: '대국 중단 (기록이 상대와 달라짐)', onSelect: abandonOnline }];
+    }
     if (isOnline && !ended && !online.opponentConnected(session.id)) {
-      return [...after, { label: '대국 중단 (상대 연결 끊김)', onSelect: abandonOnline }];
+      return [
+        ...after,
+        online.canClaimWin(session.id) && { label: '승리로 끝내기 (상대가 돌아오지 않음)', onSelect: claimWinOnline },
+        { label: '대국 중단 (상대 연결 끊김)', onSelect: abandonOnline },
+      ].filter(Boolean);
     }
     return after;
   }
@@ -471,14 +581,25 @@ function mountGame(container, initialRecord) {
     }
   }
 
-  /** 온라인: 상대의 연결이 끊겼을 때 결과 없이 끝낸다 */
+  /** 온라인: 상대의 연결이 끊겼거나 기보가 갈라졌을 때 결과 없이 끝낸다 */
   async function abandonOnline() {
+    const conflict = online.hasConflict(session.id);
     const ok = await confirmDialog({
       title: '대국을 중단할까요?',
-      message: '상대의 연결이 끊긴 상태예요. 결과 없이 끝나요.',
+      message: conflict ? '대국 기록이 상대와 달라져 이어 둘 수 없어요. 결과 없이 끝나요.' : '상대의 연결이 끊긴 상태예요. 결과 없이 끝나요.',
       okText: '중단',
     });
-    if (ok && !online.opponentConnected(session.id)) online.abandon();
+    if (ok && (conflict || !online.opponentConnected(session.id))) online.abandon();
+  }
+
+  /** 온라인: 상대가 1분 넘게 돌아오지 않을 때 승리로 끝낸다 */
+  async function claimWinOnline() {
+    const ok = await confirmDialog({
+      title: '승리로 끝낼까요?',
+      message: '상대의 연결이 1분 넘게 끊겨 있어요. 내 승리로 기록돼요.',
+      okText: '승리로 끝내기',
+    });
+    if (ok) online.claimWin();
   }
 
   /**
@@ -744,7 +865,6 @@ function mountGame(container, initialRecord) {
     board.lock();
   };
   window.addEventListener('game-closed', onGameClosed);
-  $('[data-retry]').addEventListener('click', doUndo);
 
   const onKey = (e) => {
     if (isTyping(e) || document.querySelector('.modal-overlay')) return;
@@ -771,6 +891,8 @@ function mountGame(container, initialRecord) {
     disposed = true;
     clearTimeout(flipTimer);
     clearTimeout(stepTimer);
+    clearTimeout(gradeTimer);
+    offMyMove();
     clearFlash?.();
     clearSaveError?.();
     bot?.cancel();

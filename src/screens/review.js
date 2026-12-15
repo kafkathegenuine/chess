@@ -286,6 +286,7 @@ function mountReview(container, initialRecord, { fromGame }) {
   function render() {
     const pos = positions[ply];
     board.sync({ ...pos, status: 'finished' }, { interactive: false });
+    board.setMark(history[ply - 1]?.to, record.grades?.[ply - 1]);
     moveList.render(history, { current: ply, onSelect: go, grades: record.grades });
     renderStrips();
     graph.render(record.evals ?? [], { current: ply, grades: record.grades ?? [] });

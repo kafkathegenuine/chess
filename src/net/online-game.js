@@ -23,6 +23,8 @@ import { planSync, parseLan, cleanChat, takebackPlies, validTakeback, CHAT_MAX }
  */
 export { CHAT_MAX };
 const CHAT_KEEP = 300; // 게임마다 남기는 메시지 수
+// 상대의 연결이 이만큼 끊겨 있으면 남은 쪽이 승리로 끝낼 수 있다(지는 쪽이 창을 닫아 패배를 피하지 못하게)
+export const CLAIM_AFTER_MS = 60_000;
 
 let current = null; // adopt()가 만드는 진행 중 온라인 게임 상태(필드 설명은 adopt 안에)
 const listeners = new Set();
@@ -50,6 +52,7 @@ function oppName(c = current) {
 
 function release() {
   if (current?.chatSave) persist(current); // 미뤄 둔 채팅 저장을 마친다
+  clearTimeout(current?.claimTimer);
   current?.off();
   current = null;
 }
@@ -79,11 +82,15 @@ function adopt(record) {
     chat: Array.isArray(record.chat) ? record.chat : [],
     chatSave: null, // 미뤄 둔 채팅 저장 타이머
     tb: Number.isInteger(record.takebacks) ? record.takebacks : 0, // 이 대국에서 무르기를 한 횟수
+    conflict: false, // 두 쪽의 기보가 서로 다르게 갈라졌다(맞출 수 없다)
+    offlineSince: null, // 상대의 연결이 끊긴 때(ms)
+    claimTimer: null, // 승리로 끝낼 수 있게 되는 때에 화면을 다시 그린다
     off: null,
   };
   current.off = session.on(onSessionChange);
   setBusy(session.status === 'ongoing');
   if (session.status === 'ongoing' && isOnline(current.opponent?.userId)) sendSync(false);
+  else if (session.status === 'ongoing') markOffline(current); // 열었을 때 이미 상대가 없다
   notify();
   return session;
 }
@@ -196,7 +203,40 @@ export function resign() {
   sendEnd(c);
 }
 
-/** 상대가 나가서 돌아오지 않을 때: 결과 없이 끝낸다 */
+/** 상대의 연결이 끊겼다: 시간을 재고, 승리로 끝낼 수 있게 되면 화면을 다시 그린다 */
+function markOffline(c) {
+  c.offlineSince ??= Date.now();
+  clearTimeout(c.claimTimer);
+  c.claimTimer = setTimeout(notify, Math.max(0, c.offlineSince + CLAIM_AFTER_MS - Date.now()) + 50);
+}
+
+/** 기보가 상대와 갈라져 맞출 수 없는지(결과 없이 중단할 수 있다) */
+export function hasConflict(id) {
+  return current?.session.id === id && current.conflict;
+}
+
+/** 상대의 연결이 끊긴 지 CLAIM_AFTER_MS가 지나 승리로 끝낼 수 있는지 */
+export function canClaimWin(id) {
+  const c = current;
+  return Boolean(
+    c &&
+      c.session.id === id &&
+      c.session.status === 'ongoing' &&
+      !isOnline(c.opponent?.userId) &&
+      c.offlineSince !== null &&
+      Date.now() - c.offlineSince >= CLAIM_AFTER_MS,
+  );
+}
+
+/** 상대가 돌아오지 않는다: 내 승리로 끝낸다(사유 '연결 끊김'). 상대는 다시 들어오면 결과를 받는다 */
+export function claimWin() {
+  const c = current;
+  if (!c || !canClaimWin(c.session.id)) return;
+  c.session.endExternally({ termination: 'left', result: c.session.myColor === 'white' ? '1-0' : '0-1' });
+  sendEnd(c);
+}
+
+/** 상대가 나가서 돌아오지 않을 때, 또는 기보가 갈라졌을 때: 결과 없이 끝낸다 */
 export function abandon() {
   const c = current;
   if (!c || c.session.status !== 'ongoing') return;
@@ -348,6 +388,7 @@ function onEnd(data, from) {
   applyRemote(() => s.endExternally({ termination: data.termination, result: data.result }));
   if (data.left && viewing(s.id)) return;
   if (data.left) showToast(`${oppName()}님이 나갔어요. 기권승했어요.`);
+  else if (data.termination === 'left') showToast(`연결이 끊긴 사이 ${oppName()}님이 승리로 끝냈어요.`);
   else showToast(`${oppName()}님이 ${data.termination === 'resign' ? '기권했어요' : '대국을 중단했어요'}.`);
 }
 
@@ -414,7 +455,13 @@ async function onSync(data, from) {
   const remoteTb = Number.isInteger(data.tb) ? data.tb : 0;
   const plan = planSync(local, data.moves, c.tb, remoteTb);
   if (!plan) {
+    // 맞출 수 없게 갈라졌다: 조용히 멈추지 않고 알린 뒤 결과 없이 끝낼 수 있게 한다
     console.warn('온라인 대국의 수가 서로 달라요', local, data.moves);
+    if (!c.conflict && s.status === 'ongoing') {
+      c.conflict = true;
+      showToast('대국 기록이 상대와 달라졌어요. 결과 없이 중단할 수 있어요.');
+      notify();
+    }
     return;
   }
   const tookBack = plan.tb > c.tb && s.status === 'ongoing';
@@ -446,6 +493,8 @@ async function onSync(data, from) {
 
 function onUserJoin(_, userId) {
   if (current && current.opponent?.userId === userId) {
+    current.offlineSince = null;
+    clearTimeout(current.claimTimer);
     if (current.session.status === 'ongoing') {
       sendSync(false);
       if (viewing(current.session.id)) showToast(`${oppName()}님이 다시 연결됐어요.`);
@@ -457,6 +506,7 @@ function onUserJoin(_, userId) {
 function onUserLeave(_, userId) {
   if (current && current.opponent?.userId === userId) {
     clearDraws(current); // 답을 받을 수 없으니 제안을 거둔다
+    if (current.session.status === 'ongoing') markOffline(current);
     if (current.session.status === 'ongoing' && viewing(current.session.id)) {
       showToast(`${oppName()}님의 연결이 끊겼어요.`);
     }
