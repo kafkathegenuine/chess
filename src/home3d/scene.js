@@ -13,6 +13,8 @@ import { PIECE_COUNT, layoutPiece, rubberBand, settleIndex, approach, keyAction,
  *   (그리기·옮기기는 그 기물이 차지하는 영역만. 흐림·쌓는 순서는 바뀔 때만 건드린다)
  *   (후처리 심도 효과는 픽셀이 깨져 보이고 배경을 회색으로 만들었다).
  * - 맨 위의 투명한 WebGL 캔버스가 끌기·누르기를 받는다.
+ * - 폰(터치 화면)은 가볍게: 기물 층을 따로 두지 않고 WebGL 캔버스 하나에 네 기물을 한 번에 그려 그대로 보인다
+ *   (옆 기물 흐림은 빠진다). 기물마다 그려서 2D 캔버스로 옮기고 화면 크기 흐림을 매 프레임 다시 거는 일이 폰에선 끊겼다.
  */
 
 const FACE = [0.4, Math.PI + 0.45, 0.4, 0.15]; // 폰, 나이트, 비숍, 룩이 바라보는 방향
@@ -57,14 +59,15 @@ export async function mountCarousel(host, { index = 1, onChange = () => {}, onAc
     });
     renderer.toneMapping = NeutralToneMapping;
     renderer.setClearColor(0xffffff, 0);
+    const direct = matchMedia('(pointer: coarse)').matches; // 폰: 한 캔버스에 바로 그린다(맨 위 주석)
     const input = renderer.domElement;
     input.className = 'c3d-input';
-    input.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;opacity:0;touch-action:none;z-index:0';
+    input.style.cssText = `position:absolute;inset:0;width:100%;height:100%;opacity:${direct ? 1 : 0};touch-action:none;z-index:0`;
     input.setAttribute('aria-hidden', 'true');
     host.append(input);
     cleanups.push(() => input.remove());
 
-    const layers = Array.from({ length: PIECE_COUNT }, () => {
+    const layers = Array.from({ length: direct ? 0 : PIECE_COUNT }, () => {
       const c = document.createElement('canvas');
       c.className = 'c3d-layer';
       c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;will-change:filter';
@@ -122,7 +125,8 @@ export async function mountCarousel(host, { index = 1, onChange = () => {}, onAc
       const r = host.getBoundingClientRect();
       width = Math.max(1, Math.round(r.width));
       height = Math.max(1, Math.round(r.height));
-      dpr = Math.min(window.devicePixelRatio || 1, 3); // 아이폰(3배) 화면에서도 기물이 또렷하게
+      // 기물 층 방식은 기물이 차지한 영역만 그려 3배까지, 폰의 한 캔버스 방식은 화면 전체를 그리므로 2배까지
+      dpr = Math.min(window.devicePixelRatio || 1, direct ? 2 : 3);
       renderer.setPixelRatio(dpr);
       renderer.setSize(width, height, false);
       const aspect = width / height;
@@ -203,6 +207,10 @@ export async function mountCarousel(host, { index = 1, onChange = () => {}, onAc
     }
 
     function draw() {
+      if (direct) {
+        renderer.render(scene, camera);
+        return;
+      }
       const H = height * dpr;
       renderer.setScissorTest(true);
       pieces.forEach((p, i) => {

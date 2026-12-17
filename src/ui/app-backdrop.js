@@ -17,7 +17,9 @@ export function refreshBackdrop() {
   const layer = document.getElementById('bg');
   if (layer) layer.dataset.bg = bg.id;
   document.body.classList.toggle('bg-dark', bg.tone === 'dark');
-  // 아이폰(특히 홈 화면 앱)은 상태 표시줄 밑에 페이지 바탕색·theme-color로 흐림을 깐다: 배경 대표색에 맞춰 티 안 나게
+  // 아이폰(특히 홈 화면 앱)은 상태 표시줄 밑에 페이지 바탕색·theme-color로 흐림을 깐다: 배경 대표색에 맞춰 티 안 나게.
+  // html만 바꾸면 body의 흰 바탕(--bg)을 보고 흰 흐림을 까는 경우가 있어 body도 같이 칠한다(화면은 #bg가 덮는다)
   document.documentElement.style.backgroundColor = bg.base;
+  document.body.style.backgroundColor = bg.base;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg.base);
 }
