@@ -6,7 +6,7 @@ import './styles/app.css';
 import './styles/cursor.css';
 
 import { startRouter } from './router.js';
-import { createTopbar } from './ui/topbar.js';
+import { createNavbar } from './ui/navbar.js';
 import { applyBoardTheme } from './ui/board-themes.js';
 import { startLobby } from './net/lobby.js';
 import { startOnline } from './net/online-game.js';
@@ -44,7 +44,7 @@ const notFound = {
 };
 
 applyBoardTheme();
-createTopbar(document.getElementById('topbar'));
+createNavbar(document.getElementById('nav'));
 // 로비·방·온라인 대국은 브라우저에서 탭 하나만 쓴다(다른 탭은 '다른 탭에서 열려 있어요')
 claimOnlineTab(() => {
   startOnline();
@@ -53,7 +53,7 @@ claimOnlineTab(() => {
   startLobby(); // 앱을 연 사람은 모두 접속자 목록에 들어간다
 });
 startCloudSync().catch((err) => console.error('동기화를 시작하지 못했어요', err));
-// 다른 탭에서 프로필을 바꾸면 이 탭도 따라간다(위 막대·접속자 목록)
+// 다른 탭에서 프로필을 바꾸면 이 탭도 따라간다(네비게이션 바·접속자 목록)
 window.addEventListener('storage', (e) => {
   if (e.key === 'chess.profile') window.dispatchEvent(new Event('profile-changed'));
 });

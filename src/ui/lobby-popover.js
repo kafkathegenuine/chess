@@ -10,21 +10,22 @@ import { groupChat } from './chat-groups.js';
 const timeFmt = new Intl.DateTimeFormat('ko', { hour: '2-digit', minute: '2-digit', hour12: false });
 
 /**
- * 홈 아래 가운데 유리 알약 안의 로비 아이콘: 새 채팅 녹색 점, 누르면 알약 위로 유리 팝업.
+ * 아래 네비게이션 바의 로비 탭: 새 채팅 녹색 점, 누르면 바 위로 유리 팝업.
  * 왼쪽은 말풍선 채팅(내 글 오른쪽 검정, 남의 글 왼쪽 흰 유리에 얼굴·이름, 이어 쓰면 묶음), 오른쪽은 접속자(얼굴·초록 점).
  * 녹색 점은 페이지를 연 뒤(또는 로비를 마지막으로 연 뒤) 다른 사람이 보낸 메시지만 센다.
  * 읽음 상태는 저장하지 않는다. 팝업 바깥을 누르거나 Esc를 누르면 닫힌다.
  * @param {HTMLElement} host 로비 아이콘을 넣을 곳
- * @param {{ popHost?: HTMLElement }} [opts] popHost: 팝업을 넣을 곳. 알약(유리) 안에 두면 브라우저가
- *   유리 안의 유리를 흐리게 하지 못해 뒤가 그대로 비치므로, 홈은 알약 바깥(화면)에 둔다
+ * @param {{ popHost?: HTMLElement, label?: string, iconSize?: number }} [opts] popHost: 팝업을 넣을 곳.
+ *   바(유리) 안에 두면 브라우저가 유리 안의 유리를 흐리게 하지 못해 뒤가 그대로 비치므로 바 바깥에 둔다.
+ *   label: 아이콘 아래 작은 글자(탭 이름)
  * @returns {() => void} 해제
  */
-export function mountLobby(host, { popHost = null } = {}) {
+export function mountLobby(host, { popHost = null, label = '', iconSize = 20 } = {}) {
   const root = document.createElement('div');
   root.className = 'lobby';
   root.innerHTML = `
     <button type="button" class="dock-btn lobby-btn" title="로비" aria-label="로비 열기" aria-expanded="false" aria-haspopup="dialog">
-      ${icon('chat', 20)}<span class="lobby-dot" aria-hidden="true"></span>
+      ${icon('chat', iconSize)}<span class="lobby-dot" aria-hidden="true"></span>${label ? `<span class="nav-label">${label}</span>` : ''}
     </button>
     <div class="lobby-pop" role="dialog" aria-label="로비" hidden>
       <div class="lobby-chat">

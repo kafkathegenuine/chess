@@ -1,16 +1,10 @@
 import { navigate } from '../router.js';
 import { startGame } from '../game-start.js';
 import { getStatus, onPeopleChange } from '../net/lobby.js';
-import { mountLobby } from '../ui/lobby-popover.js';
-import { mountBgPicker } from '../ui/bg-picker.js';
 import { homeBackground } from '../ui/home-backgrounds.js';
 import { getPref } from '../prefs.js';
 import { blurFilter } from '../home3d/carousel.js';
-import { go } from '../router.js';
-import { getProfile } from '../profile.js';
-import { getSyncState } from '../net/cloud-sync.js';
-import { avatarPortrait } from '../ui/portrait.js';
-import { icon } from '../ui/icons.js';
+import { attachNav } from '../ui/navbar.js';
 
 /** 기물 순서 = 모드 순서: 폰 로컬, 나이트 봇, 비숍 코치, 룩 온라인 */
 const MODES = ['로컬', '봇', '코치', '온라인'];
@@ -19,10 +13,10 @@ const START = 1; // 처음엔 나이트(봇)
 
 /**
  * 홈: 흰 바탕에 검은 3D 기물 회전판. 가운데 기물을 누르면 그 모드로 들어간다.
- * 로고는 위 막대(topbar.js)가 맡는다. 홈에서는 위 막대의 프로필을 숨기고, 아래 가운데 유리 알약 하나(프로필·로비 아이콘)가 대신한다.
+ * 아래 네비게이션 바(ui/navbar.js)는 모든 화면 공용이다. 홈에 있는 동안은 바를 홈 장면 안으로 데려온다(아래 리퀴드 글라스).
  * 3D 코드는 여기서만 import()로 불러온다. WebGL이 없거나 기물을 못 불러오면 글자 버튼 네 개로 대신한다.
  *
- * 리퀴드 글라스: 홈 자체가 <liquid-glass> 장면이다(vendor/liquid-glass.js). 알약·로비·배경 팝업에 glass를 달면
+ * 리퀴드 글라스: 홈 자체가 <liquid-glass> 장면이다(vendor/liquid-glass.js). 네비게이션 바·로비 팝업에 glass를 달면
  * 그 자리가 굴절 유리가 되고, 장면의 배경으로는 매 프레임 '홈 배경 + 3D 기물'을 합친 그림을 넘긴다
  * (home3d/liquid-backdrop.js). 그래서 팝업이 기물 위에 오고 유리 너머로 기물까지 휜다.
  * 장면이 WebGL을 못 쓰면 CSS 배경과 흐림 유리가 그대로 보인다(app.css의 [data-renderer='webgl'] 규칙이 안 걸림).
@@ -35,12 +29,7 @@ export function mount(container) {
   root.innerHTML = `
     <div class="home-stage" data-stage></div>
     <nav class="home-tags" data-label aria-label="모드"></nav>
-    <nav class="home-fallback" data-fallback aria-label="새 게임" hidden></nav>
-    <div class="home-dock glass" glass>
-      <a class="dock-btn home-me" href="#/profile" data-me></a>
-      <div data-lobby></div>
-      <div class="dock-slot" data-bg></div>
-    </div>`;
+    <nav class="home-fallback" data-fallback aria-label="새 게임" hidden></nav>`;
   container.append(root);
   const $ = (sel) => root.querySelector(sel);
 
@@ -165,10 +154,9 @@ export function mount(container) {
 
   // ----- 로비 상태 -----
   const offPeople = onPeopleChange(() => renderLabel());
-  const offLobby = mountLobby($('[data-lobby]'), { popHost: root });
 
-  // ----- 배경: 저장된 것으로 시작하고, 알약의 배경 아이콘으로 바꾼다 -----
-  // 어두운 배경이면 위 막대 로고도 밝게 해야 해서 body에도 표시한다
+  // ----- 배경: 저장된 것(프로필 > 설정 > 홈 배경)으로 그린다 -----
+  // 어두운 배경이면 네비게이션 바 글자도 밝게 해야 해서 body에도 표시한다
   let bgImage = null; // 리퀴드 글라스 배경과 기물 반사에 쓸 그림
   function applyBg(id) {
     const bg = homeBackground(id);
@@ -188,12 +176,12 @@ export function mount(container) {
     if (carousel && bgImage) carousel.setReflection({ image: bgImage, strength: REFLECTION });
   }
   applyBg(getPref('homeBg'));
-  const offBg = mountBgPicker($('[data-bg]'), { popHost: root, onChange: applyBg });
 
   // ----- 리퀴드 글라스 -----
-  // 팝업도 유리로. 팝업이 열리면 기물 이름표를 숨긴다: 이름표는 화면 글자라 유리 위로 비쳐 보이기 때문
-  const pops = [...root.querySelectorAll('.lobby-pop, .bg-pop')];
-  pops.forEach((el) => el.setAttribute('glass', ''));
+  // 바와 로비 팝업을 이 장면 안으로(glass가 붙는다). 팝업이 열리면 기물 이름표를 숨긴다:
+  // 이름표는 화면 글자라 유리 위로 비쳐 보이기 때문
+  attachNav(root);
+  const pops = [...root.querySelectorAll('.lobby-pop')];
   const popWatch = new MutationObserver(() => root.classList.toggle('pop-open', pops.some((el) => !el.hidden)));
   pops.forEach((el) => popWatch.observe(el, { attributes: true, attributeFilter: ['hidden'] }));
   Promise.all([import('../vendor/liquid-glass.js'), import('../home3d/liquid-backdrop.js')])
@@ -204,34 +192,15 @@ export function mount(container) {
     })
     .catch((err) => console.error('리퀴드 글라스를 못 불러왔어요', err));
 
-  // ----- 프로필 아이콘: 손님이면 사람 모양, 로그인했으면 내 사진 -----
-  const meLink = $('[data-me]');
-  function renderMe() {
-    const signed = Boolean(getSyncState().user);
-    meLink.innerHTML = signed ? avatarPortrait(getProfile().avatar) : icon('user', 20);
-    meLink.setAttribute('aria-label', signed ? '프로필' : '로그인');
-    meLink.title = signed ? '프로필' : '로그인';
-  }
-  meLink.addEventListener('click', (e) => {
-    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
-    e.preventDefault();
-    go('#/profile');
-  });
-  window.addEventListener('profile-changed', renderMe);
-  window.addEventListener('sync-changed', renderMe);
-  renderMe();
   document.body.classList.add('on-home');
   renderLabel();
 
   return () => {
     alive = false;
     offPeople();
-    offLobby();
-    offBg();
     popWatch.disconnect();
     root.liveSource = null;
-    window.removeEventListener('profile-changed', renderMe);
-    window.removeEventListener('sync-changed', renderMe);
+    attachNav(null);
     document.body.classList.remove('on-home');
     document.body.classList.remove('home-dark');
     carousel?.destroy();

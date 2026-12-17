@@ -4,6 +4,7 @@ import { exportPgns, parsePgns } from '../core/pgn.js';
 import { confirmDialog, alertDialog } from './dialog.js';
 import { downloadText, datedFilename } from './download.js';
 import { BOARD_THEMES, applyBoardTheme } from './board-themes.js';
+import { HOME_BACKGROUNDS, homeBackground } from './home-backgrounds.js';
 
 const SWITCHES = {
   play: [
@@ -18,7 +19,7 @@ const SWITCHES = {
 };
 
 /**
- * 설정: 보드 색, 좌표, 착수 소리, 퀸 자동 승격, 형세 막대 기본값. 프로필 페이지 안에 그린다.
+ * 설정: 홈 배경, 보드 색, 좌표, 착수 소리, 퀸 자동 승격, 형세 막대 기본값. 프로필 페이지 안에 그린다.
  * 데이터(PGN 가져오기·내보내기·전체 삭제)는 mountDataPanel이 따로 그린다.
  * @param {HTMLElement} host
  */
@@ -26,6 +27,10 @@ export function mountSettingsPanel(host) {
   const root = document.createElement('div');
   root.className = 'settings';
   root.innerHTML = `
+      <section>
+        <h3>홈</h3>
+        <div class="set-row set-row-wrap"><span>배경</span><div class="bg-choices" role="radiogroup" aria-label="홈 배경" data-bgs></div></div>
+      </section>
       <section>
         <h3>보드</h3>
         <div class="set-row"><span>보드 색</span><div class="swatches" role="radiogroup" aria-label="보드 색" data-themes></div></div>
@@ -67,6 +72,28 @@ export function mountSettingsPanel(host) {
     }
   }
 
+  // ----- 홈 배경: 미리보기와 이름. 다음에 홈에 갈 때 그 배경으로 그린다 -----
+  function renderBgs() {
+    const current = homeBackground(getPref('homeBg')).id;
+    const wrap = $('[data-bgs]');
+    wrap.replaceChildren();
+    for (const bg of HOME_BACKGROUNDS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'bg-choice';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(bg.id === current));
+      b.innerHTML = '<span class="bg-swatch"></span><span class="bg-name"></span>';
+      b.firstChild.style.background = bg.swatch;
+      b.lastChild.textContent = bg.name;
+      b.addEventListener('click', () => {
+        setPref('homeBg', bg.id);
+        renderBgs();
+      });
+      wrap.append(b);
+    }
+  }
+
   // ----- 켜고 끄는 항목 -----
   function switchRow(pref, label) {
     const row = document.createElement('label');
@@ -92,6 +119,7 @@ export function mountSettingsPanel(host) {
   $('[data-eval-switches]').append(...SWITCHES.eval.map(([p, l]) => switchRow(p, l)));
 
   renderThemes();
+  renderBgs();
 }
 
 /**
