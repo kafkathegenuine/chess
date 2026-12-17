@@ -3,7 +3,7 @@ import { getSyncState } from '../net/cloud-sync.js';
 import { mountProfileEditor } from '../ui/profile-editor.js';
 import { mountGameHistory } from '../ui/game-history.js';
 import { mountSettingsPanel, mountDataPanel } from '../ui/settings-panel.js';
-import { showBackdrop } from '../ui/app-backdrop.js';
+import { createBackdropLayer, setBackdropTone } from '../ui/app-backdrop.js';
 import { showToast } from '../ui/toast.js';
 
 const LICENSE_URL = 'https://creativecommons.org/licenses/by/4.0/';
@@ -117,15 +117,41 @@ export function mount(container) {
   window.addEventListener('sync-changed', onSync);
   renderAccount();
   document.body.classList.add('on-profile');
-  showBackdrop(true); // 홈과 같은 배경
+  root.prepend(createBackdropLayer()); // 홈과 같은 배경
+  setBackdropTone(true);
+  // [임시 진단] 아이폰 '홈 화면에 추가' 앱에서만: 배경 층이 그려지는지 화면 아래에 적는다. 원인을 찾으면 지운다
+  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const diagTimer = standalone ? setTimeout(() => showBgDiagnosis(root), 800) : 0;
 
   return () => {
     window.removeEventListener('sync-changed', onSync);
     window.removeEventListener('scroll', markCurrent);
     window.removeEventListener('resize', markCurrent);
     document.body.classList.remove('on-profile');
-    showBackdrop(false);
+    setBackdropTone(false);
+    clearTimeout(diagTimer);
     offEditor();
     offHistory();
   };
+}
+
+/** [임시 진단] 배경 층의 상태를 프로필 맨 아래에 작은 글씨로 적는다(홈 화면 앱에서만 부른다) */
+function showBgDiagnosis(root) {
+  const layer = root.querySelector('.app-bg');
+  if (!layer) return;
+  const cs = getComputedStyle(layer);
+  const r = layer.getBoundingClientRect();
+  const name = (el) => (el ? `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).join('.') : ''}` : '-');
+  const stack = document.elementsFromPoint(innerWidth / 2, innerHeight / 2).slice(0, 6).map(name);
+  const lines = [
+    `bg=${layer.dataset.bg} display=${cs.display} position=${cs.position} z=${cs.zIndex} opacity=${cs.opacity}`,
+    `rect=${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} view=${innerWidth}x${innerHeight}`,
+    `image=${cs.backgroundImage.slice(0, 60)}`,
+    `color=${cs.backgroundColor} bodyBg=${getComputedStyle(document.body).backgroundColor}`,
+    `stack: ${stack.join(' > ')}`,
+  ];
+  const pre = document.createElement('pre');
+  pre.className = 'pf-diag';
+  pre.textContent = lines.join('\n');
+  root.append(pre);
 }
