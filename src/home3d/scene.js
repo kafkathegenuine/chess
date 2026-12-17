@@ -75,7 +75,7 @@ export async function mountCarousel(host, { index = 1, onChange = () => {}, onAc
 
     // ---------- 장면 ----------
     const scene = new Scene();
-    const envTarget = studioEnvironment(renderer);
+    let envTarget = studioEnvironment(renderer);
     scene.environment = envTarget.texture;
     cleanups.push(() => envTarget.dispose());
 
@@ -388,6 +388,14 @@ export async function mountCarousel(host, { index = 1, onChange = () => {}, onAc
       },
       press() {
         startPress(false);
+      },
+      /** 유광 표면에 비칠 배경을 바꾼다(image 없으면 원래 스튜디오). 바꿀 때 한 번만 반사 그림을 다시 굽는다 */
+      setReflection(opts) {
+        if (destroyed) return;
+        const next = studioEnvironment(renderer, opts);
+        scene.environment = next.texture;
+        envTarget.dispose();
+        envTarget = next;
       },
       destroy,
     };

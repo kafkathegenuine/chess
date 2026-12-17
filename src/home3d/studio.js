@@ -1,14 +1,33 @@
-import { Scene, Color, Mesh, PlaneGeometry, MeshBasicMaterial, DoubleSide, PMREMGenerator, MeshPhysicalMaterial, CanvasTexture } from 'three';
+import { Scene, Color, Mesh, PlaneGeometry, MeshBasicMaterial, DoubleSide, PMREMGenerator, MeshPhysicalMaterial, CanvasTexture, EquirectangularReflectionMapping, SRGBColorSpace } from 'three';
 
 /*
  * 3D 기물 공용 재료: 스튜디오 반사 환경, 검은 유광 재질, 바닥 그림자.
  * 홈 회전판(scene.js)과 기물 하나 그리기(single.js)가 같이 쓴다.
  */
 
-/** 어두운 방 + 흰 소프트박스. 끝나면 target.dispose()는 부르는 쪽이 한다. */
-export function studioEnvironment(renderer) {
+/**
+ * 어두운 방 + 흰 소프트박스. 끝나면 target.dispose()는 부르는 쪽이 한다.
+ * image를 주면 방의 검은 벽 자리에 그 그림(홈 배경)을 strength만큼 비치게 둘러, 유광 표면에 배경색이 맺힌다.
+ */
+export function studioEnvironment(renderer, { image = null, strength = 0.5 } = {}) {
   const env = new Scene();
-  env.background = new Color(0x030303);
+  let wall = null;
+  if (image) {
+    const c = document.createElement('canvas');
+    c.width = 1024;
+    c.height = 512;
+    const g = c.getContext('2d');
+    g.fillStyle = '#030303';
+    g.fillRect(0, 0, c.width, c.height);
+    g.globalAlpha = strength;
+    g.drawImage(image, 0, 0, c.width, c.height);
+    wall = new CanvasTexture(c);
+    wall.mapping = EquirectangularReflectionMapping;
+    wall.colorSpace = SRGBColorSpace;
+    env.background = wall;
+  } else {
+    env.background = new Color(0x030303);
+  }
   const box = (w, h, pos, look, k) => {
     const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ side: DoubleSide }));
     m.material.color.setScalar(k);
@@ -24,6 +43,7 @@ export function studioEnvironment(renderer) {
   const pmrem = new PMREMGenerator(renderer);
   const target = pmrem.fromScene(env, 0.015);
   pmrem.dispose();
+  wall?.dispose();
   env.traverse((o) => {
     if (o.isMesh) {
       o.geometry.dispose();
