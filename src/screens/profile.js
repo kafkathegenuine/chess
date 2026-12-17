@@ -7,6 +7,7 @@ import { showToast } from '../ui/toast.js';
 import { syncLabel } from '../ui/sync-label.js';
 
 const LICENSE_URL = 'https://creativecommons.org/licenses/by/4.0/';
+const SOUND_URL = 'https://freesound.org/people/Imrius/sounds/792571/';
 const MODEL_URL = 'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ABeautifulGame';
 
 const SECTIONS = [
@@ -36,6 +37,7 @@ export function mount(container) {
         <section class="pf-section" id="pf-data" data-data aria-labelledby="pf-data-h"><h2 id="pf-data-h">데이터</h2></section>
         <section class="pf-section" id="pf-account" data-account aria-labelledby="pf-account-h"><h2 id="pf-account-h">계정</h2><div data-account-body></div></section>
         <p class="pf-credits">3D 기물: <a href="${MODEL_URL}" target="_blank" rel="noopener">"A Beautiful Game"</a> — Khronos Group glTF Sample Assets, <a href="${LICENSE_URL}" target="_blank" rel="noopener">CC BY 4.0</a></p>
+        <p class="pf-credits">착수 소리: <a href="${SOUND_URL}" target="_blank" rel="noopener">"Chess pieces"</a> — Imrius (Freesound), <a href="${LICENSE_URL}" target="_blank" rel="noopener">CC BY 4.0</a>, 한 번 놓는 소리만 잘라 씀</p>
       </div>
     </div>`;
   container.append(root);
