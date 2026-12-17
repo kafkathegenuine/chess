@@ -17,9 +17,9 @@ const START = 1; // 처음엔 나이트(봇)
  * 아래 네비게이션 바(ui/navbar.js)는 모든 화면 공용이다. 홈에 있는 동안은 바를 홈 장면 안으로 데려온다(아래 리퀴드 글라스).
  * 3D 코드는 여기서만 import()로 불러온다. WebGL이 없거나 기물을 못 불러오면 글자 버튼 네 개로 대신한다.
  *
- * 리퀴드 글라스: 홈 자체가 <liquid-glass> 장면이다(vendor/liquid-glass.js). 네비게이션 바·로비 팝업에 glass를 달면
+ * 리퀴드 글라스: 홈 자체가 <liquid-glass> 장면이다(vendor/liquid-glass.js). 네비게이션 바에 glass를 달면
  * 그 자리가 굴절 유리가 되고, 장면의 배경으로는 매 프레임 '홈 배경 + 3D 기물'을 합친 그림을 넘긴다
- * (home3d/liquid-backdrop.js). 그래서 팝업이 기물 위에 오고 유리 너머로 기물까지 휜다.
+ * (home3d/liquid-backdrop.js). 그래서 유리 너머로 기물까지 휜다.
  * 장면이 WebGL을 못 쓰면 CSS 배경과 흐림 유리가 그대로 보인다(app.css의 [data-renderer='webgl'] 규칙이 안 걸림).
  */
 const REFLECTION = 0.5; // 기물 유광에 배경이 비치는 정도
@@ -179,17 +179,17 @@ export function mount(container) {
   applyBg(getPref('homeBg'));
 
   // ----- 리퀴드 글라스 -----
-  // 바와 로비 팝업을 이 장면 안으로(glass가 붙는다). 팝업이 열리면 기물 이름표를 숨긴다:
-  // 이름표는 화면 글자라 유리 위로 비쳐 보이기 때문
+  // 네비게이션 바를 이 장면 안으로(glass가 붙는다)
   attachNav(root);
-  const pops = [...root.querySelectorAll('.lobby-pop')];
-  const popWatch = new MutationObserver(() => root.classList.toggle('pop-open', pops.some((el) => !el.hidden)));
-  pops.forEach((el) => popWatch.observe(el, { attributes: true, attributeFilter: ['hidden'] }));
   Promise.all([import('../vendor/liquid-glass.js'), import('../home3d/liquid-backdrop.js')])
     .then(([, { createBackdrop }]) => {
       if (!alive) return;
       const draw = createBackdrop($('[data-stage]'));
-      root.liveSource = () => draw(bgImage);
+      root.liveSource = () => {
+        const frame = draw(bgImage);
+        if (frame) root.classList.add('live'); // 첫 그림부터 캔버스를 보인다(app.css)
+        return frame;
+      };
     })
     .catch((err) => console.error('리퀴드 글라스를 못 불러왔어요', err));
 
@@ -199,7 +199,6 @@ export function mount(container) {
   return () => {
     alive = false;
     offPeople();
-    popWatch.disconnect();
     root.liveSource = null;
     attachNav(null);
     document.body.classList.remove('on-home');

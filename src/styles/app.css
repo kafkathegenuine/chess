@@ -98,20 +98,23 @@ button { font: inherit; color: inherit; }
  * 컴포넌트의 기본 대체 그림(주황 그라데이션)은 쓰지 않는다: 준비 전·WebGL 없음이면 아래 CSS 배경이 보인다.
  */
 .home::part(fallback) { display: none; }
+/* 장면 캔버스는 우리 첫 그림(배경+기물)이 들어간 뒤에 보인다: 그 전엔 컴포넌트 기본 배경(오로라)이 그려지기 때문 */
+.home::part(canvas) { opacity: 0; }
+.home.live::part(canvas) { opacity: 1; }
 .home [glass] { --glass-depth: 0.5; --glass-ior: 1.12; --glass-frost: 0; --glass-pull: 0; --glass-press: 1; }
-.home[data-renderer='webgl'][data-ready] .home-stage { opacity: 0; }
-.home[data-renderer='webgl'][data-ready] [glass] { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
-.home[data-renderer='webgl'][data-ready] .nav-bar::before,
-.home[data-renderer='webgl'][data-ready] .nav-bar::after { display: none; }
+.home.live[data-renderer='webgl'] .home-stage { opacity: 0; }
+.home.live[data-renderer='webgl'] [glass] { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+.home.live[data-renderer='webgl'] .nav-bar::before,
+.home.live[data-renderer='webgl'] .nav-bar::after { display: none; }
 /* 글이 많은 팝업은 흰 기운을 넣어 어떤 배경에서도 읽히게 */
 .home .lobby-pop[glass] { --glass-tint: rgba(255, 255, 255, 0.55); }
-.home.pop-open .home-tags { opacity: 0 !important; }
 /*
  * 화면 공용 배경 층(ui/app-backdrop.js): 홈과 프로필 뒤에 깔린다. 화면이 바뀌어도 이 층은 남아 있어
  * 홈↔프로필을 오갈 때 바탕이 깜빡이지 않는다. 프로필에서는 글이 읽히게 옅은 막을 한 겹 덮는다(서서히).
  */
-body { background: transparent; } /* 배경 층(z-index -1)이 body 바탕에 가리지 않게. 흰 바탕은 html이 깐다 */
-.app-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: #fff; }
+/* 배경 층은 맨 밑(z 0), 화면(#app)은 그 위(z 1). 음수 z-index는 아이폰 사파리에서 안 보일 수 있어 쓰지 않는다 */
+.app-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: #fff; }
+#app { position: relative; z-index: 1; }
 .app-bg::after { content: ''; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.4); opacity: 0; transition: opacity 0.45s ease; }
 .bg-dark .app-bg::after { background: rgba(0, 0, 0, 0.32); }
 .on-profile .app-bg::after { opacity: 1; }
@@ -662,17 +665,16 @@ button.move:hover:not(.current) { color: var(--text); background: #f5f5f4; }
 
 /* ---------- 앱 틀: 아래 가운데 네비게이션 바 (모든 화면에 하나) ---------- */
 /*
- * iOS 탭 바처럼 큰 유리 캡슐에 탭 세 개(프로필 | 로고 홈 | 로비). 아이콘 아래 작은 이름.
+ * iOS 탭 바처럼 큰 유리 캡슐에 탭 둘(홈 | 프로필). 아이콘 아래 작은 이름.
  * 지금 탭 아래엔 옅은 렌즈가 깔리고, 탭을 바꾸면 렌즈가 미끄러지며 잠깐 부푼다(유리 방울처럼).
  * .nav가 기준 상자라 로비 팝업은 바 바로 위에 뜬다.
  */
-/* 대국 중엔 바를 숨긴다(나가기는 대국 버튼 줄에). 보드는 바가 없던 때 크기로 */
-.in-game .nav { display: none; }
-.in-game { --board-size: clamp(260px, min(100vh - 250px, 100vw - 480px), 760px); }
-.in-game .play { padding-bottom: 24px; }
+/* 대국·복기 중엔 바를 숨긴다(나가기는 버튼 줄에). 보드는 바가 없던 때 크기로 */
+.no-nav .nav { display: none; }
+.no-nav { --board-size: clamp(260px, min(100vh - 250px, 100vw - 480px), 760px); }
+.no-nav .play { padding-bottom: 24px; }
 .nav { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 150; translate: -50% 0; }
 .nav-bar { position: relative; display: flex; align-items: stretch; height: 68px; padding: 5px; }
-.nav-tab-slot, .nav-bar .lobby { display: contents; }
 .nav-tab,
 .nav-bar .nav-tab.dock-btn {
   position: relative;
@@ -702,10 +704,7 @@ button.move:hover:not(.current) { color: var(--text); background: #f5f5f4; }
 .nav-icon { display: grid; place-items: center; height: 28px; }
 .nav-icon svg { width: 26px; height: 26px; }
 .nav-icon .portrait { --pt: 28px; }
-.nav-logo { height: 28px; width: auto; display: block; filter: brightness(0); opacity: 0.62; transition: opacity 0.2s; }
-.nav-home:hover .nav-logo, .nav-home.active .nav-logo { opacity: 0.92; }
 .nav-label { font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: 0.01em; }
-.nav-bar .lobby-dot { top: 9px; right: 27px; }
 .nav-lens {
   position: absolute;
   top: 5px;
@@ -728,8 +727,6 @@ button.move:hover:not(.current) { color: var(--text); background: #f5f5f4; }
 .bg-dark .nav-bar.glass::after { opacity: 0.15; }
 .bg-dark .nav-bar .nav-tab { color: rgba(255, 255, 255, 0.72); }
 .bg-dark .nav-bar .nav-tab.active, .bg-dark .nav-bar .nav-tab:hover { color: #fff; }
-.bg-dark .nav-logo { filter: brightness(0) invert(1); opacity: 0.75; }
-.bg-dark .nav-home.active .nav-logo, .bg-dark .nav-home:hover .nav-logo { opacity: 1; }
 .bg-dark .nav-lens { background: rgba(255, 255, 255, 0.16); }
 
 /* ---------- 초상화 ---------- */
@@ -908,10 +905,10 @@ button.set-row { width: 100%; border-width: 0 0 1px; background: none; color: va
     margin: 0;
   }
   .play { padding-bottom: calc(var(--nav-space) + 64px); } /* 고정된 버튼 줄만큼 더 비운다 */
-  /* 대국 중: 바가 없으니 버튼 줄이 바 자리로 내려간다 */
-  .in-game { --board-size: min(100vw - 66px, 100vh - 230px); }
-  .in-game .play .icon-bar { bottom: max(18px, env(safe-area-inset-bottom)); }
-  .in-game .play { padding-bottom: calc(max(18px, env(safe-area-inset-bottom)) + 72px); }
+  /* 대국·복기 중: 바가 없으니 버튼 줄이 바 자리로 내려간다 */
+  .no-nav { --board-size: min(100vw - 66px, 100vh - 230px); }
+  .no-nav .play .icon-bar { bottom: max(18px, env(safe-area-inset-bottom)); }
+  .no-nav .play { padding-bottom: calc(max(18px, env(safe-area-inset-bottom)) + 72px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

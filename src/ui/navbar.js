@@ -1,22 +1,20 @@
-import logoUrl from '../assets/logo.png';
 import { go } from '../router.js';
 import { getProfile } from '../profile.js';
 import { getSyncState } from '../net/cloud-sync.js';
 import { avatarPortrait } from './portrait.js';
 import { icon } from './icons.js';
-import { mountLobby } from './lobby-popover.js';
 import { tabForHash } from './nav-tabs.js';
 import { refractGlass } from './glass-refraction.js';
 
 /**
  * 모든 화면 아래 가운데에 뜨는 리퀴드 글라스 네비게이션 바(iOS 탭 바 모양).
- * 탭 세 개: 프로필 | 로고(홈) | 로비. 지금 화면의 탭 아래에는 밝은 렌즈가 깔리고, 탭을 바꾸면 렌즈가 미끄러져 간다.
- * 로비는 화면이 아니라 바 위로 뜨는 팝업이라, 팝업이 열려 있는 동안 렌즈가 로비로 간다.
- * 이동은 go()로: 대전 중이면 저장 여부를 먼저 묻는다.
+ * 탭 둘: 홈 | 프로필. 지금 화면의 탭 아래에는 밝은 렌즈가 깔리고, 탭을 바꾸면 렌즈가 미끄러져 간다.
+ * 대국·복기 화면에서는 바를 숨긴다(body.no-nav). 이동은 go()로: 대전 중이면 저장 여부를 먼저 묻는다.
+ * (로비 팝업 ui/lobby-popover.js는 지금 쓰지 않는다. 다시 넣으려면 탭 자리에 mountLobby를 붙인다)
  *
  * 유리: 홈에서는 홈의 WebGL 장면(<liquid-glass>)이 3D 기물까지 굴절시키도록 홈이 바를 자기 안으로 옮겨 간다
  * (attachTo). 다른 화면에서는 SVG 굴절(glass-refraction.js, 크롬 계열)이나 CSS 흐림 유리.
- * @param {HTMLElement} host 바를 담을 곳(#nav). 바 바로 위로 로비 팝업이 뜬다
+ * @param {HTMLElement} host 바를 담을 곳(#nav)
  * @returns {{ attachTo(scene: HTMLElement | null): void }}
  */
 export function createNavbar(host) {
@@ -24,9 +22,8 @@ export function createNavbar(host) {
   host.innerHTML = `
     <nav class="nav-bar glass" aria-label="메뉴">
       <span class="nav-lens" aria-hidden="true"></span>
+      <a class="nav-tab" href="#/" data-tab="home"><span class="nav-icon">${icon('home', 24)}</span><span class="nav-label">홈</span></a>
       <a class="nav-tab" href="#/profile" data-tab="profile"><span class="nav-icon" data-me></span><span class="nav-label" data-me-label></span></a>
-      <a class="nav-tab nav-home" href="#/" data-tab="home" aria-label="홈"><img class="nav-logo" src="${logoUrl}" alt="" width="20" height="28" /><span class="nav-label">홈</span></a>
-      <div class="nav-tab-slot" data-tab="lobby"></div>
     </nav>`;
   const bar = host.querySelector('.nav-bar');
   const lens = host.querySelector('.nav-lens');
@@ -39,14 +36,6 @@ export function createNavbar(host) {
     e.preventDefault();
     go(a.getAttribute('href'));
   });
-
-  // ----- 로비: 탭 자리에 버튼, 팝업은 바 바깥(host)에 -----
-  mountLobby(host.querySelector('[data-tab="lobby"]'), { popHost: host, label: '로비', iconSize: 24 });
-  const lobbyBtn = host.querySelector('.lobby-btn');
-  lobbyBtn.classList.add('nav-tab');
-  lobbyBtn.dataset.tab = 'lobby';
-  const pop = host.querySelector('.lobby-pop');
-  new MutationObserver(placeLens).observe(lobbyBtn, { attributes: true, attributeFilter: ['aria-expanded'] });
 
   // ----- 프로필 탭: 손님이면 사람 모양 + '로그인', 로그인했으면 내 사진 + '프로필' -----
   function renderMe() {
@@ -78,9 +67,9 @@ export function createNavbar(host) {
     );
   }
   function placeLens() {
-    const name = lobbyBtn.getAttribute('aria-expanded') === 'true' ? 'lobby' : tabForHash(location.hash);
+    const name = tabForHash(location.hash);
     for (const t of bar.querySelectorAll('.nav-tab')) {
-      if (t.dataset.tab === name && name !== 'lobby') t.setAttribute('aria-current', 'page');
+      if (t.dataset.tab === name) t.setAttribute('aria-current', 'page');
       else t.removeAttribute('aria-current');
       t.classList.toggle('active', t.dataset.tab === name);
     }
@@ -107,18 +96,18 @@ export function createNavbar(host) {
   placeLens();
 
   // ----- 유리 -----
-  const refraction = [refractGlass(bar), refractGlass(pop)];
+  const refraction = refractGlass(bar);
 
   api = {
     /**
-     * 바(와 로비 팝업)를 WebGL 리퀴드 글라스 장면 안으로 옮기거나(scene), 원래 자리로 돌려놓는다(null).
+     * 바를 WebGL 리퀴드 글라스 장면 안으로 옮기거나(scene), 원래 자리로 돌려놓는다(null).
      * 장면 안에서는 glass 속성을 달아 장면이 굴절을 그리게 하고, SVG 굴절은 끈다.
      */
     attachTo(scene) {
       if (scene) scene.append(host);
       else parent.insertBefore(host, anchor?.parentNode === parent ? anchor : null);
-      for (const el of [bar, pop]) el.toggleAttribute('glass', Boolean(scene));
-      refraction.forEach((r) => r.setEnabled(!scene));
+      bar.toggleAttribute('glass', Boolean(scene));
+      refraction.setEnabled(!scene);
       placeLens();
     },
   };

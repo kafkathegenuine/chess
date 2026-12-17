@@ -53,7 +53,7 @@ const EVAL_PREF = { local: 'showEvalBar', bot: 'showEvalBarBot', coach: 'showEva
 export function mount(container, { id }) {
   let disposed = false;
   let cleanup = null;
-  document.body.classList.add('in-game'); // 대국 중엔 네비게이션 바를 숨긴다(버튼 줄이 그 자리로)
+  document.body.classList.add('no-nav'); // 대국 중엔 네비게이션 바를 숨긴다(버튼 줄이 그 자리로)
   // 오프닝 데이터는 코치의 '이론' 판정에 쓴다(불러오지 못해도 게임은 연다)
   Promise.all([getGame(id), loadOpenings()])
     .then(([record]) => {
@@ -72,7 +72,7 @@ export function mount(container, { id }) {
     });
   return () => {
     disposed = true;
-    document.body.classList.remove('in-game');
+    document.body.classList.remove('no-nav');
     cleanup?.();
   };
 }

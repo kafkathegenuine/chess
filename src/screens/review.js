@@ -33,6 +33,7 @@ const ANALYSIS_DEPTH = 16;
 export function mount(container, { id, from }) {
   let disposed = false;
   let cleanup = null;
+  document.body.classList.add('no-nav'); // 복기 중엔 네비게이션 바를 숨긴다(버튼 줄이 그 자리로)
   Promise.all([getGame(id), loadOpenings()])
     .then(([record]) => {
       if (disposed) return;
@@ -45,6 +46,7 @@ export function mount(container, { id, from }) {
     });
   return () => {
     disposed = true;
+    document.body.classList.remove('no-nav');
     cleanup?.();
   };
 }
@@ -335,6 +337,8 @@ function mountReview(container, initialRecord, { fromGame }) {
     { id: 'next', icon: 'next', label: '다음 수', key: '→', group: 0, disabled: ply === last, onSelect: NAV.next },
     { id: 'last', icon: 'last', label: '마지막', key: 'End', group: 0, disabled: ply === last, onSelect: NAV.last },
     { id: 'flip', icon: 'flip', label: '보드 뒤집기', key: 'F', group: 1, onSelect: flip },
+    // 복기 중엔 네비게이션 바가 없으니 여기서 홈으로
+    { id: 'exit', icon: 'exit', label: '나가기', group: 2, onSelect: () => navigate('#/') },
   ]);
 
   const onKey = (e) => {
