@@ -4,6 +4,9 @@
  * 알약·팝업 너머로 배경뿐 아니라 기물까지 휘어 보인다. 원래 기물 층은 화면에서 숨긴다(home.js·app.css).
  */
 import goldenUrl from '../assets/backgrounds/golden-dark.webp?url';
+import pastelUrl from '../assets/backgrounds/pastel-glass.webp?url';
+import foldsUrl from '../assets/backgrounds/dark-folds.webp?url';
+import warmUrl from '../assets/backgrounds/warm-light.webp?url';
 
 /** 그림(iw×ih)을 w×h를 꽉 채우게(넘치는 쪽은 가운데를 자르게) 놓을 자리. 크기를 모르면 null */
 export function coverRect(iw, ih, w, h) {
@@ -40,16 +43,12 @@ const PAINT = {
     g.fillRect(0, 0, w, h);
     blob(g, w, h, 0.5, 0.35, 0.6, 0.5, '#ffffff');
   },
-  pastel(g, w, h) {
-    g.fillStyle = '#f6f4f1';
+  white(g, w, h) {
+    g.fillStyle = '#fff';
     g.fillRect(0, 0, w, h);
-    blob(g, w, h, 0.18, 0.22, 0.4, 0.5, '#d9ccff');
-    blob(g, w, h, 0.82, 0.18, 0.45, 0.55, '#ffd6c2');
-    blob(g, w, h, 0.7, 0.85, 0.5, 0.6, '#c6f1e0');
-    blob(g, w, h, 0.2, 0.85, 0.4, 0.5, '#ffe9a8');
   },
 };
-const IMAGES = { golden: goldenUrl };
+const IMAGES = { golden: goldenUrl, 'pastel-glass': pastelUrl, folds: foldsUrl, warm: warmUrl };
 
 const cache = new Map();
 /** 홈 배경 id의 그림(캔버스나 이미지). 한 번 만들면 다시 쓴다 */
@@ -64,7 +63,7 @@ export function backgroundImage(id) {
       const c = document.createElement('canvas');
       c.width = 1920;
       c.height = 1200;
-      (PAINT[id] ?? PAINT.fog)(c.getContext('2d'), c.width, c.height);
+      (PAINT[id] ?? PAINT.white)(c.getContext('2d'), c.width, c.height);
       p = Promise.resolve(c);
     }
     cache.set(id, p);

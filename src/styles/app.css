@@ -108,8 +108,11 @@ button { font: inherit; color: inherit; }
 .home.pop-open .home-tags { opacity: 0 !important; }
 /* 홈 배경(ui/home-backgrounds.js). 유리 알약·팝업이 비쳐 보이도록 색이 있는 바탕 */
 .home[data-bg='fog'] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"), radial-gradient(60% 50% at 50% 35%, #fff 0, transparent 70%), linear-gradient(180deg, #cfe0f2 0%, #e9eef4 60%, #d6dde6 100%); }
-.home[data-bg='pastel'] { background: radial-gradient(40% 50% at 18% 22%, #d9ccff 0, transparent 70%), radial-gradient(45% 55% at 82% 18%, #ffd6c2 0, transparent 70%), radial-gradient(50% 60% at 70% 85%, #c6f1e0 0, transparent 70%), radial-gradient(40% 50% at 20% 85%, #ffe9a8 0, transparent 70%), #f6f4f1; }
+.home[data-bg='white'] { background: #fff; }
 .home[data-bg='golden'] { background: #14151f url('../assets/backgrounds/golden-dark.webp') center / cover no-repeat; }
+.home[data-bg='pastel-glass'] { background: #f6e6dc url('../assets/backgrounds/pastel-glass.webp') center / cover no-repeat; }
+.home[data-bg='folds'] { background: #0c0c0b url('../assets/backgrounds/dark-folds.webp') center / cover no-repeat; }
+.home[data-bg='warm'] { background: #8a6a52 url('../assets/backgrounds/warm-light.webp') center / cover no-repeat; }
 /* 어두운 배경: 기물 이름·위 막대 로고를 밝게(알약·팝업은 흰 유리라 그대로) */
 .home-dark .home-tag { color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45); }
 .home-dark .home-tag-sub { color: rgba(255, 255, 255, 0.7); }
@@ -233,7 +236,7 @@ button { font: inherit; color: inherit; }
 /* 배경 고르기 팝업: 알약 바로 위 가운데, 미리보기 두 개 */
 .bg-pop { position: absolute; left: 50%; bottom: 92px; z-index: 3; translate: -50% 0; padding: 12px; border-radius: 24px; background: rgba(255, 255, 255, 0.72); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 24px 60px -12px rgba(0, 0, 0, 0.18), 0 4px 12px rgba(0, 0, 0, 0.05); }
 .bg-pop[hidden] { display: none; }
-.bg-choices { display: flex; gap: 10px; }
+.bg-choices { display: grid; grid-template-columns: repeat(3, auto); gap: 4px 10px; } /* 여섯 개: 세 칸씩 두 줄 */
 .bg-choice { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 6px; border: 0; border-radius: 16px; background: none; font: inherit; font-size: 12px; font-weight: 600; color: var(--text); cursor: pointer; }
 .bg-choice:hover { background: rgba(255, 255, 255, 0.6); }
 .bg-swatch { width: 92px; height: 60px; border-radius: 11px; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12); }
@@ -274,6 +277,8 @@ button { font: inherit; color: inherit; }
   .lobby-pop { grid-template-columns: minmax(0, 1fr) 104px; height: 360px; }
   .home > .lobby-pop { bottom: 84px; }
   .bg-pop { bottom: 84px; }
+  .bg-choices { gap: 2px 4px; }
+  .bg-swatch { width: 84px; height: 54px; }
   .lobby-input { font-size: 16px; } /* iOS가 입력할 때 화면을 확대하지 않게 */
 }
 
