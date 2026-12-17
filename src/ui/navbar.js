@@ -59,7 +59,24 @@ export function createNavbar(host) {
   renderMe();
 
   // ----- 렌즈: 지금 탭 아래로 미끄러진다. 옮겨 갈 때만 잠깐 부풀어 오른다 -----
+  // CSS 전환은 쓰지 않는다: 홈을 오갈 때 바가 홈 장면 안팎으로 옮겨지면 CSS 전환·애니메이션은 끊기지만,
+  // 스크립트 애니메이션(Element.animate)은 옮겨져도 이어진다
   let lensTab = null;
+  let lensX = 0;
+  let lensW = 0;
+  let lensAnim = null;
+  function slideLens(x0, w0, x1, w1) {
+    lensAnim?.cancel();
+    const glow = document.body.classList.contains('bg-dark') ? 'rgba(255, 255, 255, 0.3)' : 'rgba(255, 255, 255, 0.7)';
+    lensAnim = lens.animate(
+      [
+        { translate: `${x0}px 0`, width: `${w0}px`, scale: '1 1' },
+        { offset: 0.35, scale: '1.12 1.26', backgroundColor: glow, boxShadow: '0 8px 22px rgba(0, 0, 0, 0.14), inset 0 0 0 0.5px rgba(255, 255, 255, 0.95), inset 0 1.5px 1px #fff' },
+        { translate: `${x1}px 0`, width: `${w1}px`, scale: '1 1' },
+      ],
+      { duration: 560, easing: 'cubic-bezier(0.3, 1.15, 0.45, 1)' },
+    );
+  }
   function placeLens() {
     const name = lobbyBtn.getAttribute('aria-expanded') === 'true' ? 'lobby' : tabForHash(location.hash);
     for (const t of bar.querySelectorAll('.nav-tab')) {
@@ -75,17 +92,16 @@ export function createNavbar(host) {
     }
     const b = bar.getBoundingClientRect();
     const r = tab.getBoundingClientRect();
-    lens.style.setProperty('--x', `${(r.left - b.left).toFixed(1)}px`);
-    lens.style.setProperty('--w', `${r.width.toFixed(1)}px`);
-    if (lensTab && lensTab !== name) {
-      lens.classList.remove('moving');
-      void lens.offsetWidth; // 애니메이션을 처음부터 다시
-      lens.classList.add('moving');
-    }
-    lens.classList.toggle('on', true);
+    const x = r.left - b.left;
+    const w = r.width;
+    lens.style.setProperty('--x', `${x.toFixed(1)}px`);
+    lens.style.setProperty('--w', `${w.toFixed(1)}px`);
+    if (lensTab && lensTab !== name) slideLens(lensX, lensW, x, w);
+    lens.classList.add('on');
     lensTab = name;
+    lensX = x;
+    lensW = w;
   }
-  lens.addEventListener('animationend', () => lens.classList.remove('moving'));
   window.addEventListener('hashchange', placeLens);
   new ResizeObserver(placeLens).observe(bar);
   placeLens();

@@ -5,6 +5,7 @@ import { homeBackground } from '../ui/home-backgrounds.js';
 import { getPref } from '../prefs.js';
 import { blurFilter } from '../home3d/carousel.js';
 import { attachNav } from '../ui/navbar.js';
+import { showBackdrop } from '../ui/app-backdrop.js';
 
 /** 기물 순서 = 모드 순서: 폰 로컬, 나이트 봇, 비숍 코치, 룩 온라인 */
 const MODES = ['로컬', '봇', '코치', '온라인'];
@@ -155,13 +156,13 @@ export function mount(container) {
   // ----- 로비 상태 -----
   const offPeople = onPeopleChange(() => renderLabel());
 
-  // ----- 배경: 저장된 것(프로필 > 설정 > 홈 배경)으로 그린다 -----
-  // 어두운 배경이면 네비게이션 바 글자도 밝게 해야 해서 body에도 표시한다
-  let bgImage = null; // 리퀴드 글라스 배경과 기물 반사에 쓸 그림
+  // ----- 배경: 저장된 것(프로필 > 설정 > 홈 배경). 보이는 바탕은 화면 공용 배경 층(ui/app-backdrop.js)이고,
+  // 여기서는 같은 그림을 리퀴드 글라스 장면과 기물 반사에 쓴다
+  let bgImage = null;
   function applyBg(id) {
     const bg = homeBackground(id);
     root.dataset.bg = bg.id;
-    document.body.classList.toggle('home-dark', bg.tone === 'dark');
+    showBackdrop(true);
     import('../home3d/liquid-backdrop.js')
       .then(({ backgroundImage }) => backgroundImage(bg.id))
       .then((img) => {
@@ -202,7 +203,7 @@ export function mount(container) {
     root.liveSource = null;
     attachNav(null);
     document.body.classList.remove('on-home');
-    document.body.classList.remove('home-dark');
+    showBackdrop(false);
     carousel?.destroy();
   };
 }

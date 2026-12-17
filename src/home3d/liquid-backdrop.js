@@ -75,10 +75,14 @@ export function backgroundImage(id) {
  * 합성기. draw(bg)는 화면 크기의 캔버스에 bg를 깔고 stage 안의 기물 층(.c3d-layer)을
  * 겹침 순서(z-index)와 흐림 그대로 얹어 돌려준다.
  */
+const PIECES_FADE_MS = 360;
+
 export function createBackdrop(stage, { scale = 1 } = {}) {
   const out = document.createElement('canvas');
   const g = out.getContext('2d');
+  let since = 0; // 기물 층이 처음 생긴 때: 그때부터 기물을 서서히 드러낸다(홈에 올 때 툭 튀어나오지 않게)
   return function draw(bg) {
+    if (!bg) return null; // 배경 그림이 아직이면 이번 프레임은 넘긴다(흰 바탕이 번쩍이지 않게)
     const w = Math.max(1, Math.round(innerWidth * scale));
     const h = Math.max(1, Math.round(innerHeight * scale));
     if (out.width !== w || out.height !== h) {
@@ -91,10 +95,13 @@ export function createBackdrop(stage, { scale = 1 } = {}) {
     const r = bg && coverRect(bg.naturalWidth || bg.width, bg.naturalHeight || bg.height, w, h);
     if (r) g.drawImage(bg, r.x, r.y, r.w, r.h);
     const layers = [...stage.querySelectorAll('canvas.c3d-layer')].sort((a, b) => Number(a.style.zIndex) - Number(b.style.zIndex));
+    if (layers.length && !since) since = performance.now();
+    g.globalAlpha = since ? Math.min(1, (performance.now() - since) / PIECES_FADE_MS) : 1;
     for (const c of layers) {
       g.filter = scaleBlur(c.style.filter, scale);
       g.drawImage(c, 0, 0, w, h);
     }
+    g.globalAlpha = 1;
     g.filter = 'none';
     return out;
   };

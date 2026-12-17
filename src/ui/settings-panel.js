@@ -5,6 +5,7 @@ import { confirmDialog, alertDialog } from './dialog.js';
 import { downloadText, datedFilename } from './download.js';
 import { BOARD_THEMES, applyBoardTheme } from './board-themes.js';
 import { HOME_BACKGROUNDS, homeBackground } from './home-backgrounds.js';
+import { refreshBackdrop } from './app-backdrop.js';
 
 const SWITCHES = {
   play: [
@@ -72,7 +73,7 @@ export function mountSettingsPanel(host) {
     }
   }
 
-  // ----- 홈 배경: 미리보기와 이름. 다음에 홈에 갈 때 그 배경으로 그린다 -----
+  // ----- 홈 배경: 미리보기와 이름. 고르면 이 화면 뒤 배경도 바로 바뀐다 -----
   function renderBgs() {
     const current = homeBackground(getPref('homeBg')).id;
     const wrap = $('[data-bgs]');
@@ -88,6 +89,7 @@ export function mountSettingsPanel(host) {
       b.lastChild.textContent = bg.name;
       b.addEventListener('click', () => {
         setPref('homeBg', bg.id);
+        refreshBackdrop();
         renderBgs();
       });
       wrap.append(b);

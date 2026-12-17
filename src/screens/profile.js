@@ -3,6 +3,7 @@ import { getSyncState } from '../net/cloud-sync.js';
 import { mountProfileEditor } from '../ui/profile-editor.js';
 import { mountGameHistory } from '../ui/game-history.js';
 import { mountSettingsPanel, mountDataPanel } from '../ui/settings-panel.js';
+import { showBackdrop } from '../ui/app-backdrop.js';
 import { showToast } from '../ui/toast.js';
 
 const LICENSE_URL = 'https://creativecommons.org/licenses/by/4.0/';
@@ -115,13 +116,15 @@ export function mount(container) {
   };
   window.addEventListener('sync-changed', onSync);
   renderAccount();
-  document.body.classList.add('on-profile'); // 위 막대의 프로필·로그인 링크는 여기서 겹치니 숨긴다
+  document.body.classList.add('on-profile');
+  showBackdrop(true); // 홈과 같은 배경
 
   return () => {
     window.removeEventListener('sync-changed', onSync);
     window.removeEventListener('scroll', markCurrent);
     window.removeEventListener('resize', markCurrent);
     document.body.classList.remove('on-profile');
+    showBackdrop(false);
     offEditor();
     offHistory();
   };

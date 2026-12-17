@@ -91,7 +91,7 @@ button { font: inherit; color: inherit; }
 .icon-btn:disabled { opacity: 0.3; cursor: default; }
 
 /* ---------- 홈: 흰 바탕의 3D 기물 회전판 (확정 시안 v12) ---------- */
-.home { position: fixed; inset: 0; isolation: isolate; overflow: hidden; background: #fff; color: var(--text); }
+.home { position: fixed; inset: 0; isolation: isolate; overflow: hidden; background: transparent; color: var(--text); } /* 바탕은 화면 공용 배경 층(.app-bg) */
 /*
  * 리퀴드 글라스(홈 = <liquid-glass>, screens/home.js). 장면 캔버스가 '배경 + 기물'을 다시 그리므로
  * WebGL로 준비되면 원래 기물 층은 숨기고(클릭은 받는다), 유리 요소의 CSS 유리(배경·흐림·테두리)는 끈다.
@@ -106,16 +106,25 @@ button { font: inherit; color: inherit; }
 /* 글이 많은 팝업은 흰 기운을 넣어 어떤 배경에서도 읽히게 */
 .home .lobby-pop[glass] { --glass-tint: rgba(255, 255, 255, 0.55); }
 .home.pop-open .home-tags { opacity: 0 !important; }
-/* 홈 배경(ui/home-backgrounds.js). 유리 알약·팝업이 비쳐 보이도록 색이 있는 바탕 */
-.home[data-bg='fog'] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"), radial-gradient(60% 50% at 50% 35%, #fff 0, transparent 70%), linear-gradient(180deg, #cfe0f2 0%, #e9eef4 60%, #d6dde6 100%); }
-.home[data-bg='white'] { background: #fff; }
-.home[data-bg='golden'] { background: #14151f url('../assets/backgrounds/golden-dark.webp') center / cover no-repeat; }
-.home[data-bg='pastel-glass'] { background: #f6e6dc url('../assets/backgrounds/pastel-glass.webp') center / cover no-repeat; }
-.home[data-bg='folds'] { background: #0c0c0b url('../assets/backgrounds/dark-folds.webp') center / cover no-repeat; }
-.home[data-bg='warm'] { background: #8a6a52 url('../assets/backgrounds/warm-light.webp') center / cover no-repeat; }
-/* 어두운 배경: 기물 이름·위 막대 로고를 밝게(알약·팝업은 흰 유리라 그대로) */
-.home-dark .home-tag { color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45); }
-.home-dark .home-tag-sub { color: rgba(255, 255, 255, 0.7); }
+/*
+ * 화면 공용 배경 층(ui/app-backdrop.js): 홈과 프로필 뒤에 깔린다. 화면이 바뀌어도 이 층은 남아 있어
+ * 홈↔프로필을 오갈 때 바탕이 깜빡이지 않는다. 프로필에서는 글이 읽히게 옅은 막을 한 겹 덮는다(서서히).
+ */
+body { background: transparent; } /* 배경 층(z-index -1)이 body 바탕에 가리지 않게. 흰 바탕은 html이 깐다 */
+.app-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: #fff; }
+.app-bg::after { content: ''; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.4); opacity: 0; transition: opacity 0.45s ease; }
+.bg-dark .app-bg::after { background: rgba(0, 0, 0, 0.32); }
+.on-profile .app-bg::after { opacity: 1; }
+.app-bg:not([data-bg]) { display: none; }
+.app-bg[data-bg='fog'] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"), radial-gradient(60% 50% at 50% 35%, #fff 0, transparent 70%), linear-gradient(180deg, #cfe0f2 0%, #e9eef4 60%, #d6dde6 100%); }
+.app-bg[data-bg='white'] { background: #fff; }
+.app-bg[data-bg='golden'] { background: #14151f url('../assets/backgrounds/golden-dark.webp') center / cover no-repeat; }
+.app-bg[data-bg='pastel-glass'] { background: #f6e6dc url('../assets/backgrounds/pastel-glass.webp') center / cover no-repeat; }
+.app-bg[data-bg='folds'] { background: #0c0c0b url('../assets/backgrounds/dark-folds.webp') center / cover no-repeat; }
+.app-bg[data-bg='warm'] { background: #8a6a52 url('../assets/backgrounds/warm-light.webp') center / cover no-repeat; }
+/* 어두운 배경: 기물 이름을 밝게(팝업은 흰 유리라 그대로) */
+.bg-dark .home-tag { color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45); }
+.bg-dark .home-tag-sub { color: rgba(255, 255, 255, 0.7); }
 .home-stage { position: absolute; inset: 0; isolation: isolate; }
 .home-stage .c3d-input.dragging { cursor: var(--cur-down) !important; }
 .home-tags { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
@@ -704,28 +713,20 @@ button.move:hover:not(.current) { color: var(--text); background: #f5f5f4; }
   background: rgba(0, 0, 0, 0.07);
   opacity: 0;
   pointer-events: none;
-  transition: translate 0.5s cubic-bezier(0.3, 1.25, 0.45, 1), width 0.5s cubic-bezier(0.3, 1.25, 0.45, 1), opacity 0.2s;
+  transition: opacity 0.25s; /* 자리 옮김은 navbar.js가 직접 움직인다(바가 장면을 옮겨 다녀도 끊기지 않게) */
 }
 .nav-lens.on { opacity: 1; }
-.nav-lens.moving { animation: lens-swell 0.55s cubic-bezier(0.3, 1.1, 0.5, 1); }
-@keyframes lens-swell {
-  35% {
-    scale: 1.12 1.24;
-    background: rgba(255, 255, 255, 0.6);
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.14), inset 0 0 0 0.5px rgba(255, 255, 255, 0.95), inset 0 1.5px 1px #fff;
-  }
+/* 어두운 배경(홈·프로필): 바를 어두운 유리로, 글자·로고는 밝게. 홈의 WebGL 유리와 프로필의 유리가 같은 톤이 되게 */
+.bg-dark .nav-bar.glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05));
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.3), 0 2px 5px rgba(0, 0, 0, 0.2), inset 0 0 10px rgba(255, 255, 255, 0.06);
 }
-/* 홈의 어두운 배경(WebGL 유리일 때만: 흐림 유리는 밝아서 검은 글자가 맞다) */
-.home-dark.on-home .home[data-renderer='webgl'][data-ready] .nav-tab { color: rgba(255, 255, 255, 0.72); }
-.home-dark.on-home .home[data-renderer='webgl'][data-ready] .nav-tab.active,
-.home-dark.on-home .home[data-renderer='webgl'][data-ready] .nav-tab:hover { color: #fff; }
-.home-dark.on-home .home[data-renderer='webgl'][data-ready] .nav-logo { filter: brightness(0) invert(1); opacity: 0.75; }
-.home-dark.on-home .home[data-renderer='webgl'][data-ready] .nav-home.active .nav-logo { opacity: 1; }
-.home-dark.on-home .home[data-renderer='webgl'][data-ready] .nav-lens { background: rgba(255, 255, 255, 0.16); }
-@media (prefers-reduced-motion: reduce) {
-  .nav-lens { transition: opacity 0.2s; }
-  .nav-lens.moving { animation: none; }
-}
+.bg-dark .nav-bar.glass::after { opacity: 0.15; }
+.bg-dark .nav-bar .nav-tab { color: rgba(255, 255, 255, 0.72); }
+.bg-dark .nav-bar .nav-tab.active, .bg-dark .nav-bar .nav-tab:hover { color: #fff; }
+.bg-dark .nav-logo { filter: brightness(0) invert(1); opacity: 0.75; }
+.bg-dark .nav-home.active .nav-logo, .bg-dark .nav-home:hover .nav-logo { opacity: 1; }
+.bg-dark .nav-lens { background: rgba(255, 255, 255, 0.16); }
 
 /* ---------- 초상화 ---------- */
 .portrait {
@@ -769,7 +770,9 @@ button.move:hover:not(.current) { color: var(--text); background: #f5f5f4; }
 .option .option-name { font-size: 16px; }
 
 /* ---------- 프로필 페이지 ---------- */
-.profile-page { min-height: 100vh; padding: 64px 24px var(--nav-space); }
+.profile-page { min-height: 100vh; padding: 64px 24px var(--nav-space); animation: screen-in 0.32s ease-out; }
+@keyframes screen-in { from { opacity: 0; translate: 0 10px; } }
+@media (prefers-reduced-motion: reduce) { .profile-page { animation: none; } }
 .pf-hero { display: flex; justify-content: center; margin-bottom: 72px; }
 .pf-body { display: grid; grid-template-columns: 180px minmax(0, 520px); gap: 56px; justify-content: center; }
 .pf-index { position: sticky; top: 104px; align-self: start; display: grid; gap: 14px; font-size: 13px; }
@@ -792,6 +795,14 @@ button.move:hover:not(.current) { color: var(--text); background: #f5f5f4; }
   .profile-page { padding: 88px 20px 72px; }
 }
 /* 프로필 머리: 큰 그림 → 큰 닉네임 → 그림 고르기 → (손님) Login, 가운데 세로 */
+/* 어두운 배경 위의 프로필: 글자·선을 밝게 */
+.bg-dark .profile-page { --text: #f3f3f1; --soft: rgba(255, 255, 255, 0.6); --line: rgba(255, 255, 255, 0.2); --caption: rgba(255, 255, 255, 0.82); color: var(--text); }
+.bg-dark .pf-index a { color: rgba(255, 255, 255, 0.42); }
+.bg-dark .pf-index a:hover, .bg-dark .pf-index a.on { color: #fff; }
+.bg-dark .pf-count, .bg-dark .settings h3, .bg-dark .pf-credits, .bg-dark .history-result { color: rgba(255, 255, 255, 0.55); }
+.bg-dark .set-act, .bg-dark .set-row .link, .bg-dark .history-more { color: rgba(255, 255, 255, 0.7); }
+.bg-dark .set-row, .bg-dark .history-row { border-bottom-color: rgba(255, 255, 255, 0.14); }
+.bg-dark .profile-page .set-row, .bg-dark .profile-page button.set-row { color: var(--text); }
 .profile-editor { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .profile-editor .profile-preview { margin: 0 0 18px; --pt: 88px; }
 .profile-nick { width: min(420px, 100%); padding: 2px 0 4px; border: 0; border-bottom: 1px solid transparent; background: none; color: var(--text); font: inherit; font-size: 34px; font-weight: 700; letter-spacing: -0.03em; text-align: center; }
