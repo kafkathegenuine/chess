@@ -160,13 +160,14 @@ export function mount(container) {
   const offLobby = mountLobby($('[data-lobby]'), { popHost: root });
 
   // ----- 배경: 저장된 것으로 시작하고, 알약의 배경 아이콘으로 바꾼다 -----
-  root.dataset.bg = homeBackground(getPref('homeBg')).id;
-  const offBg = mountBgPicker($('[data-bg]'), {
-    popHost: root,
-    onChange: (id) => {
-      root.dataset.bg = id;
-    },
-  });
+  // 어두운 배경이면 위 막대 로고도 밝게 해야 해서 body에도 표시한다
+  function applyBg(id) {
+    const bg = homeBackground(id);
+    root.dataset.bg = bg.id;
+    document.body.classList.toggle('home-dark', bg.tone === 'dark');
+  }
+  applyBg(getPref('homeBg'));
+  const offBg = mountBgPicker($('[data-bg]'), { popHost: root, onChange: applyBg });
 
   // ----- 프로필 아이콘: 손님이면 사람 모양, 로그인했으면 내 사진 -----
   const meLink = $('[data-me]');
@@ -195,6 +196,7 @@ export function mount(container) {
     window.removeEventListener('profile-changed', renderMe);
     window.removeEventListener('sync-changed', renderMe);
     document.body.classList.remove('on-home');
+    document.body.classList.remove('home-dark');
     carousel?.destroy();
   };
 }

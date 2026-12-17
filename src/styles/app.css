@@ -94,6 +94,12 @@ button { font: inherit; color: inherit; }
 /* 홈 배경(ui/home-backgrounds.js). 유리 알약·팝업이 비쳐 보이도록 색이 있는 바탕 */
 .home[data-bg='fog'] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"), radial-gradient(60% 50% at 50% 35%, #fff 0, transparent 70%), linear-gradient(180deg, #cfe0f2 0%, #e9eef4 60%, #d6dde6 100%); }
 .home[data-bg='pastel'] { background: radial-gradient(40% 50% at 18% 22%, #d9ccff 0, transparent 70%), radial-gradient(45% 55% at 82% 18%, #ffd6c2 0, transparent 70%), radial-gradient(50% 60% at 70% 85%, #c6f1e0 0, transparent 70%), radial-gradient(40% 50% at 20% 85%, #ffe9a8 0, transparent 70%), #f6f4f1; }
+.home[data-bg='golden'] { background: #14151f url('../assets/backgrounds/golden-dark.webp') center / cover no-repeat; }
+/* 어두운 배경: 기물 이름·위 막대 로고를 밝게(알약·팝업은 흰 유리라 그대로) */
+.home-dark .home-tag { color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45); }
+.home-dark .home-tag-sub { color: rgba(255, 255, 255, 0.7); }
+.home-dark .topbar .logo { color: rgba(255, 255, 255, 0.85); }
+.home-dark .topbar .logo img { filter: brightness(0) invert(1); }
 .home-stage { position: absolute; inset: 0; isolation: isolate; }
 .home-stage .c3d-input.dragging { cursor: var(--cur-down) !important; }
 .home-tags { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
