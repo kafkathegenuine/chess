@@ -6,6 +6,7 @@ import { downloadText, datedFilename } from './download.js';
 import { BOARD_THEMES, applyBoardTheme } from './board-themes.js';
 import { HOME_BACKGROUNDS, homeBackground } from './home-backgrounds.js';
 import { refreshBackdrop } from './app-backdrop.js';
+import { playMoveSound } from './sound.js';
 
 const SWITCHES = {
   play: [
@@ -112,6 +113,7 @@ export function mountSettingsPanel(host) {
     btn.addEventListener('click', () => {
       setPref(pref, !getPref(pref));
       paint();
+      if (pref === 'moveSound' && getPref(pref)) playMoveSound(); // 켤 때 한 번 들려준다
     });
     paint();
     return row;
