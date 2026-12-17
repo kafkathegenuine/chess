@@ -666,6 +666,10 @@ button.move:hover:not(.current) { color: var(--text); background: #f5f5f4; }
  * 지금 탭 아래엔 옅은 렌즈가 깔리고, 탭을 바꾸면 렌즈가 미끄러지며 잠깐 부푼다(유리 방울처럼).
  * .nav가 기준 상자라 로비 팝업은 바 바로 위에 뜬다.
  */
+/* 대국 중엔 바를 숨긴다(나가기는 대국 버튼 줄에). 보드는 바가 없던 때 크기로 */
+.in-game .nav { display: none; }
+.in-game { --board-size: clamp(260px, min(100vh - 250px, 100vw - 480px), 760px); }
+.in-game .play { padding-bottom: 24px; }
 .nav { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 150; translate: -50% 0; }
 .nav-bar { position: relative; display: flex; align-items: stretch; height: 68px; padding: 5px; }
 .nav-tab-slot, .nav-bar .lobby { display: contents; }
@@ -904,6 +908,10 @@ button.set-row { width: 100%; border-width: 0 0 1px; background: none; color: va
     margin: 0;
   }
   .play { padding-bottom: calc(var(--nav-space) + 64px); } /* 고정된 버튼 줄만큼 더 비운다 */
+  /* 대국 중: 바가 없으니 버튼 줄이 바 자리로 내려간다 */
+  .in-game { --board-size: min(100vw - 66px, 100vh - 230px); }
+  .in-game .play .icon-bar { bottom: max(18px, env(safe-area-inset-bottom)); }
+  .in-game .play { padding-bottom: calc(max(18px, env(safe-area-inset-bottom)) + 72px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -2,7 +2,7 @@ import { isTyping } from '../ui/keys.js';
 import { getGame, saveGame, deleteGame } from '../storage/games-repo.js';
 import { recordFromSession, sessionFromRecord } from '../core/record.js';
 import { getPref, setPref } from '../prefs.js';
-import { navigate, setLeaveGuard } from '../router.js';
+import { navigate, setLeaveGuard, go } from '../router.js';
 import { getProfile } from '../profile.js';
 import { startGame } from '../game-start.js';
 import { createBoardView } from '../ui/board-view.js';
@@ -53,6 +53,7 @@ const EVAL_PREF = { local: 'showEvalBar', bot: 'showEvalBarBot', coach: 'showEva
 export function mount(container, { id }) {
   let disposed = false;
   let cleanup = null;
+  document.body.classList.add('in-game'); // 대국 중엔 네비게이션 바를 숨긴다(버튼 줄이 그 자리로)
   // 오프닝 데이터는 코치의 '이론' 판정에 쓴다(불러오지 못해도 게임은 연다)
   Promise.all([getGame(id), loadOpenings()])
     .then(([record]) => {
@@ -71,6 +72,7 @@ export function mount(container, { id }) {
     });
   return () => {
     disposed = true;
+    document.body.classList.remove('in-game');
     cleanup?.();
   };
 }
@@ -446,6 +448,8 @@ function mountGame(container, initialRecord) {
         onSelect: offerDraw,
       },
       { id: 'resign', icon: 'flag', label: '기권', group: 2, danger: true, disabled: busy || ended, onSelect: resign },
+      // 대국 중엔 네비게이션 바가 없으니 여기서 홈으로(진행 중이면 저장 여부를 먼저 묻는다)
+      { id: 'exit', icon: 'exit', label: '나가기', group: 2, onSelect: () => go('#/') },
     ];
   }
 
