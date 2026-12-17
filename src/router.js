@@ -62,8 +62,13 @@ export async function go(hash) {
   navigate(hash);
 }
 
-export function startRouter(container, routes, notFound) {
+/**
+ * @param {{ beforeMount?: (fromHash: string | null, toHash: string) => void }} [hooks]
+ *   beforeMount: 새 화면을 그리기 직전(옛 화면은 이미 치웠다). 처음 그릴 때 fromHash는 null
+ */
+export function startRouter(container, routes, notFound, hooks = {}) {
   let unmount = null;
+  let shown = null; // 지금 그려 둔 화면의 주소
   const render = () => {
     const to = resolveRedirect(location.hash);
     if (to) {
@@ -75,6 +80,8 @@ export function startRouter(container, routes, notFound) {
     container.replaceChildren();
     const m = matchRoute(routes, location.hash);
     const screen = m ? m.screen : notFound;
+    hooks.beforeMount?.(shown, location.hash);
+    shown = location.hash;
     unmount = screen.mount(container, m ? m.params : {}) ?? null;
     window.scrollTo(0, 0);
   };

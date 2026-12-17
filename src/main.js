@@ -17,6 +17,7 @@ import { startCloudSync } from './net/cloud-sync.js';
 import { isAuthReturn, finishLogin } from './net/cloud.js';
 import { showToast } from './ui/toast.js';
 import { refreshBackdrop } from './ui/app-backdrop.js';
+import { tabMove } from './ui/nav-tabs.js';
 import * as home from './screens/home.js';
 import * as setup from './screens/setup.js';
 import * as play from './screens/play.js';
@@ -68,6 +69,13 @@ async function start() {
     history.replaceState(null, '', location.pathname + location.search);
     showToast(result === 'ok' ? '로그인했어요.' : '로그인하지 못했어요. 다시 해 주세요.');
   }
-  startRouter(document.getElementById('app'), routes, notFound);
+  // 홈 ↔ 프로필: 새 화면 내용이 가는 쪽에서 30px 살짝 밀려 들어온다(app.css의 html[data-tab-move])
+  startRouter(document.getElementById('app'), routes, notFound, {
+    beforeMount(from, to) {
+      const move = tabMove(from, to);
+      if (move) document.documentElement.dataset.tabMove = move;
+      else delete document.documentElement.dataset.tabMove;
+    },
+  });
 }
 start();
