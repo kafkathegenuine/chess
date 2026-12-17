@@ -28,7 +28,12 @@ export function createBackdropLayer() {
 /** 이 화면이 홈 배경 위에 있는지(어두운 배경이면 글자를 밝게) */
 export function setBackdropTone(on) {
   toned = on;
-  document.body.classList.toggle('bg-dark', on && current().tone === 'dark');
+  const bg = current();
+  document.body.classList.toggle('bg-dark', on && bg.tone === 'dark');
+  // 아이폰(특히 홈 화면 앱)은 상태 표시줄 밑에 페이지 바탕색·theme-color로 흐림을 깐다: 배경 대표색에 맞춰 티 안 나게
+  const color = on ? bg.base : '#ffffff';
+  document.documentElement.style.backgroundColor = color;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
 }
 
 /** 고른 배경이 바뀌었을 때(설정) 보이는 층과 글자 색을 바로 바꾼다 */
