@@ -892,8 +892,18 @@ button.set-row { width: 100%; border-width: 0 0 1px; background: none; color: va
   .play-online .side [data-moves] { height: 64px; flex: none; }
   /* 채팅을 낮게 해서 아래 버튼 줄(기권·나가기)이 스크롤 없이 보이게 */
   .play-online .chat { flex: none; height: 150px; }
-  .play-online .icon-bar { margin-top: 10px; }
   .play-online .chat-input { font-size: 16px; } /* iOS가 입력할 때 화면을 확대하지 않게 */
+  /* 대국·복기 버튼 줄(무르기·힌트 등)은 스크롤해도 늘 보이게 네비게이션 바 바로 위에 고정한다 */
+  .play .icon-bar {
+    position: fixed;
+    left: 50%;
+    bottom: calc(max(18px, env(safe-area-inset-bottom)) + 78px); /* 바 아래 여백 + 바 높이 68px + 틈 10px */
+    z-index: 140;
+    translate: -50% 0;
+    width: min(calc(100vw - 32px), 380px);
+    margin: 0;
+  }
+  .play { padding-bottom: calc(var(--nav-space) + 64px); } /* 고정된 버튼 줄만큼 더 비운다 */
 }
 
 @media (prefers-reduced-motion: reduce) {
