@@ -470,6 +470,8 @@ button { font: inherit; color: inherit; }
 .captured.cg-wrap piece + piece { margin-left: -11px; }
 .captured.cg-wrap piece.group-start { margin-left: -3px; }
 .material-lead { color: var(--soft); font-size: 13px; }
+/* 어두운 배경: 잡은 흑 기물(검은 몸통)이 바탕에 묻히지 않게 흰 테두리 빛을 두른다 */
+.bg-dark .captured.cg-wrap piece.black { filter: drop-shadow(0 0 0.6px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 1.2px rgba(255, 255, 255, 0.55)); }
 .strip-end { margin-left: auto; display: flex; align-items: center; gap: 2px; }
 
 /* 형세 막대: 흰 부분이 백의 형세, 아래가 보드 아래쪽 색. 앞선 쪽 끝에 수치 */
@@ -551,7 +553,11 @@ button.move:hover:not(.current) { color: var(--text); background: #f5f5f4; }
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.12);
   text-align: center;
   animation: card-in 0.3s ease-out;
+  /* 늘 흰 카드라 글자 톤도 흰 바탕 값으로(어두운 배경에서 #app의 --text가 밝아져도 '승리'·'다시 하기'가 보이게) */
+  --text: #111; --soft: #8a8a8a; --caption: #3a3a3a; --line: rgba(0, 0, 0, 0.08);
+  color: var(--text);
 }
+.bg-dark #app .result-card .btn-primary, .bg-dark #app .result-card .btn-primary:hover:not(:disabled) { background: #111; color: #fff; }
 .result-piece { position: relative; width: 100%; max-width: 316px; height: min(300px, 34vh); }
 .result-piece canvas { position: absolute; inset: 0; display: block; }
 .result-card.no-piece .result-piece { height: 24px; }
