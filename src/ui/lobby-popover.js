@@ -129,6 +129,7 @@ export function mountLobby(host, { popHost = null } = {}) {
   function open() {
     pop.hidden = false;
     btn.setAttribute('aria-expanded', 'true');
+    window.dispatchEvent(new CustomEvent('home-pop-open', { detail: 'lobby' }));
     renderDot();
     log.scrollTop = log.scrollHeight;
     if (!input.disabled) input.focus();
@@ -153,8 +154,11 @@ export function mountLobby(host, { popHost = null } = {}) {
       btn.focus();
     }
   };
+  // 홈의 다른 팝업(배경 고르기)이 열리면 닫는다
+  const onOtherOpen = (e) => e.detail !== 'lobby' && isOpen() && close();
   document.addEventListener('pointerdown', onDocDown, true);
   document.addEventListener('keydown', onKey);
+  window.addEventListener('home-pop-open', onOtherOpen);
   // 팝업 안의 키(←→ 등)가 회전판으로 새지 않게
   pop.addEventListener('keydown', (e) => e.key !== 'Escape' && e.stopPropagation());
 
@@ -186,6 +190,7 @@ export function mountLobby(host, { popHost = null } = {}) {
     window.removeEventListener('profile-changed', onProfile);
     document.removeEventListener('pointerdown', onDocDown, true);
     document.removeEventListener('keydown', onKey);
+    window.removeEventListener('home-pop-open', onOtherOpen);
     root.remove();
     pop.remove();
   };

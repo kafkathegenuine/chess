@@ -19,6 +19,7 @@ const PATHS = {
   download: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>',
   upload: '<path d="M12 15V4M7 9l5-5 5 5"/><path d="M5 20h14"/>',
   arrowUp: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  wallpaper: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 15.5l-4.8-4.8L6 19.5"/>',
   eval: '<rect x="9" y="3" width="6" height="18" rx="2"/><path d="M9 13h6"/>',
   // 켜진 형세 보기: 막대 아래쪽이 차 있다
   evalOn: '<rect x="9" y="3" width="6" height="18" rx="2"/><path d="M9 12h6v7a2 2 0 01-2 2h-2a2 2 0 01-2-2z" fill="currentColor"/>',

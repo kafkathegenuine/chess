@@ -91,6 +91,9 @@ button { font: inherit; color: inherit; }
 
 /* ---------- 홈: 흰 바탕의 3D 기물 회전판 (확정 시안 v12) ---------- */
 .home { position: fixed; inset: 0; isolation: isolate; overflow: hidden; background: #fff; }
+/* 홈 배경(ui/home-backgrounds.js). 유리 알약·팝업이 비쳐 보이도록 색이 있는 바탕 */
+.home[data-bg='fog'] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"), radial-gradient(60% 50% at 50% 35%, #fff 0, transparent 70%), linear-gradient(180deg, #cfe0f2 0%, #e9eef4 60%, #d6dde6 100%); }
+.home[data-bg='pastel'] { background: radial-gradient(40% 50% at 18% 22%, #d9ccff 0, transparent 70%), radial-gradient(45% 55% at 82% 18%, #ffd6c2 0, transparent 70%), radial-gradient(50% 60% at 70% 85%, #c6f1e0 0, transparent 70%), radial-gradient(40% 50% at 20% 85%, #ffe9a8 0, transparent 70%), #f6f4f1; }
 .home-stage { position: absolute; inset: 0; isolation: isolate; }
 .home-stage .c3d-input.dragging { cursor: var(--cur-down) !important; }
 .home-tags { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
@@ -110,6 +113,7 @@ button { font: inherit; color: inherit; }
 /* 홈 아래 가운데: 유리 알약 하나(프로필·로비 아이콘). 위 막대의 프로필은 홈에서 숨긴다 */
 .on-home .topbar [data-me],
 .on-profile .topbar [data-me] { visibility: hidden; }
+.on-home .topbar { background: transparent; } /* 홈 배경이 위까지 이어지게 */
 .home-dock { position: absolute; left: 50%; bottom: 28px; z-index: 2; translate: -50% 0; display: flex; align-items: center; gap: 10px; padding: 4px 14px; }
 /*
  * 애플 리퀴드 글래스 흉내: 옅은 반투명 + 흐림, 안쪽 빛, 그리고 유광 테두리.
@@ -204,6 +208,16 @@ button { font: inherit; color: inherit; }
   backdrop-filter: blur(30px) saturate(180%);
   box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 24px 60px -12px rgba(0, 0, 0, 0.18), 0 4px 12px rgba(0, 0, 0, 0.05);
 }
+.dock-slot { display: contents; }
+/* 배경 고르기 팝업: 알약 바로 위 가운데, 미리보기 두 개 */
+.bg-pop { position: absolute; left: 50%; bottom: 92px; z-index: 3; translate: -50% 0; padding: 12px; border-radius: 24px; background: rgba(255, 255, 255, 0.72); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 24px 60px -12px rgba(0, 0, 0, 0.18), 0 4px 12px rgba(0, 0, 0, 0.05); }
+.bg-pop[hidden] { display: none; }
+.bg-choices { display: flex; gap: 10px; }
+.bg-choice { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 6px; border: 0; border-radius: 16px; background: none; font: inherit; font-size: 12px; font-weight: 600; color: var(--text); cursor: pointer; }
+.bg-choice:hover { background: rgba(255, 255, 255, 0.6); }
+.bg-swatch { width: 92px; height: 60px; border-radius: 11px; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12); }
+.bg-choice[aria-checked='true'] .bg-swatch { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--text); }
+.bg-choice:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
 /* 홈: 팝업은 알약 바깥(화면)에 두고 알약 바로 위에 띄운다(알약 아래 28px + 높이 50px + 틈 14px) */
 .home > .lobby-pop { position: absolute; bottom: 92px; z-index: 3; }
 .lobby-chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -238,6 +252,7 @@ button { font: inherit; color: inherit; }
   .home-dock { bottom: 20px; }
   .lobby-pop { grid-template-columns: minmax(0, 1fr) 104px; height: 360px; }
   .home > .lobby-pop { bottom: 84px; }
+  .bg-pop { bottom: 84px; }
   .lobby-input { font-size: 16px; } /* iOS가 입력할 때 화면을 확대하지 않게 */
 }
 

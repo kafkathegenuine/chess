@@ -2,6 +2,9 @@ import { navigate } from '../router.js';
 import { startGame } from '../game-start.js';
 import { getStatus, onPeopleChange } from '../net/lobby.js';
 import { mountLobby } from '../ui/lobby-popover.js';
+import { mountBgPicker } from '../ui/bg-picker.js';
+import { homeBackground } from '../ui/home-backgrounds.js';
+import { getPref } from '../prefs.js';
 import { blurFilter } from '../home3d/carousel.js';
 import { go } from '../router.js';
 import { getProfile } from '../profile.js';
@@ -29,6 +32,7 @@ export function mount(container) {
     <div class="home-dock glass">
       <a class="dock-btn home-me" href="#/profile" data-me></a>
       <div data-lobby></div>
+      <div class="dock-slot" data-bg></div>
     </div>`;
   container.append(root);
   const $ = (sel) => root.querySelector(sel);
@@ -155,6 +159,15 @@ export function mount(container) {
   const offPeople = onPeopleChange(() => renderLabel());
   const offLobby = mountLobby($('[data-lobby]'), { popHost: root });
 
+  // ----- 배경: 저장된 것으로 시작하고, 알약의 배경 아이콘으로 바꾼다 -----
+  root.dataset.bg = homeBackground(getPref('homeBg')).id;
+  const offBg = mountBgPicker($('[data-bg]'), {
+    popHost: root,
+    onChange: (id) => {
+      root.dataset.bg = id;
+    },
+  });
+
   // ----- 프로필 아이콘: 손님이면 사람 모양, 로그인했으면 내 사진 -----
   const meLink = $('[data-me]');
   function renderMe() {
@@ -178,6 +191,7 @@ export function mount(container) {
     alive = false;
     offPeople();
     offLobby();
+    offBg();
     window.removeEventListener('profile-changed', renderMe);
     window.removeEventListener('sync-changed', renderMe);
     document.body.classList.remove('on-home');

@@ -13,6 +13,7 @@ const DEFAULTS = {
   showCoords: true,
   moveSound: true,
   autoQueen: false, // 폰 승격 때 묻지 않고 퀸
+  homeBg: 'fog', // ui/home-backgrounds.js
 };
 
 /** @param {keyof typeof DEFAULTS} name */
