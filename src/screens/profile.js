@@ -119,8 +119,6 @@ export function mount(container) {
   document.body.classList.add('on-profile');
   root.prepend(createBackdropLayer()); // 홈과 같은 배경
   setBackdropTone(true);
-  // [임시 진단] 배경 층이 그려지는지 화면 맨 아래에 적는다(아이폰 홈 화면 앱 문제). 원인을 찾으면 지운다
-  const diagTimer = setTimeout(() => showBgDiagnosis(root), 800);
 
   return () => {
     window.removeEventListener('sync-changed', onSync);
@@ -128,32 +126,7 @@ export function mount(container) {
     window.removeEventListener('resize', markCurrent);
     document.body.classList.remove('on-profile');
     setBackdropTone(false);
-    clearTimeout(diagTimer);
     offEditor();
     offHistory();
   };
-}
-
-/** [임시 진단] 배경 층의 상태를 프로필 맨 아래에 작은 글씨로 적는다 */
-function showBgDiagnosis(root) {
-  const layer = root.querySelector('.app-bg');
-  if (!layer) return;
-  const cs = getComputedStyle(layer);
-  const r = layer.getBoundingClientRect();
-  const name = (el) => (el ? `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).join('.') : ''}` : '-');
-  const stack = document.elementsFromPoint(innerWidth / 2, innerHeight / 2).slice(0, 6).map(name);
-  const mode = ['standalone', 'minimal-ui', 'browser'].find((m) => matchMedia(`(display-mode: ${m})`).matches);
-  const lines = [
-    `mode=${mode} standalone=${navigator.standalone} homeBg=${localStorage.getItem('chess.homeBg')}`,
-    `body=${document.body.className} ua=${navigator.userAgent.slice(-60)}`,
-    `bg=${layer.dataset.bg} display=${cs.display} position=${cs.position} z=${cs.zIndex} opacity=${cs.opacity}`,
-    `rect=${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} view=${innerWidth}x${innerHeight}`,
-    `image=${cs.backgroundImage.slice(0, 60)}`,
-    `color=${cs.backgroundColor} bodyBg=${getComputedStyle(document.body).backgroundColor}`,
-    `stack: ${stack.join(' > ')}`,
-  ];
-  const pre = document.createElement('pre');
-  pre.className = 'pf-diag';
-  pre.textContent = lines.join('\n');
-  root.append(pre);
 }
