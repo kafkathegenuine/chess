@@ -1,7 +1,5 @@
 /*
- * 홈 리퀴드 글라스의 배경: 홈 배경 그림 위에 3D 기물 층을 그대로 겹쳐 한 장으로 만든다.
- * 이걸 매 프레임 유리 장면(vendor/liquid-glass.js의 liveSource)에 넘기면
- * 알약·팝업 너머로 배경뿐 아니라 기물까지 휘어 보인다. 원래 기물 층은 화면에서 숨긴다(home.js·app.css).
+ * 홈 리퀴드 글라스의 배경: 홈 배경 그림을 화면 크기 캔버스에 깔아 유리 장면(vendor/liquid-glass.js의 liveSource)에 넘긴다.
  */
 import goldenUrl from '../assets/backgrounds/golden-dark.webp?url';
 import pastelUrl from '../assets/backgrounds/pastel-glass.webp?url';
@@ -13,12 +11,6 @@ export function coverRect(iw, ih, w, h) {
   if (!iw || !ih) return null;
   const k = Math.max(w / iw, h / ih);
   return { x: (w - iw * k) / 2, y: (h - ih * k) / 2, w: iw * k, h: ih * k };
-}
-
-/** 기물 층의 CSS 흐림(화면 px)을 합성 배율 k에 맞춘다 */
-export function scaleBlur(filter, k) {
-  const m = /blur\(([\d.]+)px\)/.exec(filter || '');
-  return m ? `blur(${Number(m[1]) * k}px)` : 'none';
 }
 
 // CSS로 그린 배경(app.css .home[data-bg])을 캔버스에 다시 그린다. 색과 자리는 CSS와 같게
@@ -72,37 +64,27 @@ export function backgroundImage(id) {
 }
 
 /**
- * 합성기. draw(bg)는 화면 크기의 캔버스에 bg를 깔고 stage 안의 기물 층(.c3d-layer)을
- * 겹침 순서(z-index)와 흐림 그대로 얹어 돌려준다.
+ * 유리가 휘어 보일 배경 한 장. draw(bg)는 배경이 바뀌었거나 화면 크기가 바뀌었을 때만 새 캔버스를 돌려주고,
+ * 그 밖에는 null(유리는 지난 그림을 그대로 쓴다). 3D 기물은 여기 넣지 않는다: 기물 층을 유리 장면 위에
+ * 제 해상도로 그대로 보인다(예전엔 매 프레임 화면 전체를 합성해 넘겨서 폰에서 흐리고 끊겼다).
+ * 기물은 네비게이션 바 뒤로 가지 않으므로 유리 너머에 기물이 없어도 티가 나지 않는다.
  */
-const PIECES_FADE_MS = 360;
-
-export function createBackdrop(stage, { scale = 1 } = {}) {
+export function createBackdrop({ scale = 1 } = {}) {
   const out = document.createElement('canvas');
   const g = out.getContext('2d');
-  let since = 0; // 기물 층이 처음 생긴 때: 그때부터 기물을 서서히 드러낸다(홈에 올 때 툭 튀어나오지 않게)
+  let last = null;
   return function draw(bg) {
-    if (!bg) return null; // 배경 그림이 아직이면 이번 프레임은 넘긴다(흰 바탕이 번쩍이지 않게)
+    if (!bg) return null; // 배경 그림이 아직이면 넘긴다(흰 바탕이 번쩍이지 않게)
     const w = Math.max(1, Math.round(innerWidth * scale));
     const h = Math.max(1, Math.round(innerHeight * scale));
-    if (out.width !== w || out.height !== h) {
-      out.width = w;
-      out.height = h;
-    }
-    g.filter = 'none';
+    if (bg === last && out.width === w && out.height === h) return null;
+    last = bg;
+    out.width = w;
+    out.height = h;
     g.fillStyle = '#fff';
     g.fillRect(0, 0, w, h);
-    const r = bg && coverRect(bg.naturalWidth || bg.width, bg.naturalHeight || bg.height, w, h);
+    const r = coverRect(bg.naturalWidth || bg.width, bg.naturalHeight || bg.height, w, h);
     if (r) g.drawImage(bg, r.x, r.y, r.w, r.h);
-    const layers = [...stage.querySelectorAll('canvas.c3d-layer')].sort((a, b) => Number(a.style.zIndex) - Number(b.style.zIndex));
-    if (layers.length && !since) since = performance.now();
-    g.globalAlpha = since ? Math.min(1, (performance.now() - since) / PIECES_FADE_MS) : 1;
-    for (const c of layers) {
-      g.filter = scaleBlur(c.style.filter, scale);
-      g.drawImage(c, 0, 0, w, h);
-    }
-    g.globalAlpha = 1;
-    g.filter = 'none';
     return out;
   };
 }

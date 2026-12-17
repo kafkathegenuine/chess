@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { loadPieceGeometries } from './pieces.js';
 import { studioEnvironment, pieceMaterial, shadowTexture } from './studio.js';
-import { PIECE_COUNT, layoutPiece, rubberBand, settleIndex, approach, keyAction, pixelRect, blurFilter, labelLook } from './carousel.js';
+import { PIECE_COUNT, layoutPiece, rubberBand, settleIndex, approach, keyAction, pixelRect, blurFilter, labelLook, slotPixels, followDrag, smoothVelocity } from './carousel.js';
 
 /*
  * 3D 기물 회전판 (확정 시안 v12).
@@ -23,6 +23,7 @@ const FOV = 26;
 const MIN_HALF_WIDTH = 2.4; // 좁은 화면에서도 옆 기물이 보이게 지키는 가로 반폭(월드 단위)
 const CAM_DIST = 10.5;
 const TAP_PX = 5; // 이보다 덜 움직이면 누름으로 본다
+const FLICK_STALE_MS = 90; // 손을 떼기 전 이만큼 멈춰 있었으면 튕기지 않은 것으로 본다
 
 /**
  * @param {HTMLElement} host 회전판을 채울 상자(position·isolation은 부르는 쪽이 정한다)
@@ -121,7 +122,7 @@ export async function mountCarousel(host, { index = 1, onChange = () => {}, onAc
       const r = host.getBoundingClientRect();
       width = Math.max(1, Math.round(r.width));
       height = Math.max(1, Math.round(r.height));
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, 3); // 아이폰(3배) 화면에서도 기물이 또렷하게
       renderer.setPixelRatio(dpr);
       renderer.setSize(width, height, false);
       const aspect = width / height;
@@ -249,10 +250,11 @@ export async function mountCarousel(host, { index = 1, onChange = () => {}, onAc
     // ---------- 입력 ----------
     const ray = new Raycaster();
     const ndc = new Vector2();
-    const pxPerSlot = () => Math.min(width, 1400) / 5.2;
+    const pxPerSlot = () => slotPixels(width);
 
     const onDown = (e) => {
       if (e.button !== undefined && e.button !== 0) return;
+      target = offset; // 움직이던 중에 잡으면 그 자리에서 멈춘다
       drag = { x: e.clientX, start: offset, moved: 0, lastX: e.clientX, lastT: performance.now(), v: 0 };
       input.setPointerCapture?.(e.pointerId);
       input.classList.add('dragging');
@@ -261,9 +263,9 @@ export async function mountCarousel(host, { index = 1, onChange = () => {}, onAc
       if (!drag) return;
       const dx = e.clientX - drag.x;
       drag.moved = Math.max(drag.moved, Math.abs(dx));
-      offset = target = rubberBand(drag.start - dx / pxPerSlot());
+      target = rubberBand(drag.start - dx / pxPerSlot()); // 위치는 frame()에서 짧게 뒤따른다
       const now = performance.now();
-      drag.v = (e.clientX - drag.lastX) / Math.max(now - drag.lastT, 1);
+      drag.v = smoothVelocity(drag.v, (e.clientX - drag.lastX) / Math.max(now - drag.lastT, 1));
       drag.lastX = e.clientX;
       drag.lastT = now;
     };
@@ -285,7 +287,9 @@ export async function mountCarousel(host, { index = 1, onChange = () => {}, onAc
         // 빈 곳을 누르면 그 자리 가까운 칸으로 맞춘다
         if (!hit) target = center();
       } else {
-        target = settleIndex(offset, d.v);
+        // 손가락이 있던 자리 기준(그려진 위치는 살짝 뒤따른다). 멈췄다 뗀 손이면 튕김 없이 가까운 칸으로
+        const still = performance.now() - d.lastT > FLICK_STALE_MS;
+        target = settleIndex(target, still ? 0 : d.v);
       }
     };
     const onCancel = () => {
@@ -326,7 +330,7 @@ export async function mountCarousel(host, { index = 1, onChange = () => {}, onAc
       if (destroyed || document.hidden) return;
       const dt = Math.min(clock.getDelta(), 0.05);
       t += dt;
-      if (!drag) offset = approach(offset, target, dt);
+      offset = drag ? followDrag(offset, target, dt) : approach(offset, target, dt);
       layout();
       if (pressed) {
         pressT += dt;

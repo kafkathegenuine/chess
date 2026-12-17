@@ -5,7 +5,6 @@ import { homeBackground } from '../ui/home-backgrounds.js';
 import { getPref } from '../prefs.js';
 import { blurFilter } from '../home3d/carousel.js';
 import { attachNav } from '../ui/navbar.js';
-import { setBackdropTone } from '../ui/app-backdrop.js';
 
 /** 기물 순서 = 모드 순서: 폰 로컬, 나이트 봇, 비숍 코치, 룩 온라인 */
 const MODES = ['로컬', '봇', '코치', '온라인'];
@@ -162,7 +161,6 @@ export function mount(container) {
   function applyBg(id) {
     const bg = homeBackground(id);
     root.dataset.bg = bg.id;
-    setBackdropTone(true);
     import('../home3d/liquid-backdrop.js')
       .then(({ backgroundImage }) => backgroundImage(bg.id))
       .then((img) => {
@@ -184,7 +182,8 @@ export function mount(container) {
   Promise.all([import('../vendor/liquid-glass.js'), import('../home3d/liquid-backdrop.js')])
     .then(([, { createBackdrop }]) => {
       if (!alive) return;
-      const draw = createBackdrop($('[data-stage]'));
+      const draw = createBackdrop({ scale: Math.min(window.devicePixelRatio || 1, 1.5) });
+      root.animatedScene = false; // 배경은 그림 한 장: 바뀔 때만 다시 그린다(매 프레임 그리지 않게)
       root.liveSource = () => {
         const frame = draw(bgImage);
         if (frame) root.classList.add('live'); // 첫 그림부터 캔버스를 보인다(app.css)
@@ -202,7 +201,6 @@ export function mount(container) {
     root.liveSource = null;
     attachNav(null);
     document.body.classList.remove('on-home');
-    setBackdropTone(false);
     carousel?.destroy();
   };
 }

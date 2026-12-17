@@ -3,7 +3,6 @@ import { getSyncState } from '../net/cloud-sync.js';
 import { mountProfileEditor } from '../ui/profile-editor.js';
 import { mountGameHistory } from '../ui/game-history.js';
 import { mountSettingsPanel, mountDataPanel } from '../ui/settings-panel.js';
-import { createBackdropLayer, setBackdropTone } from '../ui/app-backdrop.js';
 import { showToast } from '../ui/toast.js';
 import { syncLabel } from '../ui/sync-label.js';
 
@@ -42,8 +41,6 @@ export function mount(container) {
   container.append(root);
   const $ = (sel) => root.querySelector(sel);
   // 배경은 맨 먼저 깐다: 아래 섹션 중 하나가 그리다 실패해도 배경은 남게
-  root.prepend(createBackdropLayer()); // 홈과 같은 배경
-  setBackdropTone(true);
   document.body.classList.add('on-profile');
 
   const offEditor = mountProfileEditor($('[data-me]'));
@@ -123,7 +120,6 @@ export function mount(container) {
     window.removeEventListener('scroll', markCurrent);
     window.removeEventListener('resize', markCurrent);
     document.body.classList.remove('on-profile');
-    setBackdropTone(false);
     offEditor();
     offHistory();
   };

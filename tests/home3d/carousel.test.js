@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { layoutPiece, rubberBand, settleIndex, approach, keyAction } from '../../src/home3d/carousel.js';
+import { slotPixels, followDrag, smoothVelocity } from '../../src/home3d/carousel.js';
 
 describe('layoutPiece', () => {
   it('centers the selected piece at full size, sharp', () => {
@@ -115,5 +116,26 @@ describe('labelLook (기물 아래 이름의 크기·흐림·진하기)', () => 
     expect(look.scale).toBeCloseTo(0.75, 5);
     expect(look.blur).toBeCloseTo(1.6, 5);
     expect(look.opacity).toBeCloseTo(0.55, 5);
+  });
+});
+
+describe('끌기 감도', () => {
+  it('한 칸 넘기는 데 드는 손가락 거리: 폰은 화면 폭의 절반쯤, 넓은 화면은 300px로 막는다', () => {
+    expect(slotPixels(393)).toBeCloseTo(393 / 2.3, 5);
+    expect(slotPixels(1440)).toBe(300);
+    expect(slotPixels(200)).toBe(150);
+  });
+  it('끄는 동안 기물은 손가락 위치를 바로 따라가지 않고 짧게 뒤따른다', () => {
+    const one = followDrag(0, 1, 1 / 60);
+    expect(one).toBeGreaterThan(0.2);
+    expect(one).toBeLessThan(0.5);
+    // 0.2초면 거의 다 따라온다
+    let x = 0;
+    for (let i = 0; i < 12; i++) x = followDrag(x, 1, 1 / 60);
+    expect(x).toBeGreaterThan(0.97);
+  });
+  it('손을 뗄 때 속도는 마지막 한 번이 아니라 최근 움직임을 고르게 섞는다', () => {
+    expect(smoothVelocity(0, 2)).toBeCloseTo(0.8, 5);
+    expect(smoothVelocity(1, 1)).toBe(1);
   });
 });

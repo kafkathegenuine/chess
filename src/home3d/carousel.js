@@ -40,6 +40,23 @@ export function settleIndex(offset, velocity, count = PIECE_COUNT) {
   return Math.round(clamp(offset - clamp(velocity * FLICK, -1, 1), 0, count - 1));
 }
 
+/** 한 칸 넘기는 데 드는 손가락 거리(px). 폰은 화면 폭의 절반 가까이, 넓은 화면은 300px까지 */
+export function slotPixels(width) {
+  return clamp(width / 2.3, 150, 300);
+}
+
+const DRAG_FOLLOW = 20; // 끄는 동안 손가락을 뒤따르는 빠르기(클수록 바짝)
+
+/** 끄는 동안 기물 위치: 손가락 위치(target)를 짧게 뒤따라 손떨림·터치 튐을 덜어 낸다. dt는 초 */
+export function followDrag(current, target, dt) {
+  return current + (target - current) * (1 - Math.exp(-dt * DRAG_FOLLOW));
+}
+
+/** 손을 뗄 때 쓸 속도(px/ms): 마지막 한 번만 보면 튀므로 최근 움직임을 섞는다 */
+export function smoothVelocity(prev, instant) {
+  return prev * 0.6 + instant * 0.4;
+}
+
 /** 튕김 없이 무겁게 감속하는 보간. dt는 초. */
 export function approach(current, target, dt) {
   return current + (target - current) * (1 - EASE_BASE ** dt);

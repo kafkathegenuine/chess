@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { coverRect, scaleBlur } from '../../src/home3d/liquid-backdrop.js';
+import { coverRect } from '../../src/home3d/liquid-backdrop.js';
 
 describe('coverRect', () => {
   it('넓은 그림은 높이를 맞추고 가로 가운데를 자른다', () => {
@@ -13,12 +13,3 @@ describe('coverRect', () => {
   });
 });
 
-describe('scaleBlur', () => {
-  it('blur(px)를 합성 배율만큼 바꾼다', () => {
-    expect(scaleBlur('blur(4px)', 0.5)).toBe('blur(2px)');
-  });
-  it('흐림이 없으면 none', () => {
-    expect(scaleBlur('', 1)).toBe('none');
-    expect(scaleBlur('none', 2)).toBe('none');
-  });
-});

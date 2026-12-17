@@ -16,6 +16,7 @@ import { claimOnlineTab } from './net/online-tab.js';
 import { startCloudSync } from './net/cloud-sync.js';
 import { isAuthReturn, finishLogin } from './net/cloud.js';
 import { showToast } from './ui/toast.js';
+import { refreshBackdrop } from './ui/app-backdrop.js';
 import * as home from './screens/home.js';
 import * as setup from './screens/setup.js';
 import * as play from './screens/play.js';
@@ -44,6 +45,7 @@ const notFound = {
 };
 
 applyBoardTheme();
+refreshBackdrop(); // 모든 화면 뒤 배경(고른 홈 배경)
 createNavbar(document.getElementById('nav'));
 // 로비·방·온라인 대국은 브라우저에서 탭 하나만 쓴다(다른 탭은 '다른 탭에서 열려 있어요')
 claimOnlineTab(() => {
