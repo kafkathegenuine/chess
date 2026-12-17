@@ -5,10 +5,10 @@ import { mountGameHistory } from '../ui/game-history.js';
 import { mountSettingsPanel, mountDataPanel } from '../ui/settings-panel.js';
 import { createBackdropLayer, setBackdropTone } from '../ui/app-backdrop.js';
 import { showToast } from '../ui/toast.js';
+import { syncLabel } from '../ui/sync-label.js';
 
 const LICENSE_URL = 'https://creativecommons.org/licenses/by/4.0/';
 const MODEL_URL = 'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ABeautifulGame';
-const timeFmt = new Intl.DateTimeFormat('ko', { hour: '2-digit', minute: '2-digit', hour12: false });
 
 const SECTIONS = [
   ['history', '대전 기록'],
@@ -41,6 +41,10 @@ export function mount(container) {
     </div>`;
   container.append(root);
   const $ = (sel) => root.querySelector(sel);
+  // 배경은 맨 먼저 깐다: 아래 섹션 중 하나가 그리다 실패해도 배경은 남게
+  root.prepend(createBackdropLayer()); // 홈과 같은 배경
+  setBackdropTone(true);
+  document.body.classList.add('on-profile');
 
   const offEditor = mountProfileEditor($('[data-me]'));
   const offHistory = mountGameHistory($('[data-history]'), {
@@ -94,10 +98,7 @@ export function mount(container) {
       r.append(l, v);
       return r;
     };
-    const state =
-      status === 'syncing' ? '맞추는 중' :
-      status === 'error' ? '동기화하지 못했어요' :
-      lastSyncAt ? `${timeFmt.format(lastSyncAt)}에 맞춤` : '동기화 켜짐';
+    const state = syncLabel({ status, lastSyncAt });
     const out = document.createElement('button');
     out.type = 'button';
     out.className = 'set-row';
@@ -116,9 +117,6 @@ export function mount(container) {
   };
   window.addEventListener('sync-changed', onSync);
   renderAccount();
-  document.body.classList.add('on-profile');
-  root.prepend(createBackdropLayer()); // 홈과 같은 배경
-  setBackdropTone(true);
 
   return () => {
     window.removeEventListener('sync-changed', onSync);
