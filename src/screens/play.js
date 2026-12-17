@@ -111,7 +111,7 @@ function mountGame(container, initialRecord) {
         ${coachPortrait(session.botElo)}
         <div class="coach-bubbles" data-bubbles aria-live="polite"></div>
       </div>` : ''}
-      <div class="side-cap">기보</div>
+      <div class="side-cap side-head">기보<div data-tools-more></div></div>
       <div data-moves></div>
       ${isOnline ? '' : '<div data-tools></div>'}
       ${isOnline ? `<section class="chat" data-chat aria-label="채팅">
@@ -148,8 +148,16 @@ function mountGame(container, initialRecord) {
   let hintLevel = 0; // 0 없음, 1 움직일 기물, 2 최선의 수 화살표
 
   const board = createBoardView($('[data-board]'), { onMove: handleMove });
-  // 기보 아래 아이콘 버튼 줄(무르기·힌트·형세·무승부·기권)과 그 아래 캡션 링크(복기·다시 하기 등)
-  const tools = createIconBar($('[data-tools]'), toolItems);
+  // 아래 유리 버튼 줄은 두기 도구(무르기·무르기 취소·힌트)만, 나머지(형세·뒤집기·무승부·기권·나가기)는 기보 제목 줄 오른쪽에.
+  // 그 아래 캡션 링크(복기·다시 하기 등)
+  const mainBar = createIconBar($('[data-tools]'), () => toolItems().filter((i) => i && i.group === 0));
+  const moreBar = createIconBar($('[data-tools-more]'), () => toolItems().filter((i) => i && i.group !== 0), { glass: false });
+  const tools = {
+    update() {
+      mainBar.update();
+      moreBar.update();
+    },
+  };
   const links = createActionLinks($('[data-links]'), linkItems);
 
   // ----- 봇 -----
@@ -910,6 +918,7 @@ function mountGame(container, initialRecord) {
     offOnline();
     window.removeEventListener('game-closed', onGameClosed);
     window.removeEventListener('profile-changed', renderStrips);
+    mainBar.destroy();
     board.destroy();
   };
 }

@@ -1,4 +1,5 @@
 import { icon } from './icons.js';
+import { refractGlass } from './glass-refraction.js';
 
 /**
  * 대국 화면의 아이콘 버튼 줄(유리 알약). 묶음(group) 0 두기 도구 | 1 보기 | 2 대국 끝내기, 묶음 사이에 얇은 선.
@@ -9,10 +10,15 @@ import { icon } from './icons.js';
  *  - checked가 boolean이면 켜고 끄는 버튼: aria-pressed로 보이고, 누르면 onSelect(!checked)
  * @param {HTMLElement} host
  * @param {() => Array<object | false | null | undefined>} getItems
- * @returns {{ update(): void }}
+ * @param {{ glass?: boolean }} [opts] glass: false면 유리 알약 없이 아이콘만 한 줄(기보 위 보조 버튼)
+ * @returns {{ update(): void, destroy(): void }}
  */
-export function createIconBar(host, getItems) {
-  host.classList.add('icon-bar', 'glass');
+export function createIconBar(host, getItems, { glass = true } = {}) {
+  host.classList.add('icon-bar');
+  if (glass) host.classList.add('glass');
+  else host.classList.add('plain');
+  // 네비게이션 바와 같은 굴절 유리(크롬 계열만, 나머지는 CSS 유리)
+  const refraction = glass ? refractGlass(host) : null;
   const lens = document.createElement('span');
   lens.className = 'icon-bar-lens';
   lens.setAttribute('aria-hidden', 'true');
@@ -135,5 +141,5 @@ export function createIconBar(host, getItems) {
     if (lensId) moveLens(buttons.get(lensId)?.el, false);
   }
   update();
-  return { update };
+  return { update, destroy: () => refraction?.destroy() };
 }
