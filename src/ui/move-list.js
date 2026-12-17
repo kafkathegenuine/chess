@@ -1,19 +1,6 @@
 import { gradeIcon, ICON_IN_MOVES } from './grade-icons.js';
 import { GRADE_LABEL } from '../analysis/classify.js';
 
-const ROLE = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight' };
-
-/**
- * SAN을 [기물 그림][나머지 글자]로: "Nf3" → knight + "f3", "exd5" → pawn + "exd5", 캐슬링은 그림 없음.
- * @param {string} san
- * @returns {{ role: 'pawn'|'knight'|'bishop'|'rook'|'queen'|'king'|null, text: string }}
- */
-export function sanLabel(san) {
-  if (san.startsWith('O-O')) return { role: null, text: san };
-  const role = ROLE[san[0]];
-  return role ? { role, text: san.slice(1) } : { role: 'pawn', text: san };
-}
-
 /**
  * 기보 행: 번호 | 백 | 흑. 값은 history 인덱스(없으면 null). 흑 차례에서 시작하면 첫 줄 백 칸이 빈다.
  * @param {Array<{ color: 'white'|'black' }>} history
@@ -58,16 +45,10 @@ export function createMoveList(el) {
         const grade = grades?.[i] ?? null;
         const cell = document.createElement(onSelect ? 'button' : 'span');
         cell.className = `move${ply === current ? ' current' : ''}`;
-        const { role, text } = sanLabel(m.san);
-        if (role) {
-          const fig = document.createElement('span');
-          fig.className = 'cg-wrap fig';
-          fig.innerHTML = `<piece class="${role} ${m.color}"></piece>`;
-          cell.append(fig);
-        }
+        // 기물은 그림 대신 영문 기호(K Q R B N, 폰은 없음): 그림은 어두운 배경에서 흑 기물이 안 보였다
         const san = document.createElement('span');
         san.className = 'san';
-        san.textContent = text;
+        san.textContent = m.san;
         cell.append(san);
         if (grade && ICON_IN_MOVES.has(grade)) {
           const icon = document.createElement('span');

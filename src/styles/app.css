@@ -499,8 +499,6 @@ button { font: inherit; color: inherit; }
 .move-no { color: #b0b0ad; font-size: 11px; padding-left: 6px; }
 .move { justify-self: stretch; height: 100%; display: flex; align-items: center; gap: 5px; padding: 0 6px; color: var(--caption); font-size: 13px; white-space: nowrap; }
 .move.current { color: var(--text); font-weight: 700; box-shadow: inset 0 -2px var(--text); }
-.move .fig { position: relative; width: 16px; height: 16px; flex: none; }
-.move .fig piece { position: absolute; inset: 0; width: 100%; height: 100%; background-size: cover; transform: none; }
 .move-icon { width: 16px; height: 16px; flex: none; display: grid; place-items: center; }
 .move-icon .gi { width: 16px; height: 16px; font-size: 9px; }
 
@@ -594,6 +592,9 @@ button.move:hover:not(.current) { color: var(--text); background: #f5f5f4; }
   position: relative;
   padding: 10px 14px 11px;
   border-radius: 16px;
+  /* 늘 흰 바탕이라 글자 톤도 늘 흰 톤 값으로(어두운 배경에서 #app의 --text가 밝아져도) */
+  --text: #111; --soft: #8a8a8a; --caption: #3a3a3a; --line: rgba(0, 0, 0, 0.08);
+  color: var(--text);
   background: #fff;
   border: 1px solid rgba(0, 0, 0, 0.08);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
