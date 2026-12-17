@@ -37,11 +37,11 @@ export function createNavbar(host) {
     go(a.getAttribute('href'));
   });
 
-  // ----- 프로필 탭: 손님이면 사람 모양 + '로그인', 로그인했으면 내 사진 + '프로필' -----
+  // ----- 프로필 탭: 손님이면 사람 모양, 로그인했으면 내 사진. 글자는 늘 '프로필' -----
   function renderMe() {
     const signed = Boolean(getSyncState().user);
     host.querySelector('[data-me]').innerHTML = signed ? avatarPortrait(getProfile().avatar) : icon('user', 24);
-    host.querySelector('[data-me-label]').textContent = signed ? '프로필' : '로그인';
+    host.querySelector('[data-me-label]').textContent = '프로필';
   }
   window.addEventListener('profile-changed', renderMe);
   window.addEventListener('sync-changed', renderMe);

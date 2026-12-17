@@ -195,8 +195,8 @@ button { font: inherit; color: inherit; }
   right: 14%;
   height: 42%;
   z-index: -1;
-  border-radius: 999px 999px 50% 50% / 100% 100% 40% 40%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0));
+  /* 가장자리 없이 스러지는 타원 빛: 모서리 둥글림에 기대면 아이폰 사파리에서 네모난 판처럼 보였다 */
+  background: radial-gradient(ellipse 50% 100% at 50% 0%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 100%);
   opacity: 0.75;
   pointer-events: none;
 }
@@ -822,7 +822,7 @@ button.move:hover:not(.current) { color: var(--text); background: #f5f5f4; }
 .profile-editor .avatar-choices { justify-content: center; gap: 4px; margin: 16px 0 0; }
 .profile-editor .avatar-choice { --pt: 30px; }
 .profile-editor .avatar-choice.upload { width: 36px; height: 36px; }
-.login-btn { display: inline-flex; align-items: center; gap: 10px; height: 44px; margin-top: 24px; padding: 0 22px 0 18px; border: 0; border-radius: 999px; background: #fff; color: var(--text); font: inherit; font-size: 15px; font-weight: 600; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.14), 0 4px 14px rgba(0, 0, 0, 0.08), inset 0 1px 0 #fff; cursor: pointer; transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.login-btn { display: inline-flex; align-items: center; gap: 10px; height: 44px; margin-top: 24px; padding: 0 22px 0 18px; border: 0; border-radius: 999px; background: #fff; color: #111; /* 늘 흰 버튼이라 글자는 늘 검게(어두운 배경에서 --text가 밝아져도) */ font: inherit; font-size: 15px; font-weight: 600; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.14), 0 4px 14px rgba(0, 0, 0, 0.08), inset 0 1px 0 #fff; cursor: pointer; transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1); }
 .login-btn[hidden] { display: none; }
 .login-btn:hover:not(:disabled) { transform: scale(1.05); }
 .login-btn:active:not(:disabled) { transform: scale(0.97); }
