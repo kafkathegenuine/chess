@@ -24,6 +24,8 @@
   --sq-last: rgba(240, 196, 50, 0.45);
   /* 보드 한 변: 창 크기에 맞춘다(넓은 창 기준, 900px 미만은 아래 미디어 쿼리) */
   --board-size: clamp(260px, min(100vh - 290px, 100vw - 480px), 760px);
+  --eval-w: 22px; /* 보드 왼쪽 형세 막대: 유리한 쪽 끝에 수치(0.8, M3)를 쓴다 */
+  --eval-gap: 10px;
   color-scheme: light;
 }
 html { background: #fff; }
@@ -372,9 +374,9 @@ button { font: inherit; color: inherit; }
 .play { position: relative; min-height: 100vh; display: flex; justify-content: center; align-items: center; gap: 44px; padding: var(--topbar-h) 24px var(--nav-space); }
 .table {
   display: grid;
-  grid-template-columns: 4px var(--board-size);
+  grid-template-columns: var(--eval-w) var(--board-size);
   grid-template-rows: var(--strip-h) var(--board-size) var(--strip-h);
-  column-gap: 14px;
+  column-gap: var(--eval-gap);
 }
 .table.eval-off { grid-template-columns: 0 var(--board-size); column-gap: 0; }
 .table > .strip-top { grid-column: 2; grid-row: 1; }
@@ -471,9 +473,8 @@ button { font: inherit; color: inherit; }
 .strip-end { margin-left: auto; display: flex; align-items: center; gap: 2px; }
 
 /* 형세 막대: 흰 부분이 백의 형세, 아래가 보드 아래쪽 색. 앞선 쪽 끝에 수치 */
-.eval-bar { position: relative; overflow: hidden; border-radius: 2px; background: #111; }
+.eval-bar { position: relative; overflow: hidden; border-radius: 3px; background: #111; }
 .eval-fill { position: absolute; left: 0; bottom: 0; width: 100%; height: 50%; background: #e6e6e3; transition: height 0.45s ease; }
-.eval-bar .eval-label { display: none; } /* 4px 실선이라 숫자는 넣지 않는다 */
 .eval-bar.flipped .eval-fill { bottom: auto; top: 0; }
 .eval-label { position: absolute; left: 0; width: 100%; text-align: center; font-size: 10px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
 .eval-label.on-white { bottom: 6px; color: #111; }
@@ -741,6 +742,21 @@ button.move:hover:not(.current) { color: var(--text); background: #f5f5f4; }
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.3), 0 2px 5px rgba(0, 0, 0, 0.2), inset 0 0 10px rgba(255, 255, 255, 0.06);
 }
 .bg-dark .nav-bar.glass::after { opacity: 0.15; }
+/* 굴절(SVG)을 못 그리는 브라우저(아이폰 사파리 등, html.glass-css): 뿌연 흐림 대신 '맑은 유리'.
+   흐림을 3px로 줄여 뒤의 글자·그림이 거의 그대로 비치고, 테두리 빛을 또렷하게 한다(시안 B) */
+.glass-css .glass {
+  -webkit-backdrop-filter: blur(3px) saturate(1.5) brightness(1.06);
+  backdrop-filter: blur(3px) saturate(1.5) brightness(1.06);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.26));
+}
+.glass-css .bg-dark .glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28), 0 1px 3px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.08), inset 0 0 14px rgba(255, 255, 255, 0.05);
+}
+.glass-css .bg-dark .glass::before {
+  padding: 1px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.25) 30%, rgba(255, 255, 255, 0.06) 55%, rgba(255, 255, 255, 0.3) 85%, rgba(255, 255, 255, 0.8));
+}
 .bg-dark .nav-bar .nav-tab { color: rgba(255, 255, 255, 0.72); }
 .bg-dark .nav-bar .nav-tab.active, .bg-dark .nav-bar .nav-tab:hover { color: #fff; }
 .bg-dark .nav-lens { background: rgba(255, 255, 255, 0.16); }
@@ -919,9 +935,11 @@ button.set-row { width: 100%; border-width: 0 0 1px; background: none; color: va
 
 /* ---------- 좁은 화면: 기보를 보드 아래로 ---------- */
 @media (max-width: 899px) {
-  :root { --board-size: min(100vw - 66px, 100vh - 230px); } /* 양옆 여백 24px + 평가 막대 18px */
-  .play { flex-direction: column; align-items: center; gap: 8px; }
-  .side { width: calc(var(--board-size) + 18px); height: auto; padding: 0; }
+  /* 보드를 화면 폭에 거의 꽉: 양옆 여백 6px + 형세 막대 18px + 틈 4px */
+  :root { --eval-w: 18px; --eval-gap: 4px; --board-size: min(100vw - 34px, 100vh - 230px); }
+  .eval-label { font-size: 9px; letter-spacing: -0.04em; }
+  .play { flex-direction: column; align-items: center; gap: 8px; padding-left: 6px; padding-right: 6px; }
+  .side { width: calc(var(--board-size) + var(--eval-w) + var(--eval-gap)); height: auto; padding: 0; }
   .side [data-moves] { flex: none; height: 240px; }
   /* 온라인 대국: 채팅을 넉넉하게, 기보는 짧게 */
   .play-online .side { height: auto; }
@@ -941,7 +959,7 @@ button.set-row { width: 100%; border-width: 0 0 1px; background: none; color: va
   }
   .play { padding-bottom: calc(var(--nav-space) + 64px); } /* 고정된 버튼 줄만큼 더 비운다 */
   /* 대국·복기 중: 바가 없으니 버튼 줄이 바 자리로 내려간다 */
-  .no-nav { --board-size: min(100vw - 66px, 100vh - 230px); }
+  .no-nav { --board-size: min(100vw - 34px, 100vh - 230px); }
   .no-nav .play .icon-bar.glass { bottom: max(18px, env(safe-area-inset-bottom)); }
   .play:not(.review) .icon-bar.glass { width: auto; gap: 18px; padding: 8px 16px; } /* 세 버튼만: 알약을 버튼에 맞춘다 */
   .no-nav .play { padding-bottom: calc(max(18px, env(safe-area-inset-bottom)) + 72px); }

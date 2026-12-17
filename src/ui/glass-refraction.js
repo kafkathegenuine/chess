@@ -9,6 +9,8 @@ const OPTS = { scale: 60, edge: 22, blur: 1.5, chroma: 4, sat: 1.6 };
 
 // 크롬 계열(userAgentData가 있는 브라우저)만 backdrop-filter: url()을 실제로 그린다
 const SUPPORTED = typeof navigator !== 'undefined' && Boolean(navigator.userAgentData) && CSS.supports('backdrop-filter', 'url(#a) blur(1px)');
+// 굴절을 못 그리는 브라우저는 CSS '맑은 유리'로(app.css의 html.glass-css)
+if (typeof document !== 'undefined') document.documentElement.classList.toggle('glass-css', !SUPPORTED);
 
 let defs = null;
 let seq = 0;
