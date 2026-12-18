@@ -973,6 +973,29 @@ button.set-row { width: 100%; border-width: 0 0 1px; background: none; color: va
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .pf-credits { margin: 0 6px; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
+
+/* ---------- 대국·복기 오른쪽(모바일은 아래) 열: 프로필과 같은 둥근 카드 말투 ---------- */
+.play { --card: rgba(17, 17, 17, 0.045); --card-line: rgba(17, 17, 17, 0.08); --pill: #111; --pill-text: #fff; }
+.bg-dark .play { --card: rgba(255, 255, 255, 0.075); --card-line: rgba(255, 255, 255, 0.1); --pill: #f3f3f1; --pill-text: #111; }
+/* '기 보'처럼 자간 넓은 작은 글자 대신 보통 제목 */
+.play .side-cap { margin: 0 0 10px 4px; font-size: 15px; font-weight: 650; letter-spacing: 0; color: var(--text); }
+/* 기보: 선만 그은 표 대신 둥근 카드, 지금 수는 밑줄 대신 알약 */
+.play .move-list {
+  border-top: 0; border-radius: 18px; padding: 4px 6px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-line);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); scrollbar-color: var(--card-line) transparent;
+}
+.play .move-row { height: 34px; border-bottom: 0; }
+.play .move-no { color: var(--soft); font-size: 12px; padding-left: 8px; }
+.play .move { height: 28px; margin: 3px 0; border-radius: 999px; padding: 0 10px; font-size: 14px; }
+.play .move.current { box-shadow: none; background: var(--pill); color: var(--pill-text); }
+.play button.move:hover:not(.current) { background: var(--card); }
+/* 아래 링크 줄(복기하기·다시 하기·형세 보기 등): 밑줄 글자 대신 알약 버튼 */
+.play .action-links { gap: 8px; }
+.play .action-links .link { padding: 9px 16px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-line); font-size: 13px; letter-spacing: 0; color: var(--text); }
+.play .action-links .link:hover { text-decoration: none; background: color-mix(in srgb, var(--card) 100%, var(--text) 8%); }
+/* 결과 머리: 승리/패배 아래 작은 줄도 보통 글자로 */
+.play .game-result span { font-size: 13px; letter-spacing: 0; }
+.play .player-sub { letter-spacing: 0; }
 .btn-danger svg { color: var(--loss) !important; }
 
 /* ---------- 프로필 수정 ---------- */
