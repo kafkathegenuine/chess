@@ -114,6 +114,10 @@ function mountGame(container, initialRecord) {
       </div>` : ''}
       <div data-moves></div>
       ${isOnline ? '' : '<div data-tools></div>'}
+      ${isCoach ? `<div class="ask-bar glass" data-ask-bar>
+        <button type="button" class="ask-go" data-ask-go>계속 두기</button>
+        <button type="button" class="ask-retry" data-ask-retry>다시 두기</button>
+      </div>` : ''}
       ${isOnline ? `<section class="chat" data-chat aria-label="채팅">
         <ol class="chat-log" data-chat-log aria-live="polite"></ol>
         <form class="chat-form" data-chat-form>
@@ -171,6 +175,8 @@ function mountGame(container, initialRecord) {
   }
   placeBubbles();
   narrow.addEventListener('change', placeBubbles);
+  $('[data-ask-go]')?.addEventListener('click', () => keepMove());
+  $('[data-ask-retry]')?.addEventListener('click', () => doUndo());
   const links = createActionLinks($('[data-links]'), linkItems);
 
   // ----- 봇 -----
@@ -284,6 +290,12 @@ function mountGame(container, initialRecord) {
     return list;
   }
 
+  /** 실수한 수를 무르지 않고 그대로 두기로 한다 */
+  function keepMove() {
+    decidedPly = session.history.length - 1;
+    render();
+  }
+
   /** 말풍선을 그린다. 같은 말풍선은 그대로 두고(다시 튀어나오지 않게) 바뀐 것만 새로 만든다 */
   function renderCoach() {
     if (!isCoach) return;
@@ -292,6 +304,8 @@ function mountGame(container, initialRecord) {
     board.setMark(session.history[last]?.to, last >= 0 ? feedbackFor(last, session.fens, session.history, getEval).grade : null);
     const box = $('[data-bubbles]');
     const want = bubbles();
+    // 좁은 화면: 코치가 내 선택을 기다리는 동안 아래 바가 계속 두기·다시 두기로 바뀐다(말풍선이 커져 보드가 밀리지 않게)
+    root.classList.toggle('coach-asking', want.some((b) => b.ask));
     const sig = (b) => JSON.stringify([b.key, b.text, b.grade, b.ask, b.thinking]);
     const have = [...box.children];
     if (have.length === want.length && have.every((el, k) => el.dataset.sig === sig(want[k]))) return;
@@ -329,10 +343,7 @@ function mountGame(container, initialRecord) {
       go.type = 'button';
       go.className = 'btn btn-small';
       go.textContent = '계속 두기';
-      go.addEventListener('click', () => {
-        decidedPly = session.history.length - 1;
-        render();
-      });
+      go.addEventListener('click', keepMove);
       const retry = document.createElement('button');
       retry.type = 'button';
       retry.className = 'btn btn-small btn-primary';
