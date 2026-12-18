@@ -6,13 +6,14 @@ import { radioGroup } from '../ui/radio-group.js';
 
 const LEVEL_NAMES = { 400: '입문', 800: '초급', 1200: '중급', 1600: '중상급', 2000: '고급', 2400: '마스터' };
 const TITLE = { bot: '봇과 플레이', coach: '코치와 플레이' };
-const KICKER = { bot: 'BOT', coach: 'COACH' };
 // 홈 회전판과 같은 기물·바라보는 방향
 const STAGE = { bot: { pieces: ['knight'], face: Math.PI + 0.45 }, coach: { pieces: ['bishop'], face: 0.4 } };
+// 내 색: 흰 퀸 · 검은 퀸 · 물음표(무작위). 글자 대신 기물 그림(보드와 같은 기물 세트)
+const queen = (c) => `<span class="cg-wrap queen-ico" aria-hidden="true"><piece class="queen ${c}"></piece></span>`;
 const COLOR_CHOICES = [
-  ['white', '백'],
-  ['black', '흑'],
-  ['random', '무작위'],
+  ['white', '백', queen('white')],
+  ['black', '흑', queen('black')],
+  ['random', '무작위', '<span class="random-ico" aria-hidden="true">?</span>'],
 ];
 
 export function mount(container, { mode }) {
@@ -26,11 +27,9 @@ export function mount(container, { mode }) {
   root.innerHTML = `
     <div class="setup-stage" data-stage aria-hidden="true"></div>
     <div class="setup-inner">
-      <div class="setup-kicker">${KICKER[mode]}</div>
       <h1>${TITLE[mode]}</h1>
       <section>
-        <h2 class="setup-label" id="setup-color">내 색</h2>
-        <div class="option-row colors" role="radiogroup" aria-labelledby="setup-color" data-colors></div>
+        <div class="option-row colors queens" role="radiogroup" aria-label="내 색" data-colors></div>
       </section>
       <section>
         <h2 class="setup-label" id="setup-level">${mode === 'coach' ? '코치 레이팅' : '봇 레이팅'}</h2>
@@ -46,7 +45,7 @@ export function mount(container, { mode }) {
 
   radioGroup(
     root.querySelector('[data-colors]'),
-    COLOR_CHOICES.map(([value, label]) => ({ value, label, html: label })),
+    COLOR_CHOICES.map(([value, label, html]) => ({ value, label, html })),
     color,
     (v) => {
       color = v;
