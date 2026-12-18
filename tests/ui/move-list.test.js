@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { moveRows } from '../../src/ui/move-list.js';
+import { moveRows, scrollToShow } from '../../src/ui/move-list.js';
 
 describe('moveRows', () => {
   test('행은 번호|백|흑', () => {
@@ -12,5 +12,17 @@ describe('moveRows', () => {
   });
   test('빈 기록은 빈 행', () => {
     expect(moveRows([])).toEqual([]);
+  });
+});
+
+describe('scrollToShow', () => {
+  test('보이는 범위 안이면 그대로', () => {
+    expect(scrollToShow(100, 40, 50, 300)).toBe(50);
+  });
+  test('앞쪽으로 벗어나면 여백을 두고 앞으로', () => {
+    expect(scrollToShow(20, 40, 50, 300, 8)).toBe(12);
+  });
+  test('뒤쪽으로 벗어나면 끝이 보이게', () => {
+    expect(scrollToShow(400, 40, 50, 300, 8)).toBe(148);
   });
 });

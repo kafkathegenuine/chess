@@ -18,6 +18,17 @@ export function moveRows(history) {
 }
 
 /**
+ * 목록 안에서 한 칸이 보이게 할 스크롤 위치(세로·가로 공통). 이미 보이면 그대로.
+ * @param {number} start 칸의 시작 위치 @param {number} size 칸 크기
+ * @param {number} view 지금 스크롤 위치 @param {number} viewSize 보이는 크기 @param {number} [pad] 가장자리 여백
+ */
+export function scrollToShow(start, size, view, viewSize, pad = 4) {
+  if (start < view) return start - pad;
+  if (start + size > view + viewSize) return start + size - viewSize + pad;
+  return view;
+}
+
+/**
  * 수 목록(기보). 한 줄에 "번호 | 백 | 흑", 수마다 [기물 그림][칸] 뒤에 등급 아이콘.
  * @param {HTMLElement} el
  */
@@ -76,13 +87,13 @@ export function createMoveList(el) {
       }
       el.append(list);
       // 페이지 전체가 아니라 목록 안에서만 스크롤 (.move-list는 position: relative)
+      // 좁은 화면에선 기보가 가로 한 줄이라 가로로도 따라간다
       if (!currentEl) {
         el.scrollTop = 0;
+        el.scrollLeft = 0;
       } else {
-        const top = currentEl.offsetTop;
-        const bottom = top + currentEl.offsetHeight;
-        if (top < el.scrollTop) el.scrollTop = top - 4;
-        else if (bottom > el.scrollTop + el.clientHeight) el.scrollTop = bottom - el.clientHeight + 4;
+        el.scrollTop = scrollToShow(currentEl.offsetTop, currentEl.offsetHeight, el.scrollTop, el.clientHeight);
+        el.scrollLeft = scrollToShow(currentEl.offsetLeft, currentEl.offsetWidth, el.scrollLeft, el.clientWidth, 16);
       }
     },
   };

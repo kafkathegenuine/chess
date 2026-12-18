@@ -103,6 +103,7 @@ function mountGame(container, initialRecord) {
       <div class="strip-bottom" data-strip-bottom></div>
     </div>
     <aside class="side">
+      <div class="play-top"><div class="play-exit" data-exit></div><div class="play-acts" data-tools-more></div></div>
       <div class="game-result" data-result hidden>
         <strong data-result-title></strong>
         <span data-result-sub></span>
@@ -111,7 +112,6 @@ function mountGame(container, initialRecord) {
         ${coachPortrait(session.botElo)}
         <div class="coach-bubbles" data-bubbles aria-live="polite"></div>
       </div>` : ''}
-      <div class="side-cap side-head">기보<div data-tools-more></div></div>
       <div data-moves></div>
       ${isOnline ? '' : '<div data-tools></div>'}
       ${isOnline ? `<section class="chat" data-chat aria-label="채팅">
@@ -148,16 +148,29 @@ function mountGame(container, initialRecord) {
   let hintLevel = 0; // 0 없음, 1 움직일 기물, 2 최선의 수 화살표
 
   const board = createBoardView($('[data-board]'), { onMove: handleMove });
-  // 아래 유리 버튼 줄은 두기 도구(무르기·무르기 취소·힌트)만, 나머지(형세·뒤집기·무승부·기권·나가기)는 기보 제목 줄 오른쪽에.
+  // 아래 유리 버튼 줄은 두기 도구(무르기·무르기 취소·힌트)만. 맨 위 줄 왼쪽에 나가기, 오른쪽 알약에 나머지(형세·뒤집기·무승부·기권).
   // 그 아래 캡션 링크(복기·다시 하기 등)
   const mainBar = createIconBar($('[data-tools]'), () => toolItems().filter((i) => i && i.group === 0));
-  const moreBar = createIconBar($('[data-tools-more]'), () => toolItems().filter((i) => i && i.group !== 0), { glass: false });
+  const moreBar = createIconBar($('[data-tools-more]'), () => toolItems().filter((i) => i && i.group !== 0 && i.id !== 'exit'), { glass: false });
+  const exitBar = createIconBar($('[data-exit]'), () => toolItems().filter((i) => i && i.id === 'exit'), { glass: false });
   const tools = {
     update() {
       mainBar.update();
       moreBar.update();
+      exitBar.update();
     },
   };
+
+  // 좁은 화면(코치전): 말풍선을 보드 위 코치 줄 아래로 옮기고, 넓은 화면에선 오른쪽 열 코치 얼굴 옆으로
+  const narrow = window.matchMedia('(max-width: 899px)');
+  function placeBubbles() {
+    const box = $('[data-bubbles]');
+    if (!box) return;
+    if (narrow.matches) $('[data-table]').insertBefore(box, $('[data-eval]'));
+    else $('[data-coach]').append(box);
+  }
+  placeBubbles();
+  narrow.addEventListener('change', placeBubbles);
   const links = createActionLinks($('[data-links]'), linkItems);
 
   // ----- 봇 -----
@@ -918,6 +931,7 @@ function mountGame(container, initialRecord) {
     offOnline();
     window.removeEventListener('game-closed', onGameClosed);
     window.removeEventListener('profile-changed', renderStrips);
+    narrow.removeEventListener('change', placeBubbles);
     mainBar.destroy();
     board.destroy();
   };

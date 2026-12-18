@@ -5,20 +5,20 @@ const MIN_PCT = 4;
 const MAX_PCT = 96;
 
 /**
- * 보드 왼쪽의 세로 형세 막대. 아래쪽이 보드 아래쪽 색과 같다.
+ * 형세 막대. 넓은 화면은 보드 왼쪽 세로(아래쪽이 보드 아래쪽 색), 좁은 화면은 보드 위 가로.
  * @param {HTMLElement} el
  */
 export function createEvalBar(el) {
   el.classList.add('eval-bar');
   el.innerHTML = `<div class="eval-fill"></div><span class="eval-label"></span>`;
-  const fill = el.querySelector('.eval-fill');
   const label = el.querySelector('.eval-label');
   let whitePct = 50;
   let text = '';
   let whiteLeads = true;
 
   function draw() {
-    fill.style.height = `${whitePct}%`;
+    // 세로 막대는 높이, 좁은 화면의 가로 막대는 너비로 쓴다(CSS)
+    el.style.setProperty('--white', `${whitePct}%`);
     label.textContent = text;
     // 유리한 쪽 끝에 숫자를 표시
     label.classList.toggle('on-white', whiteLeads);
