@@ -789,6 +789,7 @@ button.move:hover:not(.current) { color: var(--text); background: #f5f5f4; }
 .bg-dark .nav-lens { background: rgba(255, 255, 255, 0.16); }
 
 /* ---------- 초상화 ---------- */
+:root { --squircle: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22 preserveAspectRatio=%22none%22%3E%3Cpath d=%22M100.0 50.0 L100.0 57.1 L99.9 60.9 L99.7 64.0 L99.5 66.7 L99.3 69.2 L98.9 71.5 L98.5 73.6 L98.1 75.6 L97.6 77.4 L97.0 79.2 L96.4 80.8 L95.7 82.4 L95.0 83.9 L94.1 85.3 L93.3 86.7 L92.3 87.9 L91.3 89.1 L90.3 90.3 L89.1 91.3 L87.9 92.3 L86.7 93.3 L85.3 94.1 L83.9 95.0 L82.4 95.7 L80.8 96.4 L79.2 97.0 L77.4 97.6 L75.6 98.1 L73.6 98.5 L71.5 98.9 L69.2 99.3 L66.7 99.5 L64.0 99.7 L60.9 99.9 L57.1 100.0 L50.0 100.0 L42.9 100.0 L39.1 99.9 L36.0 99.7 L33.3 99.5 L30.8 99.3 L28.5 98.9 L26.4 98.5 L24.4 98.1 L22.6 97.6 L20.8 97.0 L19.2 96.4 L17.6 95.7 L16.1 95.0 L14.7 94.1 L13.3 93.3 L12.1 92.3 L10.9 91.3 L9.7 90.3 L8.7 89.1 L7.7 87.9 L6.7 86.7 L5.9 85.3 L5.0 83.9 L4.3 82.4 L3.6 80.8 L3.0 79.2 L2.4 77.4 L1.9 75.6 L1.5 73.6 L1.1 71.5 L0.7 69.2 L0.5 66.7 L0.3 64.0 L0.1 60.9 L0.0 57.1 L0.0 50.0 L0.0 42.9 L0.1 39.1 L0.3 36.0 L0.5 33.3 L0.7 30.8 L1.1 28.5 L1.5 26.4 L1.9 24.4 L2.4 22.6 L3.0 20.8 L3.6 19.2 L4.3 17.6 L5.0 16.1 L5.9 14.7 L6.7 13.3 L7.7 12.1 L8.7 10.9 L9.7 9.7 L10.9 8.7 L12.1 7.7 L13.3 6.7 L14.7 5.9 L16.1 5.0 L17.6 4.3 L19.2 3.6 L20.8 3.0 L22.6 2.4 L24.4 1.9 L26.4 1.5 L28.5 1.1 L30.8 0.7 L33.3 0.5 L36.0 0.3 L39.1 0.1 L42.9 0.0 L50.0 0.0 L57.1 0.0 L60.9 0.1 L64.0 0.3 L66.7 0.5 L69.2 0.7 L71.5 1.1 L73.6 1.5 L75.6 1.9 L77.4 2.4 L79.2 3.0 L80.8 3.6 L82.4 4.3 L83.9 5.0 L85.3 5.9 L86.7 6.7 L87.9 7.7 L89.1 8.7 L90.3 9.7 L91.3 10.9 L92.3 12.1 L93.3 13.3 L94.1 14.7 L95.0 16.1 L95.7 17.6 L96.4 19.2 L97.0 20.8 L97.6 22.6 L98.1 24.4 L98.5 26.4 L98.9 28.5 L99.3 30.8 L99.5 33.3 L99.7 36.0 L99.9 39.1 L100.0 42.9Z%22/%3E%3C/svg%3E"); }
 .portrait {
   flex: none;
   position: relative;
@@ -797,7 +798,9 @@ button.move:hover:not(.current) { color: var(--text); background: #f5f5f4; }
   display: inline-grid;
   place-items: center;
   overflow: hidden;
-  border-radius: max(3px, calc(var(--pt, 28px) * 0.1)); /* 모든 프로필은 모서리를 살짝 둥글린 정사각형 */
+  /* 모든 프로필은 볼록한 사각형(초타원 n=3.2, 카카오톡 프로필처럼 변까지 살짝 부푼 모양). 모양은 :root --squircle */
+  -webkit-mask: var(--squircle) center / 100% 100% no-repeat;
+  mask: var(--squircle) center / 100% 100% no-repeat;
   background: var(--surface-hover);
   box-sizing: border-box;
 }
@@ -1003,7 +1006,12 @@ button.set-row { width: 100%; border-width: 0 0 1px; background: none; color: va
 .profile-preview { display: flex; justify-content: center; margin: 8px 0 16px; --pt: 88px; }
 .avatar-choices { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
 .avatar-choice { padding: 3px; border: 0; border-radius: 7px; background: none; cursor: pointer; --pt: 36px; display: grid; place-items: center; }
-.avatar-choice[aria-checked='true'] { box-shadow: inset 0 0 0 2px var(--text); }
+/* 고른 그림: 같은 볼록한 사각형 바탕을 한 겹 크게 깔아 테두리처럼 */
+.avatar-choice { -webkit-mask: var(--squircle) center / 100% 100% no-repeat; mask: var(--squircle) center / 100% 100% no-repeat; }
+.avatar-choice[aria-checked='true'] { background: var(--text); }
+/* 밝은 그림 위 흰 테두리는 안 보일 수 있어, 고르지 않은 그림은 살짝 흐리게 */
+.avatar-choice:not([aria-checked='true']) .portrait { opacity: 0.5; transition: opacity 0.2s; }
+.avatar-choice:not([aria-checked='true']):hover .portrait { opacity: 0.85; }
 .avatar-choice.upload { width: 44px; height: 44px; background: var(--surface-hover); color: var(--soft); }
 .avatar-choice.upload:hover { color: var(--text); }
 .field { display: grid; gap: 6px; }
