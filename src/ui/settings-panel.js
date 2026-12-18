@@ -31,20 +31,22 @@ export function mountSettingsPanel(host) {
   root.innerHTML = `
       <section>
         <h3>홈</h3>
-        <div class="set-row set-row-wrap"><span>배경</span><div class="bg-choices" role="radiogroup" aria-label="홈 배경" data-bgs></div></div>
+        <div class="pf-card"><div class="set-row set-row-wrap"><span>배경</span><div class="bg-choices" role="radiogroup" aria-label="홈 배경" data-bgs></div></div></div>
       </section>
       <section>
         <h3>보드</h3>
-        <div class="set-row"><span>보드 색</span><div class="swatches" role="radiogroup" aria-label="보드 색" data-themes></div></div>
-        <div data-board-switches></div>
+        <div class="pf-card">
+          <div class="set-row"><span>보드 색</span><div class="swatches" role="radiogroup" aria-label="보드 색" data-themes></div></div>
+          <div data-board-switches></div>
+        </div>
       </section>
       <section>
         <h3>플레이</h3>
-        <div data-play-switches></div>
+        <div class="pf-card" data-play-switches></div>
       </section>
       <section>
         <h3>형세 막대 기본값</h3>
-        <div data-eval-switches></div>
+        <div class="pf-card" data-eval-switches></div>
       </section>
 `;
   host.append(root);
@@ -101,14 +103,14 @@ export function mountSettingsPanel(host) {
   function switchRow(pref, label) {
     const row = document.createElement('label');
     row.className = 'set-row';
-    row.innerHTML = `<span></span><button type="button" role="switch" class="link"></button>`;
+    row.innerHTML = `<span></span><button type="button" role="switch" class="switch"><span class="sr-only"></span></button>`;
     row.querySelector('span').textContent = label;
     const btn = row.querySelector('button');
     btn.setAttribute('aria-label', label);
     const paint = () => {
       const on = Boolean(getPref(pref));
       btn.setAttribute('aria-checked', String(on));
-      btn.textContent = on ? '켜짐' : '꺼짐';
+      btn.firstChild.textContent = on ? '켜짐' : '꺼짐'; // 보이는 건 토글 모양, 읽어 주는 건 글자
     };
     btn.addEventListener('click', () => {
       setPref(pref, !getPref(pref));
@@ -132,7 +134,7 @@ export function mountSettingsPanel(host) {
  */
 export function mountDataPanel(host) {
   const root = document.createElement('div');
-  root.className = 'settings data-panel';
+  root.className = 'settings data-panel pf-card';
   root.innerHTML = `
       <button type="button" class="set-row" data-import><span>PGN 가져오기</span><span class="set-act">파일 고르기</span></button>
       <button type="button" class="set-row" data-export><span>모두 내보내기</span><span class="set-act">PGN 받기</span></button>

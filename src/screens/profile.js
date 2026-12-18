@@ -10,16 +10,9 @@ const LICENSE_URL = 'https://creativecommons.org/licenses/by/4.0/';
 const SOUND_URL = 'https://freesound.org/people/Imrius/sounds/792571/';
 const MODEL_URL = 'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ABeautifulGame';
 
-const SECTIONS = [
-  ['history', '대전 기록'],
-  ['settings', '설정'],
-  ['data', '데이터'],
-  ['account', '계정'],
-];
-
 /**
  * 프로필 페이지: 머리(큰 그림·닉네임·그림 고르기·손님이면 구글 Login) 아래에
- * 왼쪽 목차(01 대전 기록 / 02 설정 / 03 데이터 / 04 계정)와 오른쪽 큰 제목 섹션.
+ * 한 줄로 섹션(대전 기록 / 설정 / 데이터 / 계정). 섹션마다 작은 제목 + 둥근 묶음 카드(app.css .pf-card).
  * 계정 섹션(메일·동기화·로그아웃)은 로그인했을 때만, 동기화가 꺼진 빌드에서는 늘 숨긴다.
  */
 export function mount(container) {
@@ -28,14 +21,11 @@ export function mount(container) {
   root.innerHTML = `
     <div class="pf-hero" data-me></div>
     <div class="pf-body">
-      <nav class="pf-index" aria-label="프로필 목차">
-        ${SECTIONS.map(([id, label], i) => `<a href="#pf-${id}" data-to="${id}"><span>${String(i + 1).padStart(2, '0')}</span>${label}</a>`).join('')}
-      </nav>
       <div class="pf-main">
         <section class="pf-section" id="pf-history" data-history aria-labelledby="pf-history-h"><h2 id="pf-history-h">대전 기록 <span class="pf-count" data-count></span></h2></section>
         <section class="pf-section" id="pf-settings" data-settings aria-labelledby="pf-settings-h"><h2 id="pf-settings-h">설정</h2></section>
         <section class="pf-section" id="pf-data" data-data aria-labelledby="pf-data-h"><h2 id="pf-data-h">데이터</h2></section>
-        <section class="pf-section" id="pf-account" data-account aria-labelledby="pf-account-h"><h2 id="pf-account-h">계정</h2><div data-account-body></div></section>
+        <section class="pf-section" id="pf-account" data-account aria-labelledby="pf-account-h"><h2 id="pf-account-h">계정</h2><div class="pf-card" data-account-body></div></section>
         <p class="pf-credits">3D 기물: <a href="${MODEL_URL}" target="_blank" rel="noopener">"A Beautiful Game"</a> — Khronos Group glTF Sample Assets, <a href="${LICENSE_URL}" target="_blank" rel="noopener">CC BY 4.0</a></p>
         <p class="pf-credits">착수 소리: <a href="${SOUND_URL}" target="_blank" rel="noopener">"Chess pieces"</a> — Imrius (Freesound), <a href="${LICENSE_URL}" target="_blank" rel="noopener">CC BY 4.0</a>, 한 번 놓는 소리만 잘라 씀</p>
       </div>
@@ -54,35 +44,11 @@ export function mount(container) {
   mountSettingsPanel($('[data-settings]'));
   mountDataPanel($('[data-data]'));
 
-  // ----- 목차: 누르면 그 섹션으로(해시 라우터는 건드리지 않는다), 보이는 섹션을 진하게 -----
-  const links = [...root.querySelectorAll('.pf-index a')];
-  for (const a of links) {
-    a.addEventListener('click', (e) => {
-      e.preventDefault();
-      root.querySelector(`#pf-${a.dataset.to}`).scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  }
-  // 지금 섹션: 제목이 위 막대 아래(140px)를 지난 마지막 섹션. 맨 아래까지 내렸으면 보이는 마지막 섹션
-  function markCurrent() {
-    const shown = SECTIONS.map(([id]) => root.querySelector(`#pf-${id}`)).filter((el) => !el.hidden);
-    const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
-    let cur = shown[0];
-    for (const el of shown) {
-      const top = el.getBoundingClientRect().top;
-      if (top <= 140 || (atBottom && top < window.innerHeight)) cur = el;
-    }
-    for (const a of links) a.classList.toggle('on', `pf-${a.dataset.to}` === cur?.id);
-  }
-  window.addEventListener('scroll', markCurrent, { passive: true });
-  window.addEventListener('resize', markCurrent);
-  markCurrent();
-
   function renderAccount() {
     const account = $('[data-account]');
     const { user, status, lastSyncAt } = getSyncState();
     const show = cloudEnabled && Boolean(user);
     account.hidden = !show;
-    root.querySelector('.pf-index [data-to="account"]').hidden = !show;
     const body = $('[data-account-body]');
     body.replaceChildren();
     if (!show) return;
@@ -112,15 +78,12 @@ export function mount(container) {
 
   const onSync = () => {
     renderAccount();
-    markCurrent();
   };
   window.addEventListener('sync-changed', onSync);
   renderAccount();
 
   return () => {
     window.removeEventListener('sync-changed', onSync);
-    window.removeEventListener('scroll', markCurrent);
-    window.removeEventListener('resize', markCurrent);
     document.body.classList.remove('on-profile');
     offEditor();
     offHistory();
