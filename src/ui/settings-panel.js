@@ -7,144 +7,115 @@ import { BOARD_THEMES, applyBoardTheme } from './board-themes.js';
 import { HOME_BACKGROUNDS, homeBackground } from './home-backgrounds.js';
 import { refreshBackdrop } from './app-backdrop.js';
 import { playMoveSound } from './sound.js';
+import { icon } from './icons.js';
 
-const SWITCHES = {
-  play: [
-    ['moveSound', '착수 소리'],
-    ['autoQueen', '폰 승격 시 퀸 자동 선택'],
-  ],
-  eval: [
-    ['showEvalBarBot', '봇 대전'],
-    ['showEvalBarCoach', '코치 대전'],
-    ['showEvalBar', '로컬 대전·복기'],
-  ],
-};
+const chev = `<span class="pf-chev">${icon('next', 18)}</span>`;
+const boardSwatch = (t, cls = 'pf-swatch') =>
+  `<i class="${cls}" style="background:conic-gradient(${t.dark} 0 25%, ${t.light} 0 50%, ${t.dark} 0 75%, ${t.light} 0)"></i>`;
+const currentBoard = () => BOARD_THEMES.find((t) => t.id === getPref('boardTheme')) ?? BOARD_THEMES[0];
 
-/**
- * 설정: 홈 배경, 보드 색, 좌표, 착수 소리, 퀸 자동 승격, 형세 막대 기본값. 프로필 페이지 안에 그린다.
- * 데이터(PGN 가져오기·내보내기·전체 삭제)는 mountDataPanel이 따로 그린다.
- * @param {HTMLElement} host
- */
-export function mountSettingsPanel(host) {
-  const root = document.createElement('div');
-  root.className = 'settings';
-  root.innerHTML = `
-      <section>
-        <h3>홈</h3>
-        <div class="pf-card"><div class="set-row set-row-wrap"><span>배경</span><div class="bg-choices" role="radiogroup" aria-label="홈 배경" data-bgs></div></div></div>
-      </section>
-      <section>
-        <h3>보드</h3>
-        <div class="pf-card">
-          <div class="set-row"><span>보드 색</span><div class="swatches" role="radiogroup" aria-label="보드 색" data-themes></div></div>
-          <div data-board-switches></div>
-        </div>
-      </section>
-      <section>
-        <h3>플레이</h3>
-        <div class="pf-card" data-play-switches></div>
-      </section>
-      <section>
-        <h3>형세 막대 기본값</h3>
-        <div class="pf-card" data-eval-switches></div>
-      </section>
-`;
-  host.append(root);
-  const $ = (sel) => root.querySelector(sel);
-
-  // ----- 보드 색 -----
-  function renderThemes() {
-    const current = getPref('boardTheme');
-    const wrap = $('[data-themes]');
-    wrap.replaceChildren();
-    for (const t of BOARD_THEMES) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'swatch';
-      b.setAttribute('role', 'radio');
-      b.setAttribute('aria-checked', String(t.id === current));
-      b.setAttribute('aria-label', t.name);
-      b.title = t.name;
-      b.style.setProperty('--l', t.light);
-      b.style.setProperty('--d', t.dark);
-      b.addEventListener('click', () => {
-        setPref('boardTheme', t.id);
-        applyBoardTheme(t.id);
-        renderThemes();
-      });
-      wrap.append(b);
-    }
-  }
-
-  // ----- 홈 배경: 미리보기와 이름. 고르면 이 화면 뒤 배경도 바로 바뀐다 -----
-  function renderBgs() {
-    const current = homeBackground(getPref('homeBg')).id;
-    const wrap = $('[data-bgs]');
-    wrap.replaceChildren();
-    for (const bg of HOME_BACKGROUNDS) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'bg-choice';
-      b.setAttribute('role', 'radio');
-      b.setAttribute('aria-checked', String(bg.id === current));
-      b.innerHTML = '<span class="bg-swatch"></span><span class="bg-name"></span>';
-      b.firstChild.style.background = bg.swatch;
-      b.lastChild.textContent = bg.name;
-      b.addEventListener('click', () => {
-        setPref('homeBg', bg.id);
-        refreshBackdrop();
-        renderBgs();
-      });
-      wrap.append(b);
-    }
-  }
-
-  // ----- 켜고 끄는 항목 -----
-  function switchRow(pref, label) {
-    const row = document.createElement('label');
-    row.className = 'set-row';
-    row.innerHTML = `<span></span><button type="button" role="switch" class="switch"><span class="sr-only"></span></button>`;
-    row.querySelector('span').textContent = label;
-    const btn = row.querySelector('button');
-    btn.setAttribute('aria-label', label);
-    const paint = () => {
-      const on = Boolean(getPref(pref));
-      btn.setAttribute('aria-checked', String(on));
-      btn.firstChild.textContent = on ? '켜짐' : '꺼짐'; // 보이는 건 토글 모양, 읽어 주는 건 글자
-    };
-    btn.addEventListener('click', () => {
-      setPref(pref, !getPref(pref));
-      paint();
-      if (pref === 'moveSound' && getPref(pref)) playMoveSound(); // 켤 때 한 번 들려준다
-    });
-    paint();
-    return row;
-  }
-  $('[data-board-switches]').append(switchRow('showCoords', '좌표 표시'));
-  $('[data-play-switches]').append(...SWITCHES.play.map(([p, l]) => switchRow(p, l)));
-  $('[data-eval-switches]').append(...SWITCHES.eval.map(([p, l]) => switchRow(p, l)));
-
-  renderThemes();
-  renderBgs();
+/** 줄 하나: 왼쪽 선 아이콘, 이름, 오른쪽 내용 */
+function row(tag, iconName, label, end = '') {
+  const el = document.createElement(tag);
+  el.className = 'pf-row';
+  el.innerHTML = `<span class="pf-ic">${icon(iconName)}</span><span class="pf-label"></span>${end}`;
+  el.querySelector('.pf-label').textContent = label;
+  return el;
 }
 
 /**
- * 데이터: PGN 가져오기, 모두 내보내기, 기록 전체 삭제. 줄마다 왼쪽 이름, 오른쪽 작은 동작 글자.
+ * 설정 카드: 배경 테마 ›, 보드 테마 ›(각각 하위 화면), 좌표 표시·착수 소리 스위치.
  * @param {HTMLElement} host
  */
-export function mountDataPanel(host) {
-  const root = document.createElement('div');
-  root.className = 'settings data-panel pf-card';
-  root.innerHTML = `
-      <button type="button" class="set-row" data-import><span>PGN 가져오기</span><span class="set-act">파일 고르기</span></button>
-      <button type="button" class="set-row" data-export><span>모두 내보내기</span><span class="set-act">PGN 받기</span></button>
-      <button type="button" class="set-row" data-clear><span>기록 전체 삭제</span><span class="set-act danger">삭제</span></button>
-      <input type="file" accept=".pgn,text/plain" multiple hidden data-file>`;
-  host.append(root);
-  const $ = (sel) => root.querySelector(sel);
+export function mountSettingsCard(host) {
+  const bg = homeBackground(getPref('homeBg'));
+  const theme = currentBoard();
 
-  $('[data-import]').addEventListener('click', () => $('[data-file]').click());
-  $('[data-file]').addEventListener('change', async (e) => {
+  const bgRow = row('a', 'palette', '배경 테마', `<span class="pf-val"><i class="pf-swatch"></i><span></span></span>${chev}`);
+  bgRow.href = '#/profile/background';
+  bgRow.querySelector('.pf-swatch').style.background = bg.swatch; // url()이 들어 있어 style 속성 대신 DOM으로
+  bgRow.querySelector('.pf-val span').textContent = bg.name;
+
+  const boardRow = row('a', 'board', '보드 테마', `<span class="pf-val">${boardSwatch(theme)}<span></span></span>${chev}`);
+  boardRow.href = '#/profile/board';
+  boardRow.querySelector('.pf-val span').textContent = theme.name;
+
+  host.append(bgRow, boardRow, switchRow('showCoords', 'coords', '좌표 표시'), switchRow('moveSound', 'sound', '착수 소리'));
+}
+
+function switchRow(pref, iconName, label) {
+  const el = row('label', iconName, label, '<button type="button" role="switch" class="switch"><span class="sr-only"></span></button>');
+  const btn = el.querySelector('button');
+  btn.setAttribute('aria-label', label);
+  const paint = () => {
+    const on = Boolean(getPref(pref));
+    btn.setAttribute('aria-checked', String(on));
+    btn.firstChild.textContent = on ? '켜짐' : '꺼짐'; // 보이는 건 토글 모양, 읽어 주는 건 글자
+  };
+  btn.addEventListener('click', () => {
+    setPref(pref, !getPref(pref));
+    paint();
+    if (pref === 'moveSound' && getPref(pref)) playMoveSound(); // 켤 때 한 번 들려준다
+  });
+  paint();
+  return el;
+}
+
+/**
+ * 테마 고르기 하위 화면의 목록: 미리보기·이름, 고른 줄에 체크. 누르면 바로 바뀐다.
+ * @param {HTMLElement} host
+ * @param {'background' | 'board'} kind
+ */
+export function mountThemeList(host, kind) {
+  const isBg = kind === 'background';
+  const items = isBg ? HOME_BACKGROUNDS : BOARD_THEMES;
+  const current = () => (isBg ? homeBackground(getPref('homeBg')).id : currentBoard().id);
+  host.setAttribute('role', 'radiogroup');
+  host.setAttribute('aria-label', isBg ? '배경 테마' : '보드 테마');
+  function render() {
+    host.replaceChildren();
+    for (const it of items) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pf-row';
+      b.setAttribute('role', 'radio');
+      const on = it.id === current();
+      b.setAttribute('aria-checked', String(on));
+      b.innerHTML = `${isBg ? '<i class="pf-swatch big"></i>' : boardSwatch(it, 'pf-swatch big')}<span class="pf-label"></span><span class="pf-check">${on ? icon('check', 20) : ''}</span>`;
+      if (isBg) b.querySelector('.pf-swatch').style.background = it.swatch;
+      b.querySelector('.pf-label').textContent = it.name;
+      b.addEventListener('click', () => {
+        if (isBg) {
+          setPref('homeBg', it.id);
+          refreshBackdrop(); // 이 화면 뒤 배경도 바로 바뀐다
+        } else {
+          setPref('boardTheme', it.id);
+          applyBoardTheme(it.id);
+        }
+        render();
+      });
+      host.append(b);
+    }
+  }
+  render();
+}
+
+/**
+ * 데이터 카드: PGN 가져오기, 모두 내보내기, 기록 전체 삭제.
+ * @param {HTMLElement} host
+ */
+export function mountDataCard(host) {
+  const imp = row('button', 'download', 'PGN 가져오기', chev);
+  const exp = row('button', 'upload', '모두 내보내기', chev);
+  const clear = row('button', 'trash', '기록 전체 삭제');
+  clear.classList.add('danger');
+  for (const b of [imp, exp, clear]) b.type = 'button';
+  const file = document.createElement('input');
+  Object.assign(file, { type: 'file', accept: '.pgn,text/plain', multiple: true, hidden: true });
+  host.append(imp, exp, clear, file);
+
+  imp.addEventListener('click', () => file.click());
+  file.addEventListener('change', async (e) => {
     const files = [...e.target.files];
     e.target.value = '';
     if (!files.length) return;
@@ -162,14 +133,14 @@ export function mountDataPanel(host) {
     await alertDialog({ title: 'PGN 가져오기', message: parts.join(' ') });
   });
 
-  $('[data-export]').addEventListener('click', async () => {
+  exp.addEventListener('click', async () => {
     const games = await listGames();
     if (!games.length) return alertDialog({ title: '내보낼 게임이 없어요' });
     // 오래된 게임부터 쓰면 파일을 읽을 때 시간 순서가 자연스럽다
     downloadText(datedFilename('chess-games'), exportPgns(games.reverse()));
   });
 
-  $('[data-clear]').addEventListener('click', async () => {
+  clear.addEventListener('click', async () => {
     const ok = await confirmDialog({
       title: '기록을 모두 삭제할까요?',
       message: '진행 중인 게임을 포함해 모든 게임이 지워지고, 되돌릴 수 없어요.',

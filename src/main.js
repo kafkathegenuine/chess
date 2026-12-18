@@ -34,6 +34,7 @@ const routes = [
   { pattern: '#/online', screen: online },
   { pattern: '#/online/:roomId', screen: online },
   { pattern: '#/profile', screen: profile }, // 대전 기록·설정·계정. 옛 #/settings·#/history는 router.js가 여기로 보낸다
+  { pattern: '#/profile/:page', screen: profile }, // 프로필 설정·배경 테마·보드 테마·라이선스
 ];
 
 const notFound = {

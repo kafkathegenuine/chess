@@ -2,18 +2,19 @@ import { getProfile, setProfile, photoToAvatar, NICKNAME_MAX, cleanNickname, DEF
 import { getSelfId, publicName, onPeopleChange } from '../net/lobby.js';
 import { AVATAR_PRESETS, avatarPortrait } from './portrait.js';
 import { icon, googleIcon } from './icons.js';
-import { cloudEnabled, signInWithGoogle } from '../net/cloud.js';
+import { cloudEnabled, signInWithGoogle, signOut } from '../net/cloud.js';
 import { getSyncState } from '../net/cloud-sync.js';
 import { showToast } from './toast.js';
+import { syncLabel } from './sync-label.js';
 
 const sameAvatar = (a, b) =>
   a?.type === b?.type && (a.type !== 'piece' || a.role === b.role) && (a.type !== 'photo' || a.dataUrl === b.dataUrl);
 
 /**
- * 프로필 머리: 큰 프로필 그림, 큰 닉네임, 그림 고르기, (손님이면) 구글 Login 버튼을 가운데 세로로 둔다.
- * 프로필 이미지(기본 그림 또는 사진)와 닉네임을 페이지 안에서 바로 고친다.
+ * 프로필 설정 화면(#/profile/edit)의 내용: 큰 그림과 '사진 변경', 그림 고르기 칸, 닉네임 한 줄,
+ * 그 아래 계정(손님이면 구글로 로그인 버튼, 로그인했으면 구글 계정·동기화 카드와 로그아웃).
  * 그림을 누르면 바로 저장하고, 닉네임은 Enter나 입력칸을 벗어날 때 저장한다.
- * 닉네임을 비우면 손님 이름(Guest-xxxx)으로 돌아간다.
+ * 닉네임을 비우면 손님 이름(Guest-xxxx)으로 돌아간다. 동기화가 꺼진 빌드에서는 계정 부분이 없다.
  * @param {HTMLElement} host
  * @returns {() => void} 해제
  */
@@ -21,10 +22,10 @@ export function mountProfileEditor(host) {
   const root = document.createElement('div');
   root.className = 'profile-editor';
   root.innerHTML = `
-    <div class="profile-preview" data-preview></div>
-    <input type="text" class="profile-nick" maxlength="${NICKNAME_MAX}" autocomplete="off" spellcheck="false" aria-label="닉네임" data-nickname />
-    <div class="avatar-choices" role="radiogroup" aria-label="프로필 이미지" data-choices></div>
-    <button type="button" class="login-btn" data-login hidden>${googleIcon(18)}<span>Login</span></button>
+    <div class="pf-edit-hero"><div class="profile-preview" data-preview></div><button type="button" class="pf-link" data-photo>사진 변경</button></div>
+    <div class="pf-card avatar-choices" role="radiogroup" aria-label="프로필 이미지" data-choices></div>
+    <label class="pf-card pf-field"><span>닉네임</span><input type="text" class="profile-nick" maxlength="${NICKNAME_MAX}" autocomplete="off" spellcheck="false" data-nickname /></label>
+    <div data-account></div>
     <input type="file" accept="image/*" hidden data-file />`;
   host.append(root);
   const $ = (sel) => root.querySelector(sel);
@@ -74,6 +75,7 @@ export function mountProfileEditor(host) {
     wrap.append(up);
   }
 
+  $('[data-photo]').addEventListener('click', () => $('[data-file]').click());
   $('[data-file]').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     e.target.value = '';
@@ -102,23 +104,50 @@ export function mountProfileEditor(host) {
   });
   nick.addEventListener('blur', commitNick);
 
-  // ----- 구글 Login: 손님이고 동기화를 쓰는 빌드에서만 -----
-  const login = $('[data-login]');
-  const renderLogin = () => {
-    login.hidden = !cloudEnabled || Boolean(getSyncState().user);
-  };
-  login.addEventListener('click', async () => {
-    login.disabled = true;
-    try {
-      await signInWithGoogle(); // 구글 화면으로 넘어간다
-    } catch (err) {
-      console.error(err);
-      showToast('로그인 화면을 열지 못했어요. 잠시 뒤에 다시 해 주세요.');
-      login.disabled = false;
+  // ----- 계정: 손님이면 구글로 로그인, 로그인했으면 계정·동기화와 로그아웃 -----
+  function renderAccount() {
+    const box = $('[data-account]');
+    box.replaceChildren();
+    if (!cloudEnabled) return;
+    const { user, status, lastSyncAt } = getSyncState();
+    if (!user) {
+      const login = document.createElement('button');
+      login.type = 'button';
+      login.className = 'pf-google';
+      login.innerHTML = `${googleIcon(20)}<span>구글로 로그인</span>`;
+      login.addEventListener('click', async () => {
+        login.disabled = true;
+        try {
+          await signInWithGoogle(); // 구글 화면으로 넘어간다
+        } catch (err) {
+          console.error(err);
+          showToast('로그인 화면을 열지 못했어요. 잠시 뒤에 다시 해 주세요.');
+          login.disabled = false;
+        }
+      });
+      box.append(login);
+      return;
     }
-  });
-  window.addEventListener('sync-changed', renderLogin);
-  renderLogin();
+    const card = document.createElement('div');
+    card.className = 'pf-card';
+    card.innerHTML = `
+      <div class="pf-row pf-static"><span class="pf-ic">${googleIcon(20)}</span><span class="pf-label">구글 계정<small></small></span></div>
+      <div class="pf-row pf-static"><span class="pf-ic">${icon('sync')}</span><span class="pf-label">동기화</span><span class="pf-val"></span></div>`;
+    card.querySelector('small').textContent = user.email ?? '';
+    card.querySelector('.pf-val').textContent = syncLabel({ status, lastSyncAt });
+    const outCard = document.createElement('div');
+    outCard.className = 'pf-card';
+    outCard.innerHTML = `<button type="button" class="pf-row danger"><span class="pf-ic">${icon('logout')}</span><span class="pf-label">로그아웃</span></button>`;
+    const out = outCard.querySelector('button');
+    out.addEventListener('click', async () => {
+      out.disabled = true;
+      await signOut().catch(() => {});
+      showToast('로그아웃했어요.');
+    });
+    box.append(card, outCard);
+  }
+  window.addEventListener('sync-changed', renderAccount);
+  renderAccount();
 
   const render = () => {
     renderNick();
@@ -131,7 +160,7 @@ export function mountProfileEditor(host) {
   return () => {
     offPeople();
     window.removeEventListener('profile-changed', render);
-    window.removeEventListener('sync-changed', renderLogin);
+    window.removeEventListener('sync-changed', renderAccount);
     root.remove();
   };
 }

@@ -10,7 +10,7 @@ export function tabForHash(hash) {
   const h = !hash || hash === '#' ? '#/' : hash;
   const path = resolveRedirect(h) ?? h;
   if (path === '#/') return 'home';
-  if (path === '#/profile') return 'profile';
+  if (path === '#/profile' || path.startsWith('#/profile/')) return 'profile';
   return null;
 }
 

@@ -9,6 +9,7 @@ describe('tabForHash', () => {
   });
   it('프로필(옛 설정·기록 주소 포함)은 프로필 탭', () => {
     expect(tabForHash('#/profile')).toBe('profile');
+    expect(tabForHash('#/profile/edit')).toBe('profile');
     expect(tabForHash('#/settings')).toBe('profile');
     expect(tabForHash('#/history')).toBe('profile');
   });

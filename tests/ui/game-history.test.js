@@ -23,5 +23,5 @@ describe('historyMeta', () => {
   it('진행 중이면 끝난 방식 없이 날짜 · 수', () => {
     expect(historyMeta({ status: 'ongoing', createdAt: '2026-12-09T05:05:00Z', evals: [0] })).toMatch(/^2026\.12\.\d\d \d\d:\d\d · 0수$/);
   });
-  it('처음 보이는 개수는 8', () => expect(HISTORY_PREVIEW).toBe(8));
+  it('처음 보이는 개수는 7', () => expect(HISTORY_PREVIEW).toBe(7));
 });

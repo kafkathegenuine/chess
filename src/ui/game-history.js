@@ -4,7 +4,7 @@ import { gamePortrait } from './portrait.js';
 import { matchLabel, shortOutcome, formatDateTime, TERMINATION_LABEL, moveCountLabel } from './labels.js';
 
 /** 처음 보이는 기록 수. 넘으면 '모두 보기'로 펼친다 */
-export const HISTORY_PREVIEW = 8;
+export const HISTORY_PREVIEW = 7;
 
 /** 기록 한 줄 아래 작은 글씨: "2026.12.09 14:05 · 체크메이트 · 31수" (끝난 방식이 없으면 그 칸은 뺀다) */
 export function historyMeta(g) {
