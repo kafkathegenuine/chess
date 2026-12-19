@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>시안 · 봇전 승리 스타 받기 효과</title>
+<style>
+  /* 시안 페이지 틀: 진짜 앱 CSS + 진짜 결과 창(openResultCard) 위에 효과 세 가지를 나란히 */
+  .mock-bar { position: fixed; top: 14px; left: 50%; translate: -50% 0; z-index: 50; display: flex; gap: 6px; padding: 5px; border-radius: 999px; }
+  .mock-bar button { height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 13px; font-weight: 600; color: #111; cursor: pointer; white-space: nowrap; }
+  .mock-bar button[aria-pressed='true'] { background: #111; color: #fff; }
+  .bg-dark .mock-bar button { color: rgba(255, 255, 255, 0.75); }
+  .bg-dark .mock-bar button[aria-pressed='true'] { background: #f3f3f1; color: #111; }
+  .mock-bar .sep { width: 1px; margin: 6px 2px; background: var(--line); }
+
+  .mock { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 40px; padding: 84px 24px 60px; }
+  .mock-col { width: min(420px, 100%); }
+  .mock-tag { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--soft); }
+  .mock-note { margin: 0 0 14px; min-height: 58px; font-size: 13px; line-height: 1.5; color: var(--caption); }
+  .bg-dark .mock-tag { color: rgba(255, 255, 255, 0.55); }
+  .bg-dark .mock-note { color: rgba(255, 255, 255, 0.75); }
+  .replay { display: block; margin: 14px auto 0; height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--text); color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .bg-dark .replay { background: #f4f4f1; color: #111; }
+
+  /* 보드 + 결과 창이 뜨는 상자(대국 화면의 [data-board-wrap]처럼) */
+  .rw { position: relative; width: 100%; aspect-ratio: 1; border-radius: 14px; }
+  .rw .board { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 14px; overflow: hidden; }
+  .rw .cg-wrap { width: 100%; height: 100%; }
+  .mock .rw .result-card { width: min(340px, calc(100% - 28px)); }
+
+  /* 화면 오른쪽 위 지갑(시안 B가 날아가는 곳) */
+  .wallet { position: absolute; right: 10px; top: 10px; z-index: 30; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 12px 0 9px; border-radius: 999px; font-size: 14px; }
+  .wallet .star-count b { min-width: 1.4em; text-align: left; }
+  .wallet.bump { animation: wallet-bump 0.32s cubic-bezier(0.3, 1.8, 0.5, 1); }
+  @keyframes wallet-bump { 40% { scale: 1.16; } }
+
+  /* ---- 공통: 별 ---- */
+  .fx-star { display: grid; place-items: center; color: #e9b52c; }
+  .fx-star svg { display: block; filter: drop-shadow(0 2px 4px rgba(200, 140, 0, 0.35)); }
+  .fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 40; overflow: visible; }
+  .fx-dot { position: absolute; left: 0; top: 0; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #f2c14e; }
+  .fx-mini { position: absolute; left: 0; top: 0; width: 12px; height: 12px; margin: -6px 0 0 -6px; color: #f2c14e; }
+  .fx-mini svg { width: 100%; height: 100%; display: block; }
+
+  /* ---- 시안 A: 다섯 칸 채우기 ---- */
+  .slots { display: flex; justify-content: center; gap: 6px; margin: 12px 0 2px; }
+  .slot { position: relative; width: 36px; height: 36px; display: grid; place-items: center; color: var(--rc-ink3); }
+  .slot svg { width: 30px; height: 30px; }
+  .slot .fill { position: absolute; inset: 0; display: grid; place-items: center; color: #e9b52c; opacity: 0; }
+  .slot .fill svg { filter: drop-shadow(0 2px 5px rgba(210, 150, 0, 0.4)); }
+  .slot > svg { opacity: 0.4; }
+  .slot.used::after { content: ''; position: absolute; left: 7px; right: 7px; top: 50%; height: 1.6px; border-radius: 1px; background: var(--rc-ink3); rotate: -35deg; opacity: 0.5; }
+  .slots-cap { text-align: center; font-size: 12.5px; color: var(--rc-ink3); min-height: 18px; }
+  .slots-cap b { color: var(--rc-ink); font-weight: 800; }
+
+  /* ---- 시안 B: 알약 + 날아가기 ---- */
+  .fly-pill { display: flex; align-items: center; justify-content: center; gap: 4px; margin: 10px auto 0; padding: 4px 12px 4px 9px; width: max-content; border-radius: 999px; background: var(--rc-fill); box-shadow: var(--rc-fill-line); color: #e3a91a; font-size: 14px; }
+  .fly-pill b { color: var(--rc-ink); font-weight: 800; }
+
+  /* ---- 시안 C: 큰 별 빛 터짐 ---- */
+  .burst { position: relative; display: grid; place-items: center; height: 68px; margin: 4px 0 0; }
+  .burst .rays { position: absolute; width: 124px; height: 124px; border-radius: 50%; opacity: 0;
+    background: repeating-conic-gradient(from 0deg, rgba(242, 193, 78, 0.55) 0 7deg, transparent 7deg 22.5deg);
+    -webkit-mask: radial-gradient(circle, #000 18%, transparent 68%); mask: radial-gradient(circle, #000 18%, transparent 68%); }
+  .burst .glow { position: absolute; width: 74px; height: 74px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 214, 102, 0.55), transparent 68%); opacity: 0; }
+  .burst .big { position: relative; color: #e9b52c; opacity: 0; }
+  .burst .big svg { width: 50px; height: 50px; display: block; filter: drop-shadow(0 4px 10px rgba(210, 150, 0, 0.45)); }
+  .burst .big::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.85) 50%, transparent 65%) -80px 0 / 200% 100% no-repeat;
+    -webkit-mask: var(--star-mask) center / 50px 50px no-repeat; mask: var(--star-mask) center / 50px 50px no-repeat; }
+  .burst .big.shine::after { animation: shine 0.7s 0.1s ease-out both; }
+  @keyframes shine { from { background-position: -80px 0; } to { background-position: 80px 0; } }
+  .burst-num { margin: 0; text-align: center; font-size: 20px; font-weight: 800; color: var(--rc-ink); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .burst-num small { margin-left: 3px; font-size: 13px; font-weight: 600; color: var(--rc-ink3); }
+
+  @media (max-width: 899px) {
+    .mock { gap: 36px; padding: 74px 12px 40px; }
+    .mock-bar { width: max-content; max-width: calc(100% - 16px); overflow-x: auto; }
+    .mock-bar button { padding: 0 10px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+<div id="bg" class="app-bg" aria-hidden="true"></div>
+<div class="mock-bar glass" data-bar>
+  <button type="button" data-bg="golden" aria-pressed="false">어두운 배경</button>
+  <button type="button" data-bg="white" aria-pressed="true">밝은 배경</button>
+  <span class="sep"></span>
+  <button type="button" data-hints="0" aria-pressed="true">힌트 0번</button>
+  <button type="button" data-hints="2" aria-pressed="false">힌트 2번</button>
+  <button type="button" data-hints="5" aria-pressed="false">힌트 5번</button>
+</div>
+<div id="app">
+  <div class="mock" data-mock></div>
+</div>
+<script type="module">
+  import 'chessground/assets/chessground.base.css';
+  import 'chessground/assets/chessground.brown.css';
+  import '../src/styles/pieces.css';
+  import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+  import '../src/styles/app.css';
+  import { Chessground } from 'chessground';
+  import { applyBoardTheme } from '../src/ui/board-themes.js';
+  import { refractGlass, refractGlassAll } from '../src/ui/glass-refraction.js';
+  import { homeBackground } from '../src/ui/home-backgrounds.js';
+  import { openResultCard } from '../src/ui/result-card.js';
+  import { botPortrait } from '../src/ui/portrait.js';
+  import { icon } from '../src/ui/icons.js';
+
+  // 백이 이긴 국면(퀸 메이트)
+  const FEN = 'r1bqkb1r/pppp1Qpp/2n2n2/4p3/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 0 4';
+  const STAR_PATH = 'M12 3.8l2.5 5.1 5.6.8-4 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4-4 5.6-.8z';
+  const starSvg = (size, fill = true) =>
+    `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="${fill ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="${STAR_PATH}"/></svg>`;
+  document.documentElement.style.setProperty('--star-mask', `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='${STAR_PATH}'/></svg>`)}")`);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = (ms) => new Promise((r) => setTimeout(r, reduced ? 0 : ms));
+
+  let hints = 0;
+  const reward = () => Math.max(1, 5 - hints);
+  const WALLET_START = 12;
+
+  // ---- 공통 조각 ----
+  /** 점·작은 별이 한 점에서 사방으로 튀는 불꽃 */
+  function sparkle(layer, x, y, { count = 10, dist = 46, mini = 0.4 } = {}) {
+    if (reduced) return;
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement('i');
+      const isMini = Math.random() < mini;
+      el.className = isMini ? 'fx-mini' : 'fx-dot';
+      if (isMini) el.innerHTML = starSvg(12);
+      layer.append(el);
+      const a = (i / count) * Math.PI * 2 + Math.random() * 0.5;
+      const d = dist * (0.6 + Math.random() * 0.6);
+      el.animate(
+        [
+          { transform: `translate(${x}px, ${y}px) scale(0.4)`, opacity: 1 },
+          { transform: `translate(${x + Math.cos(a) * d}px, ${y + Math.sin(a) * d}px) scale(1) rotate(${Math.random() * 120}deg)`, opacity: 1, offset: 0.55 },
+          { transform: `translate(${x + Math.cos(a) * d * 1.25}px, ${y + Math.sin(a) * d * 1.25 + 10}px) scale(0.2)`, opacity: 0 },
+        ],
+        { duration: 650 + Math.random() * 250, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' },
+      ).finished.then(() => el.remove());
+    }
+  }
+  const centerIn = (el, box) => {
+    const a = el.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    return { x: a.left + a.width / 2 - b.left, y: a.top + a.height / 2 - b.top };
+  };
+
+  // ---- 시안 한 칸: 보드 + 진짜 결과 창 + 효과 ----
+  function column(tag, note, play, { wallet = false } = {}) {
+    const c = document.createElement('div');
+    c.className = 'mock-col';
+    c.innerHTML = `<p class="mock-tag">${tag}</p><p class="mock-note">${note}</p><div class="rw" data-rw><div class="board" data-board></div><div class="fx-layer" data-fx></div></div><button type="button" class="replay">다시 보기</button>`;
+    document.querySelector('[data-mock]').append(c);
+    const rw = c.querySelector('[data-rw]');
+    Chessground(c.querySelector('[data-board]'), { fen: FEN, viewOnly: true, coordinates: true, lastMove: ['h5', 'f7'], check: 'e8', animation: { enabled: false } });
+    let walletEl = null;
+    let walletGlass = null;
+    if (wallet) {
+      walletEl = document.createElement('div');
+      walletEl.className = 'wallet glass';
+      rw.append(walletEl);
+      walletGlass = refractGlass(walletEl);
+    }
+    let card = null;
+    let run = 0;
+    async function start() {
+      const my = ++run;
+      card?.close();
+      c.querySelectorAll('[data-fx] *').forEach((e) => e.remove());
+      if (walletEl) walletEl.innerHTML = `<span class="star-count">${icon('starFill', 16)}<b>${WALLET_START}</b></span>`;
+      card = openResultCard(rw, {
+        title: '승리했습니다',
+        subtitle: '체크메이트 · 4수',
+        outcome: 'win',
+        speaker: { portrait: botPortrait(1200), text: '훌륭한 한 수였어요. 여신님도 기뻐하실 겁니다.' },
+        onReview() {},
+        secondary: [{ label: '다른 봇', onSelect() {} }, { label: '재대국', onSelect() {} }],
+      });
+      const el = rw.querySelector('.result-card');
+      // 결과 창은 바깥 누름에 닫히므로, 시안에서는 '다시 보기'가 닫혔다 다시 연다
+      await play({ el, rw, fx: c.querySelector('[data-fx]'), walletEl, alive: () => my === run });
+    }
+    c.querySelector('.replay').addEventListener('click', (e) => {
+      e.stopPropagation();
+      start();
+    });
+    return start;
+  }
+
+  // 시안 A: 다섯 칸 채우기 ------------------------------------------------
+  const playA = column(
+    'A · 다섯 칸 채우기',
+    '한 판에 걸린 별 다섯 칸이 하나씩 차오른다. 힌트로 쓴 칸은 빈 별에 빗금. 마지막 칸이 차면 불꽃. (앱에 넣음)',
+    async ({ el, rw, fx, alive }) => {
+      const head = el.querySelector('.result-sub');
+      const box = document.createElement('div');
+      box.innerHTML = `<div class="slots">${Array.from({ length: 5 }, (_, i) => `<span class="slot${i >= reward() && !(hints >= 5 && i === 0) ? ' used' : ''}">${starSvg(30, false)}<span class="fill">${starSvg(30)}</span></span>`).join('')}</div><p class="slots-cap"></p>`;
+      head.after(box);
+      const cap = box.querySelector('.slots-cap');
+      const slots = [...box.querySelectorAll('.slot')];
+      const earn = reward();
+      await wait(420);
+      for (let i = 0; i < earn; i++) {
+        if (!alive()) return;
+        const fill = slots[i].querySelector('.fill');
+        slots[i].classList.remove('used');
+        fill.animate(
+          [{ opacity: 0, scale: 0.2, rotate: '-30deg' }, { opacity: 1, scale: 1.3, rotate: '8deg', offset: 0.6 }, { opacity: 1, scale: 1, rotate: '0deg' }],
+          { duration: reduced ? 0 : 420, easing: 'cubic-bezier(0.3, 1.4, 0.5, 1)', fill: 'forwards' },
+        );
+        const p = centerIn(slots[i], rw);
+        sparkle(fx, p.x, p.y, { count: i === earn - 1 ? 14 : 6, dist: i === earn - 1 ? 52 : 30 });
+        cap.innerHTML = `스타 <b>+${i + 1}</b>`;
+        await wait(230);
+      }
+    },
+  );
+
+  // 시안 B: 날아가 지갑에 쌓이기 ------------------------------------------
+  const playB = column(
+    'B · 지갑으로 날아가기',
+    '결과 창에 +N이 뜨고, 별이 하나씩 포물선을 그리며 오른쪽 위 보유 스타로 날아가 숫자가 올라간다.',
+    async ({ el, rw, fx, walletEl, alive }) => {
+      const pill = document.createElement('span');
+      pill.className = 'fly-pill';
+      pill.innerHTML = `${icon('starFill', 18)}<b>+${reward()}</b>`;
+      el.querySelector('.result-sub').after(pill);
+      pill.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1.08, offset: 0.7 }, { opacity: 1, scale: 1 }], { duration: reduced ? 0 : 380, delay: reduced ? 0 : 200, fill: 'backwards', easing: 'cubic-bezier(0.3, 1.4, 0.5, 1)' });
+      await wait(700);
+      const num = walletEl.querySelector('b');
+      const from = centerIn(pill.querySelector('svg'), rw);
+      const to = centerIn(walletEl.querySelector('svg'), rw);
+      let n = WALLET_START;
+      const flights = [];
+      for (let i = 0; i < reward(); i++) {
+        if (!alive()) return;
+        const s = document.createElement('i');
+        s.className = 'fx-star';
+        s.style.cssText = 'position:absolute;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px';
+        s.innerHTML = starSvg(22);
+        fx.append(s);
+        const midX = (from.x + to.x) / 2 - 40 + Math.random() * 30;
+        const midY = Math.min(from.y, to.y) - 60 - Math.random() * 30;
+        const anim = s.animate(
+          [
+            { transform: `translate(${from.x}px, ${from.y}px) scale(0.6)`, opacity: 0 },
+            { transform: `translate(${from.x}px, ${from.y - 14}px) scale(1.15)`, opacity: 1, offset: 0.15 },
+            { transform: `translate(${midX}px, ${midY}px) scale(1)`, opacity: 1, offset: 0.55 },
+            { transform: `translate(${to.x}px, ${to.y}px) scale(0.6)`, opacity: 1 },
+          ],
+          { duration: reduced ? 0 : 720, easing: 'cubic-bezier(0.45, 0, 0.35, 1)' },
+        );
+        flights.push(
+          anim.finished.then(() => {
+            s.remove();
+            if (!alive()) return;
+            num.textContent = ++n;
+            walletEl.classList.remove('bump');
+            void walletEl.offsetWidth;
+            walletEl.classList.add('bump');
+            sparkle(fx, to.x, to.y, { count: 5, dist: 18, mini: 0 });
+          }),
+        );
+        await wait(150);
+      }
+      await Promise.all(flights);
+    },
+    { wallet: true },
+  );
+
+  // 시안 C: 큰 별 빛 터짐 --------------------------------------------------
+  const playC = column(
+    'C · 큰 별 빛 터짐',
+    '결과 창 가운데 큰 별이 빛줄기와 함께 튀어나오고 반짝 훑는다. 숫자는 0부터 받은 만큼 세어 올라간다.',
+    async ({ el, rw, fx, alive }) => {
+      const box = document.createElement('div');
+      box.innerHTML = `<div class="burst"><span class="rays"></span><span class="glow"></span><span class="big">${starSvg(50)}</span></div><p class="burst-num"><span>+0</span><small>스타</small></p>`;
+      el.querySelector('.result-sub').after(box);
+      const rays = box.querySelector('.rays');
+      const glow = box.querySelector('.glow');
+      const big = box.querySelector('.big');
+      const num = box.querySelector('.burst-num span');
+      await wait(350);
+      if (!alive()) return;
+      const d = (ms) => (reduced ? 0 : ms);
+      big.animate([{ opacity: 0, scale: 0.1, rotate: '-40deg' }, { opacity: 1, scale: 1.35, rotate: '10deg', offset: 0.6 }, { opacity: 1, scale: 1, rotate: '0deg' }], { duration: d(560), easing: 'cubic-bezier(0.3, 1.3, 0.5, 1)', fill: 'forwards' });
+      glow.animate([{ opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1.2 }, { opacity: 0.55, scale: 1 }], { duration: d(700), fill: 'forwards' });
+      if (!reduced) rays.animate([{ opacity: 0, rotate: '0deg', scale: 0.5 }, { opacity: 1, rotate: '40deg', scale: 1, offset: 0.25 }, { opacity: 0, rotate: '160deg', scale: 1.15 }], { duration: 2200, easing: 'ease-out' });
+      setTimeout(() => {
+        if (!alive()) return;
+        big.classList.add('shine');
+        const p = centerIn(big, rw);
+        sparkle(fx, p.x, p.y, { count: 16, dist: 70, mini: 0.5 });
+      }, d(330));
+      const total = reward();
+      const t0 = performance.now();
+      const dur = d(220 + total * 110);
+      await new Promise((resolve) => {
+        const step = (t) => {
+          if (!alive()) return resolve();
+          const k = dur ? Math.min(1, (t - t0) / dur) : 1;
+          num.textContent = `+${Math.round(total * (1 - (1 - k) ** 2))}`;
+          if (k < 1) requestAnimationFrame(step);
+          else resolve();
+        };
+        setTimeout(() => requestAnimationFrame(step), d(300));
+      });
+    },
+  );
+
+  const all = [playA, playB, playC];
+  refractGlassAll(document.querySelectorAll('.mock-bar'));
+  applyBoardTheme('wood4');
+
+  function applyBg(id) {
+    const bg = homeBackground(id);
+    document.getElementById('bg').dataset.bg = bg.id;
+    document.body.classList.toggle('bg-dark', bg.tone === 'dark');
+    document.body.style.backgroundColor = bg.base;
+    document.querySelectorAll('[data-bg]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.bg === id)));
+  }
+  document.querySelectorAll('[data-bg]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); applyBg(b.dataset.bg); }));
+  document.querySelectorAll('[data-hints]').forEach((b) =>
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      hints = Number(b.dataset.hints);
+      document.querySelectorAll('[data-hints]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      all.forEach((p) => p());
+    }),
+  );
+  applyBg('white');
+  all.forEach((p) => p());
+</script>
+</body>
+</html>

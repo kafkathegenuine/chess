@@ -3,6 +3,8 @@ import { gradeIcon } from './grade-icons.js';
 import { GRADE_LABEL } from '../analysis/classify.js';
 import { refractGlass } from './glass-refraction.js';
 
+import { STAR_POT } from '../stars.js';
+
 const DOWN_EVENTS = ['pointerdown', 'mousedown', 'touchstart'];
 const HEAD_ICON = { win: 'trophy', loss: 'flag', draw: 'handshake' };
 
@@ -31,7 +33,7 @@ export function openResultCard(host, { title, subtitle, outcome = null, speaker 
     <button type="button" class="result-x" data-close aria-label="닫기" title="닫기">${icon('close', 18)}</button>
     <div class="result-head">${outcome ? `<span class="result-icon result-${outcome}">${icon(HEAD_ICON[outcome], 26)}</span>` : ''}<strong class="result-title"></strong></div>
     <span class="result-sub"></span>
-    ${reward > 0 ? `<span class="result-reward" role="status">${icon('starFill', 18)}<b>+${reward}</b><span class="sr-only">스타를 받았어요</span></span>` : ''}
+    ${reward > 0 ? rewardMarkup(reward) : ''}
     <div class="result-speaker" data-speaker hidden></div>
     <div class="result-chips" data-chips hidden></div>
     <button type="button" class="result-go" data-review>${icon('review', 20)}<span>게임 리뷰</span></button>
@@ -53,6 +55,7 @@ export function openResultCard(host, { title, subtitle, outcome = null, speaker 
   more.hidden = !secondary.length;
   host.append(el);
   const glass = refractGlass(el);
+  const stopReward = reward > 0 ? playReward(el, reward) : () => {};
 
   // 말하는 쪽: 초상화는 한 번만 넣고 글만 바꾼다(이미지가 깜빡이지 않게)
   const speakerBox = el.querySelector('[data-speaker]');
@@ -114,6 +117,7 @@ export function openResultCard(host, { title, subtitle, outcome = null, speaker 
   function close(unhookNow = true) {
     if (!closed) {
       closed = true;
+      stopReward();
       glass.destroy();
       el.remove();
       document.removeEventListener('keydown', onKey);
@@ -145,4 +149,75 @@ export function openResultCard(host, { title, subtitle, outcome = null, speaker 
       if (!closed) setProgress(done, total);
     },
   };
+}
+
+// ----- 봇전 승리 스타: 한 판에 걸린 다섯 칸이 받은 만큼 하나씩 차오른다(힌트로 쓴 칸은 빈 별에 빗금) -----
+const REWARD_DELAY = 420; // 창이 뜨는 움직임이 끝날 무렵 시작
+const REWARD_STEP = 230; // 칸 사이 간격
+
+function rewardMarkup(reward) {
+  const slots = Array.from(
+    { length: STAR_POT },
+    (_, i) => `<span class="rs-slot${i >= reward ? ' used' : ''}">${icon('star', 30)}<span class="rs-fill">${icon('starFill', 30)}</span></span>`,
+  ).join('');
+  return `<div class="result-reward" role="status"><div class="rs-slots" aria-hidden="true">${slots}</div><p class="rs-cap">스타 <b>+${reward}</b></p><span class="sr-only">스타 ${reward}개를 받았어요</span><div class="rs-fx" aria-hidden="true"></div></div>`;
+}
+
+/** 칸 채우기 움직임. 동작 줄이기를 켰으면 다 찬 모습만. @returns {() => void} 멈추기 */
+function playReward(card, reward) {
+  const box = card.querySelector('.result-reward');
+  const slots = [...box.querySelectorAll('.rs-slot')];
+  const num = box.querySelector('.rs-cap b');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    slots.slice(0, reward).forEach((s) => s.classList.add('on'));
+    return () => {};
+  }
+  box.classList.add('playing');
+  num.textContent = '+0';
+  const timers = [];
+  for (let i = 0; i < reward; i++) {
+    timers.push(
+      setTimeout(() => {
+        const slot = slots[i];
+        slot.classList.add('on');
+        slot.querySelector('.rs-fill').animate(
+          [
+            { opacity: 0, scale: 0.2, rotate: '-30deg' },
+            { opacity: 1, scale: 1.3, rotate: '8deg', offset: 0.6 },
+            { opacity: 1, scale: 1, rotate: '0deg' },
+          ],
+          { duration: 420, easing: 'cubic-bezier(0.3, 1.4, 0.5, 1)' },
+        );
+        num.textContent = `+${i + 1}`;
+        const last = i === reward - 1;
+        sparkle(box.querySelector('.rs-fx'), slot, box, last ? 14 : 6, last ? 52 : 30);
+      }, REWARD_DELAY + i * REWARD_STEP),
+    );
+  }
+  return () => timers.forEach(clearTimeout);
+}
+
+/** 칸 가운데서 점·작은 별이 사방으로 튄다 */
+function sparkle(layer, slot, box, count, dist) {
+  const a = slot.getBoundingClientRect();
+  const b = box.getBoundingClientRect();
+  const x = a.left + a.width / 2 - b.left;
+  const y = a.top + a.height / 2 - b.top;
+  for (let i = 0; i < count; i++) {
+    const mini = Math.random() < 0.4;
+    const el = document.createElement('i');
+    el.className = mini ? 'rs-mini' : 'rs-dot';
+    if (mini) el.innerHTML = icon('starFill', 12);
+    layer.append(el);
+    const ang = (i / count) * Math.PI * 2 + Math.random() * 0.5;
+    const d = dist * (0.6 + Math.random() * 0.6);
+    el.animate(
+      [
+        { transform: `translate(${x}px, ${y}px) scale(0.4)`, opacity: 1 },
+        { transform: `translate(${x + Math.cos(ang) * d}px, ${y + Math.sin(ang) * d}px) scale(1) rotate(${Math.random() * 120}deg)`, opacity: 1, offset: 0.55 },
+        { transform: `translate(${x + Math.cos(ang) * d * 1.25}px, ${y + Math.sin(ang) * d * 1.25 + 10}px) scale(0.2)`, opacity: 0 },
+      ],
+      { duration: 650 + Math.random() * 250, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' },
+    ).finished.then(() => el.remove(), () => el.remove());
+  }
 }
