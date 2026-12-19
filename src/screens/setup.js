@@ -8,6 +8,7 @@ import { COLOR_TILES } from '../ui/color-tiles.js';
 import { botFor } from '../bot/bots.js';
 import { botPortrait } from '../ui/portrait.js';
 import { icon } from '../ui/icons.js';
+import { getStars, STAR_POT } from '../stars.js';
 
 // 봇 목록은 두 명씩 수준별로 묶는다(제목이 들어갈 자리: 몇 번째 봇 앞인지)
 const BOT_GROUPS = [{ at: 0, title: '입문' }, { at: 2, title: '중급' }, { at: 4, title: '고급' }];
@@ -15,6 +16,11 @@ const LEVEL_NAMES = { 400: '입문', 800: '초급', 1200: '중급', 1600: '중�
 const TITLE = { bot: '봇과 플레이', coach: '코치와 플레이' };
 // 홈 회전판과 같은 기물·바라보는 방향
 const STAGE = { bot: { pieces: ['knight'], face: Math.PI + 0.45 }, coach: { pieces: ['bishop'], face: 0.4 } };
+
+/** 봇전 스타 안내: 보유 스타와 버는 법 한 줄 */
+function starNote() {
+  return `<p class="setup-stars"><span class="star-count" aria-label="보유 스타 ${getStars()}개">${icon('starFill', 16)}<b>${getStars()}</b></span><span>힌트 없이 이기면 스타 ${STAR_POT}개, 힌트를 쓸 때마다 1개씩 줄어요. 스타로 테마를 살 수 있어요.</span></p>`;
+}
 
 export function mount(container, { mode }) {
   // 로컬은 홈에서 바로 시작한다. 봇·코치는 색과 상대 레이팅을 고른다(설정은 함께 기억)
@@ -28,6 +34,7 @@ export function mount(container, { mode }) {
     <div class="setup-stage" data-stage aria-hidden="true"></div>
     <div class="setup-inner">
       <h1>${TITLE[mode]}</h1>
+      ${mode === 'bot' ? starNote() : ''}
       <section>
         <div class="option-row colors queens" role="radiogroup" aria-label="내 색" data-colors></div>
       </section>

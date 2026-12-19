@@ -97,6 +97,14 @@ export function createIconBar(host, getItems, { glass = true } = {}) {
       return false;
     };
     if (set('icon', item.icon)) b.innerHTML = icon(item.icon);
+    // badge: 아이콘 모서리의 작은 숫자(봇전 힌트에 남은 스타 등)
+    let badge = b.querySelector('.ib-badge');
+    if (item.badge != null && !badge) b.append((badge = Object.assign(document.createElement('span'), { className: 'ib-badge' })));
+    if (item.badge == null) badge?.remove();
+    else {
+      badge.textContent = item.badge;
+      badge.setAttribute('aria-hidden', 'true');
+    }
     b.className = `icon-btn${item.danger ? ' danger' : ''}${item.waiting ? ' waiting' : ''}`; // waiting: 눌렀고 답을 기다리는 중(아이콘이 깜빡인다)
     if (item.waiting) b.setAttribute('aria-busy', 'true');
     else b.removeAttribute('aria-busy');

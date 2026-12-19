@@ -59,6 +59,7 @@ export function recordFromSession(session, prev) {
     coach: prev?.coach ?? { retries: 0 },
     ...(prev?.chat ? { chat: prev.chat } : {}), // 온라인 대국 채팅
     ...(prev?.takebacks ? { takebacks: prev.takebacks } : {}), // 온라인 대국에서 무르기를 한 횟수(동기화용)
+    ...(prev?.hints ? { hints: prev.hints } : {}), // 봇전에서 힌트를 누른 횟수(스타 계산, stars.js)
   };
 }
 

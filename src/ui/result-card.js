@@ -17,11 +17,12 @@ const HEAD_ICON = { win: 'trophy', loss: 'flag', draw: 'handshake' };
  *   speaker?: { portrait: string, text: string } | null,
  *   highlights?: 'loading' | Array<{ grade: string, count: number }> | null,
  *   onReview(): void,
+ *   reward?: number,  봇전에서 받은 스타(0이면 안 보인다)
  *   secondary?: Array<{ label: string, onSelect(): void }>,
  * }} opts
  * @returns {{ close(): void, setSpeech(text: string): void, setHighlights(h: 'loading'|Array|null): void, setProgress(done: number, total: number): void }}
  */
-export function openResultCard(host, { title, subtitle, outcome = null, speaker = null, highlights = null, onReview, secondary = [] }) {
+export function openResultCard(host, { title, subtitle, outcome = null, speaker = null, highlights = null, reward = 0, onReview, secondary = [] }) {
   const el = document.createElement('div');
   el.className = 'result-card glass';
   el.setAttribute('role', 'dialog');
@@ -30,6 +31,7 @@ export function openResultCard(host, { title, subtitle, outcome = null, speaker 
     <button type="button" class="result-x" data-close aria-label="닫기" title="닫기">${icon('close', 18)}</button>
     <div class="result-head">${outcome ? `<span class="result-icon result-${outcome}">${icon(HEAD_ICON[outcome], 26)}</span>` : ''}<strong class="result-title"></strong></div>
     <span class="result-sub"></span>
+    ${reward > 0 ? `<span class="result-reward" role="status">${icon('starFill', 18)}<b>+${reward}</b><span class="sr-only">스타를 받았어요</span></span>` : ''}
     <div class="result-speaker" data-speaker hidden></div>
     <div class="result-chips" data-chips hidden></div>
     <button type="button" class="result-go" data-review>${icon('review', 20)}<span>게임 리뷰</span></button>

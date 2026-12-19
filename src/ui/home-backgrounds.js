@@ -15,7 +15,9 @@ import cometNightThumb from '../assets/backgrounds/comet-night-thumb.webp?url';
  * base: 배경 맨 위 대표색. 페이지 바탕색·theme-color로 써서 아이폰이 상태 표시줄 밑에 까는 흐림을 배경색에 맞춘다.
  * 사진: MAC 테마와 뒤의 네 장은 사용자가 준 그림, 파스텔·폴드·웜은 Unsplash License(무료) — 출처는 assets/backgrounds/CREDITS.md
  * MAC 테마의 id는 예전 이름(golden) 그대로 둔다: 저장된 설정이 그대로 따라온다.
+ * price: 스타로 사야 쓸 수 있는 배경(stars.js). 없으면 기본.
  */
+const BG_PRICE = 5;
 export const HOME_BACKGROUNDS = [
   { id: 'white', name: '화이트', tone: 'light', base: '#ffffff', swatch: '#fff' },
   { id: 'fog', name: '안개 블루', tone: 'light', base: '#cfe0f2', swatch: 'radial-gradient(60% 50% at 50% 35%, #fff 0, transparent 70%), linear-gradient(180deg, #cfe0f2, #e9eef4 60%, #d6dde6)' },
@@ -23,10 +25,10 @@ export const HOME_BACKGROUNDS = [
   { id: 'pastel-glass', name: '파스텔 글라스', tone: 'light', base: '#f6e6dc', swatch: `url(${pastelThumb}) center / cover` },
   { id: 'folds', name: '다크 폴드', tone: 'dark', base: '#0c0c0b', swatch: `url(${foldsThumb}) center / cover` },
   { id: 'warm', name: '웜 라이트', tone: 'dark', base: '#8a6a52', swatch: `url(${warmThumb}) center / cover` },
-  { id: 'frieren-night', name: '프리렌 별밤', tone: 'dark', base: '#38555d', swatch: `url(${frierenNightThumb}) center / cover` },
-  { id: 'forest-path', name: '숲길', tone: 'dark', base: '#46613b', swatch: `url(${forestPathThumb}) center / cover` },
-  { id: 'white-castle', name: '하얀 성', tone: 'light', base: '#e1e5e6', swatch: `url(${whiteCastleThumb}) center / cover` },
-  { id: 'comet-night', name: '혜성의 밤', tone: 'dark', base: '#1b314f', swatch: `url(${cometNightThumb}) center / cover` },
+  { id: 'frieren-night', name: '프리렌 별밤', tone: 'dark', base: '#38555d', swatch: `url(${frierenNightThumb}) center / cover`, price: BG_PRICE },
+  { id: 'forest-path', name: '숲길', tone: 'dark', base: '#46613b', swatch: `url(${forestPathThumb}) center / cover`, price: BG_PRICE },
+  { id: 'white-castle', name: '하얀 성', tone: 'light', base: '#e1e5e6', swatch: `url(${whiteCastleThumb}) center / cover`, price: BG_PRICE },
+  { id: 'comet-night', name: '혜성의 밤', tone: 'dark', base: '#1b314f', swatch: `url(${cometNightThumb}) center / cover`, price: BG_PRICE },
 ];
 
 export const DEFAULT_HOME_BG = 'white';

@@ -8,8 +8,10 @@ const boardImage = (name) => BOARD_IMAGES[`../assets/boards/${name}.webp`];
  * 보드 테마. 단색은 밝은 칸·어두운 칸 색, 질감은 판 그림(image)과 미리보기(thumb).
  * 질감 판의 light·dark는 그림에서 뽑은 대표색(승격 창 바탕 등 칸 색이 따로 필요한 곳에 쓴다).
  * last: 마지막 수 칸에 덮는 색(없으면 기본 노랑)
+ * price: 스타로 사야 쓸 수 있는 판(stars.js). 단색은 기본, 질감 판은 3개.
  */
-const texture = (id, name, light, dark) => ({ id, name, light, dark, image: boardImage(id), thumb: boardImage(`${id}-thumb`) });
+const TEXTURE_PRICE = 3;
+const texture = (id, name, light, dark) => ({ id, name, light, dark, image: boardImage(id), thumb: boardImage(`${id}-thumb`), price: TEXTURE_PRICE });
 export const BOARD_THEMES = [
   { id: 'mono', name: '연회색', light: '#f3f3f1', dark: '#c9c9c6', last: 'rgba(240, 196, 50, 0.45)' },
   { id: 'green', name: '초록', light: '#efe6d6', dark: '#8a9a6f' },

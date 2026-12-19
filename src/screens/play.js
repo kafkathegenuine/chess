@@ -16,6 +16,7 @@ import { gradeIcon } from '../ui/grade-icons.js';
 import { icon } from '../ui/icons.js';
 import { showToast } from '../ui/toast.js';
 import { openResultCard } from '../ui/result-card.js';
+import { gameReward, hintsLeft, awardGame } from '../stars.js';
 import { choosePromotion } from '../ui/promotion-dialog.js';
 import { confirmDialog, askDialog } from '../ui/dialog.js';
 import { stripPortrait, botPortrait } from '../ui/portrait.js';
@@ -94,10 +95,13 @@ function mountGame(container, initialRecord) {
   const myColor = session.myColor;
   const botColor = vsBot ? (myColor === 'white' ? 'black' : 'white') : null;
   const hintMode = isCoach || session.mode === 'bot'; // 봇전도 힌트를 쓴다
+  const paidHints = session.mode === 'bot'; // 봇전 힌트는 그 판에 걸린 스타를 하나씩 쓴다(stars.js)
+  let hintsUsed = initialRecord.hints ?? 0;
   const oppColor = hasOpponent ? (myColor === 'white' ? 'black' : 'white') : null;
   const evalPref = EVAL_PREF[session.mode] ?? 'showEvalBar';
-  // 온라인 대국에서는 형세(엔진 평가)를 보지 않는다
-  const settings = { autoFlip: isLocal && getPref('autoFlip'), showEval: !isOnline && getPref(evalPref) };
+  // 온라인 대국과 봇전에서는 형세(엔진 평가)를 보지 않는다
+  const evalAllowed = !isOnline && session.mode !== 'bot';
+  const settings = { autoFlip: isLocal && getPref('autoFlip'), showEval: evalAllowed && getPref(evalPref) };
 
   const root = document.createElement('main');
   root.className = isOnline ? 'play play-online' : 'play';
@@ -390,6 +394,11 @@ function mountGame(container, initialRecord) {
     return hintMode && session.status === 'ongoing' && session.turn === myColor && !thinking && !busy;
   }
 
+  /** 힌트 버튼을 누를 수 있나: 봇전은 이번 판에 쓸 스타가 남아 있어야 한다 */
+  function canBuyHint() {
+    return canHint() && hintShown() < 2 && (!paidHints || hintsLeft(hintsUsed) > 0);
+  }
+
   async function fetchHintBest(fen) {
     try {
       const res = await getAnalysisEngine().analyze({ fen, depth: 14 });
@@ -421,7 +430,12 @@ function mountGame(container, initialRecord) {
   }
 
   function showHint() {
-    if (!canHint()) return;
+    if (!canBuyHint()) return;
+    if (paidHints) {
+      hintsUsed += 1;
+      record = { ...record, hints: hintsUsed }; // 새로고침·무르기를 해도 쓴 스타는 그대로
+      enqueueSave(record);
+    }
     if (hintFen !== session.fen) {
       hintFen = session.fen;
       hintLevel = 0;
@@ -465,6 +479,15 @@ function mountGame(container, initialRecord) {
     render();
   }
 
+  function hintLabel() {
+    if (hintWaiting()) return '힌트 (생각하는 중…)';
+    const more = hintShown() === 1 ? '한 번 더 누르면 수까지' : '';
+    if (!paidHints) return more ? `힌트 (${more})` : '힌트';
+    const left = hintsLeft(hintsUsed);
+    if (!left) return '힌트 (이번 판 스타를 다 썼어요)';
+    return `힌트 (스타 1개 · 남은 스타 ${left}개${more ? ` · ${more}` : ''})`;
+  }
+
   // ----- 아이콘 버튼 줄 -----
   function toolItems() {
     const ended = session.status === 'finished';
@@ -499,14 +522,15 @@ function mountGame(container, initialRecord) {
       hintMode && {
         id: 'hint',
         icon: hintShown() ? 'bulbOn' : 'bulb',
-        label: hintWaiting() ? '힌트 (생각하는 중…)' : hintShown() === 1 ? '힌트 (한 번 더 누르면 수까지)' : '힌트',
+        label: hintLabel(),
         waiting: hintWaiting(),
+        badge: paidHints ? String(hintsLeft(hintsUsed)) : null,
         key: 'H',
         group: 0,
-        disabled: !canHint() || hintShown() === 2,
+        disabled: !canBuyHint(),
         onSelect: showHint,
       },
-      {
+      evalAllowed && {
         id: 'eval',
         icon: settings.showEval ? 'evalOn' : 'eval',
         label: '형세 보기',
@@ -810,6 +834,7 @@ function mountGame(container, initialRecord) {
 
   // ----- 게임 끝: 결과 창, 결과 창 칩을 채울 분석 -----
   let resultCard = null;
+  let endReward = 0; // 이번에 끝난 봇전에서 받은 스타
   let chipsPending = false; // 결과 창이 분석 칩을 기다리는 중
 
   /** 결과 창 칩: 내 좋은 수 등급 개수(분석이 끝난 기록에서) */
@@ -856,6 +881,7 @@ function mountGame(container, initialRecord) {
       outcome,
       speaker,
       highlights: chipsPending ? 'loading' : null,
+      reward: session.mode === 'bot' && endReward > 0 ? endReward : 0,
       onReview: goReview,
       secondary,
     });
@@ -925,6 +951,8 @@ function mountGame(container, initialRecord) {
 
     if (ended && !wasFinished) {
       bot?.cancel();
+      // 봇전 보상: 이기면 남은 스타(최소 1). 같은 게임은 한 번만 받는다(무르기로 다시 끝내도)
+      if (paidHints && !discarded) endReward = awardGame(session.id, gameReward(myResult(), hintsUsed));
       openEndCard();
     } else if (!ended && wasFinished) {
       // 무르기로 게임이 다시 열리면 결과 창과 분석을 바로 멈춘다

@@ -7,7 +7,10 @@ import './styles/cursor.css';
 
 import { startRouter } from './router.js';
 import { createNavbar } from './ui/navbar.js';
-import { applyBoardTheme } from './ui/board-themes.js';
+import { applyBoardTheme, BOARD_THEMES } from './ui/board-themes.js';
+import { HOME_BACKGROUNDS } from './ui/home-backgrounds.js';
+import { grandfatherThemes } from './stars.js';
+import { getPref } from './prefs.js';
 import { startLobby } from './net/lobby.js';
 import { startOnline } from './net/online-game.js';
 import { startLobbyChat } from './net/lobby-chat.js';
@@ -46,6 +49,11 @@ const notFound = {
   },
 };
 
+// 스타가 생기기 전부터 쓰던 유료 테마는 산 것으로 친다(처음 한 번만)
+grandfatherThemes([
+  ['background', HOME_BACKGROUNDS.find((b) => b.id === getPref('homeBg'))],
+  ['board', BOARD_THEMES.find((t) => t.id === getPref('boardTheme'))],
+]);
 applyBoardTheme();
 refreshBackdrop(); // 모든 화면 뒤 배경(고른 홈 배경)
 createNavbar(document.getElementById('nav'));
