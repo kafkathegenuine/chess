@@ -19,7 +19,7 @@ const HEAD_ICON = { win: 'trophy', loss: 'flag', draw: 'handshake' };
  *   onReview(): void,
  *   secondary?: Array<{ label: string, onSelect(): void }>,
  * }} opts
- * @returns {{ close(): void, setSpeech(text: string): void, setHighlights(h: 'loading'|Array|null): void }}
+ * @returns {{ close(): void, setSpeech(text: string): void, setHighlights(h: 'loading'|Array|null): void, setProgress(done: number, total: number): void }}
  */
 export function openResultCard(host, { title, subtitle, outcome = null, speaker = null, highlights = null, onReview, secondary = [] }) {
   const el = document.createElement('div');
@@ -67,8 +67,10 @@ export function openResultCard(host, { title, subtitle, outcome = null, speaker 
     chips.hidden = h == null || (Array.isArray(h) && !h.length);
     if (chips.hidden) return chips.replaceChildren();
     if (h === 'loading') {
-      // 분석 중: 빈 칸 셋이 깜빡인다
-      chips.innerHTML = '<span class="result-chip loading"></span>'.repeat(3);
+      // 분석 중: 칩 모양 틀(아이콘·숫자·이름 자리) 셋 위로 빛이 지나가고, 아래에 진행률
+      chips.innerHTML =
+        '<span class="result-chip skeleton" aria-hidden="true"><b><i class="sk-dot"></i><i class="sk-num"></i></b><i class="sk-label"></i></span>'.repeat(3) +
+        '<span class="result-progress" data-progress role="status">수를 분석하는 중…</span>';
       return;
     }
     chips.innerHTML = h
@@ -79,6 +81,12 @@ export function openResultCard(host, { title, subtitle, outcome = null, speaker 
       .join('');
   }
   setHighlights(highlights);
+
+  /** 분석 진행률(칩을 기다리는 동안만 보인다) */
+  function setProgress(done, total) {
+    const p = chips.querySelector('[data-progress]');
+    if (p && total) p.textContent = `수를 분석하는 중 · ${Math.min(done, total)}/${total}`;
+  }
 
   let closed = false;
   let swallowUntil = 0; // 닫은 누름에 딸려 오는 mousedown·touchstart도 막는다
@@ -130,6 +138,9 @@ export function openResultCard(host, { title, subtitle, outcome = null, speaker 
     },
     setHighlights(h) {
       if (!closed) setHighlights(h);
+    },
+    setProgress(done, total) {
+      if (!closed) setProgress(done, total);
     },
   };
 }

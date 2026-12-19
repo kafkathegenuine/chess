@@ -40,7 +40,6 @@ import { refractGlass } from '../ui/glass-refraction.js';
 import { botLine, botEndLine } from '../bot/bot-talk.js';
 import { endMarksFor } from '../core/end-marks.js';
 import { gradeCounts, highlights, outcomeFor } from '../analysis/game-summary.js';
-import { createGameAnalyzer } from '../analysis/game-analyzer.js';
 
 const FLIP_DELAY_MS = 350;
 // 무르기·무르기 취소로 두 수(내 수와 봇의 응수)를 움직일 때 사이 간격. 한꺼번에 움직이면 같이 움직이는 것처럼 보인다
@@ -54,7 +53,6 @@ const COACH_DEPTH = 16;
 // 코치전: 내 수의 등급이 나올 때까지 코치는 이만큼 기다린다(그 뒤엔 평가를 기다리지 않고 둔다)
 const GRADE_WAIT_MS = 4000;
 // 게임이 끝나면 결과 창 칩을 채우려고 바로 분석한다(복기 화면과 같은 깊이)
-const END_ANALYSIS_DEPTH = 16;
 const EVAL_PREF = { local: 'showEvalBar', bot: 'showEvalBarBot', coach: 'showEvalBarCoach' };
 
 export function mount(container, { id }) {
@@ -216,14 +214,21 @@ function mountGame(container, initialRecord) {
     });
   }
 
-  // ----- 코치 -----
+  // ----- 국면 평가(코치·봇) -----
+  // 코치전은 수마다 평가해 말풍선·등급에 쓴다. 봇전은 화면에 보이지 않게 대국 중에 미리 평가해 둔다:
+  // 게임이 끝나면 남은 몇 국면만 평가하면 돼서 결과 창 칩이 바로 뜬다(평가는 기록에 저장돼 복기도 다시 분석하지 않는다).
+  // 형세 막대·힌트도 이 평가를 쓴다(같은 분석 엔진을 두 곳에서 부르면 서로 탐색을 취소한다).
   let coach = null;
-  if (isCoach) {
+  if (vsBot) {
     coach = createCoachAnalyzer({
       engine: getAnalysisEngine(),
       depth: COACH_DEPTH,
       onUpdate: onCoachUpdate,
-      onError: () => showToast('엔진을 불러오지 못해 코치가 평가할 수 없어요.'),
+      onError: () => {
+        if (disposed) return;
+        if (isCoach) showToast('엔진을 불러오지 못해 코치가 평가할 수 없어요.');
+        chipsFailed(); // 결과 창이 칩을 기다리는 중이면 칩 없이 둔다(복기 화면에서 다시 분석한다)
+      },
     });
     const fens = session.fens;
     (initialRecord.evals ?? []).forEach((ev, i) => coach.seed(fens[i], ev)); // 이어하기: 저장된 평가를 다시 쓴다
@@ -406,7 +411,7 @@ function mountGame(container, initialRecord) {
       hintLevel = 0;
     }
     hintLevel = Math.min(2, hintLevel + 1);
-    if (!isCoach && hintBest?.fen !== session.fen) fetchHintBest(session.fen);
+    if (!coach && hintBest?.fen !== session.fen) fetchHintBest(session.fen);
     applyHint();
     tools.update();
   }
@@ -418,7 +423,7 @@ function mountGame(container, initialRecord) {
       return;
     }
     // 아직 모르면(평가 전·엔진 응답 전) 알게 되면 다시 그린다
-    const best = isCoach ? getEval(session.fen)?.best : hintBest?.fen === session.fen ? hintBest.best : null;
+    const best = coach ? getEval(session.fen)?.best : hintBest?.fen === session.fen ? hintBest.best : null;
     if (!best) return;
     const orig = best.slice(0, 2);
     board.setShapes(hintLevel === 1 ? [{ orig, brush: 'green' }] : [{ orig, dest: best.slice(2, 4), brush: 'green' }]);
@@ -787,12 +792,16 @@ function mountGame(container, initialRecord) {
 
   // ----- 게임 끝: 결과 창, 결과 창 칩을 채울 분석 -----
   let resultCard = null;
-  let endAnalyzer = null;
   let chipsPending = false; // 결과 창이 분석 칩을 기다리는 중
 
   /** 결과 창 칩: 내 좋은 수 등급 개수(분석이 끝난 기록에서) */
   function fillChips(r) {
-    if (!chipsPending || r?.analysis?.state !== 'complete') return;
+    if (!chipsPending) return;
+    if (r?.analysis?.state !== 'complete') {
+      const done = (r?.evals ?? []).filter(Boolean).length;
+      resultCard?.setProgress(done, r?.evals?.length ?? 0);
+      return;
+    }
     chipsPending = false;
     resultCard?.setHighlights(highlights(gradeCounts(r.grades, session.history, myColor)));
     const outcome = myResult();
@@ -802,7 +811,7 @@ function mountGame(container, initialRecord) {
   function openEndCard() {
     const left = isOnline && online.opponentLeft(session.id);
     const outcome = left ? 'win' : myResult();
-    // 봇·코치전은 끝나자마자 분석해서 칩을 채운다(코치전은 코치가 평가해 둔 값을 쓴다)
+    // 봇·코치전은 대국 중에 평가해 둔 값으로 칩을 채운다(남은 국면은 평가하는 대로)
     chipsPending = vsBot && session.history.length > 1;
     const speaker =
       outcome && session.mode === 'bot'
@@ -832,50 +841,19 @@ function mountGame(container, initialRecord) {
       onReview: goReview,
       secondary,
     });
-    if (!chipsPending) return;
-    if (isCoach) fillChips(record);
-    else startEndAnalysis();
+    if (chipsPending) fillChips(record); // 대국 중에 평가해 둔 값으로. 모자라면 나머지를 평가하는 대로 채운다
   }
 
-  /** 봇전: 끝난 게임을 바로 분석해 저장한다(복기 화면은 저장된 평가를 그대로 쓴다) */
-  async function startEndAnalysis() {
-    endAnalyzer?.stop();
-    await saveChain;
-    if (disposed || discarded || session.status !== 'finished') return;
-    record = recordFromSession(session, record);
-    const a = createGameAnalyzer({
-      engine: getAnalysisEngine(),
-      depth: END_ANALYSIS_DEPTH,
-      save: (r) => {
-        if (endAnalyzer !== a || discarded) return Promise.resolve(r);
-        record = r;
-        return enqueueSave(r);
-      },
-    });
-    endAnalyzer = a;
-    let done = null;
-    try {
-      done = await a.run(record);
-    } catch (err) {
-      console.error(err);
-    }
-    if (endAnalyzer !== a || disposed) return;
-    endAnalyzer = null;
-    if (done) {
-      record = done;
-      fillChips(done);
-    } else {
-      // 엔진을 못 쓰면 칩 없이 둔다(복기 화면에서 다시 분석한다)
-      chipsPending = false;
-      resultCard?.setHighlights(null);
-      const outcome = myResult();
-      if (outcome) resultCard?.setSpeech(botEndLine(outcome));
-    }
+  /** 엔진을 못 써서 칩을 채울 수 없을 때 */
+  function chipsFailed() {
+    if (!chipsPending) return;
+    chipsPending = false;
+    resultCard?.setHighlights(null);
+    const outcome = myResult();
+    if (session.mode === 'bot' && outcome) resultCard?.setSpeech(botEndLine(outcome));
   }
 
   function stopEndAnalysis() {
-    endAnalyzer?.stop();
-    endAnalyzer = null;
     chipsPending = false;
   }
 
@@ -893,7 +871,7 @@ function mountGame(container, initialRecord) {
       liveEval = null;
       return;
     }
-    if (isCoach) {
+    if (coach) {
       if (session.status === 'finished') return evalBar.set({ result: session.result });
       const ev = getEval(session.fen);
       if (ev) evalBar.set({ cp: ev.cp, mate: ev.mate, depth: ev.depth });
@@ -917,7 +895,7 @@ function mountGame(container, initialRecord) {
     renderResult();
     renderBotTalk();
     renderOpening();
-    if (isCoach) coach.want(evalOrder(session.fens, session.history, myColor));
+    coach?.want(evalOrder(session.fens, session.history, myColor));
     renderCoach();
     applyHint();
 
@@ -946,8 +924,10 @@ function mountGame(container, initialRecord) {
   function persist() {
     if (discarded || isOnline) return; // 온라인 대국은 online-game.js가 저장한다
     record = recordFromSession(session, record);
-    if (isCoach) record = withCoachEvals(record);
-    if (isCoach) fillChips(record);
+    if (coach) {
+      record = withCoachEvals(record);
+      fillChips(record);
+    }
     enqueueSave(record);
   }
 
@@ -1090,7 +1070,6 @@ function mountGame(container, initialRecord) {
     clearTimeout(gradeTimer);
     offMyMove();
     resultCard?.close();
-    endAnalyzer?.stop();
     panelGlass.destroy();
     narrow.removeEventListener('change', onNarrow);
     clearSaveError?.();
