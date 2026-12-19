@@ -5,6 +5,7 @@ import { BOT_LEVELS } from '../bot/levels.js';
 import { radioGroup } from '../ui/radio-group.js';
 import { refractGlassAll } from '../ui/glass-refraction.js';
 import { COLOR_TILES } from '../ui/color-tiles.js';
+import { botFor } from '../bot/bots.js';
 
 const LEVEL_NAMES = { 400: '입문', 800: '초급', 1200: '중급', 1600: '중상급', 2000: '고급', 2400: '마스터' };
 const TITLE = { bot: '봇과 플레이', coach: '코치와 플레이' };
@@ -49,7 +50,7 @@ export function mount(container, { mode }) {
   );
   radioGroup(
     root.querySelector('[data-levels]'),
-    BOT_LEVELS.map((l) => levelOption(l.elo)),
+    BOT_LEVELS.map((l) => levelOption(l.elo, mode)),
     elo,
     (v) => {
       elo = v;
@@ -86,11 +87,12 @@ export function mount(container, { mode }) {
   };
 }
 
-/** 레벨 선택지: 레이팅과 수준 이름(코치는 한 명이라 레이팅만 고른다) */
-function levelOption(elo) {
+/** 레벨 선택지: 레이팅 아래에 봇은 캐릭터 이름, 코치는 수준 이름(코치는 한 명이라 레이팅만 고른다) */
+function levelOption(elo, mode) {
+  const sub = mode === 'bot' ? botFor(elo).name : LEVEL_NAMES[elo];
   return {
     value: elo,
-    label: `${elo} ${LEVEL_NAMES[elo]}`,
-    html: `<strong>${elo}</strong><small>${LEVEL_NAMES[elo]}</small>`,
+    label: `${elo} ${sub}`,
+    html: `<strong>${elo}</strong><small>${sub}</small>`,
   };
 }

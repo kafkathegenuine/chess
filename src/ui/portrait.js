@@ -14,9 +14,9 @@ export const AVATAR_PRESETS = [
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const piece = (role, color = 'white') => `<piece class="${role} ${color}"></piece>`;
 
-// 봇은 로봇(DiceBear bottts-neutral), 레벨마다 한 장씩. 코치는 프리렌 한 장
-const AVATAR_URLS = import.meta.glob('../assets/avatars/*.svg', { eager: true, query: '?url', import: 'default' });
-const avatarUrl = (kind, elo) => AVATAR_URLS[`../assets/avatars/${kind}-${elo}.svg`] ?? AVATAR_URLS[`../assets/avatars/${kind}-400.svg`];
+// 봇은 레벨마다 캐릭터 한 명(src/bot/bots.js, 그림 bot-{elo}.webp). 코치는 프리렌 한 장
+const AVATAR_URLS = import.meta.glob('../assets/avatars/bot-*.webp', { eager: true, query: '?url', import: 'default' });
+const avatarUrl = (kind, elo) => AVATAR_URLS[`../assets/avatars/${kind}-${elo}.webp`] ?? AVATAR_URLS[`../assets/avatars/${kind}-400.webp`];
 
 /** 봇 초상화. 크기는 CSS 변수 --pt(기본 28px) */
 export function botPortrait(elo) {

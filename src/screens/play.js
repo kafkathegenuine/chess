@@ -794,7 +794,7 @@ function mountGame(container, initialRecord) {
     const p = $('[data-bot-say]');
     if (!p) return;
     const outcome = myResult();
-    const text = session.status === 'finished' ? (outcome ? botEndLine(outcome) : '수고했어!') : botLine({ history: session.history, botColor });
+    const text = session.status === 'finished' ? (outcome ? botEndLine(outcome, { elo: session.botElo }) : '수고했어!') : botLine({ history: session.history, botColor, elo: session.botElo });
     if (p.textContent === text) return;
     p.textContent = text;
     const bubble = p.parentElement;
@@ -824,7 +824,7 @@ function mountGame(container, initialRecord) {
     chipsPending = false;
     resultCard?.setHighlights(highlights(gradeCounts(r.grades, session.history, myColor)));
     const outcome = myResult();
-    if (session.mode === 'bot' && outcome) resultCard?.setSpeech(botEndLine(outcome));
+    if (session.mode === 'bot' && outcome) resultCard?.setSpeech(botEndLine(outcome, { elo: session.botElo }));
   }
 
   function openEndCard() {
@@ -834,7 +834,7 @@ function mountGame(container, initialRecord) {
     chipsPending = vsBot && session.history.length > 1;
     const speaker =
       outcome && session.mode === 'bot'
-        ? { portrait: botPortrait(session.botElo), text: botEndLine(outcome, { analyzing: chipsPending }) }
+        ? { portrait: botPortrait(session.botElo), text: botEndLine(outcome, { analyzing: chipsPending, elo: session.botElo }) }
         : outcome && isCoach
           ? { portrait: coachPortrait(session.botElo), text: farewell(outcome) }
           : null;
@@ -869,7 +869,7 @@ function mountGame(container, initialRecord) {
     chipsPending = false;
     resultCard?.setHighlights(null);
     const outcome = myResult();
-    if (session.mode === 'bot' && outcome) resultCard?.setSpeech(botEndLine(outcome));
+    if (session.mode === 'bot' && outcome) resultCard?.setSpeech(botEndLine(outcome, { elo: session.botElo }));
   }
 
   function stopEndAnalysis() {

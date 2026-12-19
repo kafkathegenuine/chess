@@ -18,7 +18,7 @@ describe('coaches', () => {
 describe('playerParts', () => {
   it('uses the nickname for me and the coach name for the coach', () => {
     expect(playerParts(bot, 'white', '아처')).toEqual({ name: '아처', sub: '' });
-    expect(playerParts(bot, 'black', '아처')).toEqual({ name: '봇', sub: '800' });
+    expect(playerParts(bot, 'black', '아처')).toEqual({ name: '아이젠', sub: '800' });
     expect(playerParts(coach, 'black', '아처')).toEqual({ name: '프리렌', sub: '1200' });
     expect(playerParts(local, 'white', '아처')).toEqual({ name: '백', sub: '' });
   });
@@ -26,7 +26,7 @@ describe('playerParts', () => {
 
 describe('matchLabel', () => {
   it('names the opponent first', () => {
-    expect(matchLabel(bot)).toBe('봇 800');
+    expect(matchLabel(bot)).toBe('아이젠');
     expect(matchLabel(coach)).toBe('프리렌');
     expect(matchLabel(local)).toBe('로컬 대국');
     expect(matchLabel({ mode: 'imported', myColor: null })).toBe('가져온 게임');
@@ -48,8 +48,8 @@ describe('resultHeadline', () => {
   const base = { status: 'finished', termination: 'checkmate' };
   it('speaks from my side against the opponent', async () => {
     const { resultHeadline } = await import('../../src/ui/labels.js');
-    expect(resultHeadline({ ...base, mode: 'bot', botElo: 1200, myColor: 'white', result: '1-0' })).toBe('봇 1200에게 이겼어요!');
-    expect(resultHeadline({ ...base, mode: 'bot', botElo: 1200, myColor: 'black', result: '1-0' })).toBe('봇 1200에게 졌어요');
+    expect(resultHeadline({ ...base, mode: 'bot', botElo: 1200, myColor: 'white', result: '1-0' })).toBe('하이터에게 이겼어요!');
+    expect(resultHeadline({ ...base, mode: 'bot', botElo: 1200, myColor: 'black', result: '1-0' })).toBe('하이터에게 졌어요');
     expect(resultHeadline({ ...base, mode: 'bot', botElo: 800, myColor: 'black', result: '1/2-1/2' })).toBe('무승부예요');
   });
   it('falls back to the plain result without my color', async () => {

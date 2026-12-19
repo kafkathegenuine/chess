@@ -1,4 +1,5 @@
 import { coachFor } from '../coach/coaches.js';
+import { botFor } from '../bot/bots.js';
 
 export const COLOR_LABEL = { white: '백', black: '흑' };
 
@@ -43,11 +44,11 @@ export function myOutcome(g) {
   return null;
 }
 
-/** 상대 이름: 봇은 "봇", 코치는 코치 이름, 온라인은 상대 닉네임 */
+/** 상대 이름: 봇·코치는 캐릭터 이름, 온라인은 상대 닉네임 */
 export function opponentName(g) {
   if (g.mode === 'online') return g.opponent?.nickname || '상대';
   if (g.mode === 'coach') return coachFor(g.botElo)?.name ?? '코치';
-  return '봇';
+  return g.mode === 'bot' && g.botElo ? botFor(g.botElo).name : '봇';
 }
 
 /** 선수 줄용: 이름과 보조 표시(봇·코치 레이팅) */
@@ -57,11 +58,11 @@ export function playerParts(g, color, nickname = '나') {
   return { name: opponentName(g), sub: g.botElo ? String(g.botElo) : '' };
 }
 
-/** 사이드바 기록 줄의 상대: "봇 800", "프리렌", 온라인 상대 닉네임, "로컬 대국" */
+/** 사이드바 기록 줄의 상대: "아이젠"(봇), "프리렌"(코치), 온라인 상대 닉네임, "로컬 대국" */
 export function matchLabel(g) {
   if (g.mode === 'local') return '로컬 대국';
   if (g.mode === 'imported' || !g.myColor) return '가져온 게임';
-  return g.mode === 'bot' && g.botElo ? `봇 ${g.botElo}` : opponentName(g);
+  return opponentName(g);
 }
 
 /**
