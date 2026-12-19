@@ -36,7 +36,7 @@ import { coachFor } from '../coach/coaches.js';
 import { moveIdea, aboutMyMove, aboutCoachMove, shouldPause, greeting, farewell } from '../coach/coach-talk.js';
 import { openingName } from '../analysis/openings.js';
 import { coachPortrait } from '../ui/portrait.js';
-import { refractGlass } from '../ui/glass-refraction.js';
+import { refractGlass, refractGlassAll } from '../ui/glass-refraction.js';
 import { botLine, botEndLine } from '../bot/bot-talk.js';
 import { endMarksFor } from '../core/end-marks.js';
 import { gradeCounts, highlights, outcomeFor } from '../analysis/game-summary.js';
@@ -194,6 +194,8 @@ function mountGame(container, initialRecord) {
   const links = createActionLinks($('[data-links]'), linkItems);
   // 넓은 화면: 말풍선·기보를 담은 유리 패널(크롬 계열은 굴절). 좁은 화면에선 패널 상자가 없다(display: contents)
   const panelGlass = refractGlass($('[data-panel]'));
+  // 맨 위 줄의 나가기·알약, 코치가 묻는 '계속 두기·다시 두기' 바도 유리
+  const topGlass = refractGlassAll([$('[data-exit]'), $('[data-tools-more]'), $('[data-ask-bar]')]);
   $('[data-review-go]').addEventListener('click', () => goReview());
   const onNarrow = () => links.update(); // 끝난 뒤 '복기하기' 링크는 좁은 화면에만
   narrow.addEventListener('change', onNarrow);
@@ -241,6 +243,7 @@ function mountGame(container, initialRecord) {
     renderCoach();
     updateEval();
     applyHint();
+    tools.update(); // 힌트를 기다리던 중이면 깜빡임을 멈춘다
     persist();
   }
 
@@ -394,9 +397,23 @@ function mountGame(container, initialRecord) {
       if (disposed || !res?.bestmove || session.fen !== fen) return;
       hintBest = { fen, best: res.bestmove };
       applyHint();
+      tools.update();
     } catch {
       if (!disposed) showToast('엔진을 불러오지 못해 힌트를 줄 수 없어요.');
     }
+  }
+
+  /** 힌트를 눌렀는데 엔진의 답(최선의 수)을 아직 모른다 */
+  function hintWaiting() {
+    if (!hintShown()) return false;
+    return !(coach ? getEval(session.fen)?.best : hintBest?.fen === session.fen && hintBest.best);
+  }
+
+  /** 평가할 국면 순서. 힌트를 기다리는 중이면 지금 국면을 맨 앞에(미리 분석 줄 뒤에서 기다리지 않게) */
+  function wantOrder() {
+    const order = evalOrder(session.fens, session.history, myColor);
+    if (!hintWaiting()) return order;
+    return [session.fen, ...order.filter((f) => f !== session.fen)];
   }
 
   /** 지금 국면에서 보여 준 힌트 단계(0 없음) */
@@ -412,6 +429,7 @@ function mountGame(container, initialRecord) {
     }
     hintLevel = Math.min(2, hintLevel + 1);
     if (!coach && hintBest?.fen !== session.fen) fetchHintBest(session.fen);
+    coach?.want(wantOrder());
     applyHint();
     tools.update();
   }
@@ -482,7 +500,8 @@ function mountGame(container, initialRecord) {
       hintMode && {
         id: 'hint',
         icon: hintShown() ? 'bulbOn' : 'bulb',
-        label: hintShown() === 1 ? '힌트 (한 번 더 누르면 수까지)' : '힌트',
+        label: hintWaiting() ? '힌트 (생각하는 중…)' : hintShown() === 1 ? '힌트 (한 번 더 누르면 수까지)' : '힌트',
+        waiting: hintWaiting(),
         key: 'H',
         group: 0,
         disabled: !canHint() || hintShown() === 2,
@@ -875,6 +894,7 @@ function mountGame(container, initialRecord) {
       if (session.status === 'finished') return evalBar.set({ result: session.result });
       const ev = getEval(session.fen);
       if (ev) evalBar.set({ cp: ev.cp, mate: ev.mate, depth: ev.depth });
+      else evalBar.pending(); // 새 국면은 평가가 올 때까지 '계산 중'
       return;
     }
     if (!liveEval) {
@@ -895,7 +915,7 @@ function mountGame(container, initialRecord) {
     renderResult();
     renderBotTalk();
     renderOpening();
-    coach?.want(evalOrder(session.fens, session.history, myColor));
+    coach?.want(wantOrder());
     renderCoach();
     applyHint();
 
@@ -1071,6 +1091,7 @@ function mountGame(container, initialRecord) {
     offMyMove();
     resultCard?.close();
     panelGlass.destroy();
+    topGlass.destroy();
     narrow.removeEventListener('change', onNarrow);
     clearSaveError?.();
     bot?.cancel();

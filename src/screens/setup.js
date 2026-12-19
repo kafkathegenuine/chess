@@ -3,6 +3,7 @@ import { getPref, setPref } from '../prefs.js';
 import { startGame } from '../game-start.js';
 import { BOT_LEVELS } from '../bot/levels.js';
 import { radioGroup } from '../ui/radio-group.js';
+import { refractGlassAll } from '../ui/glass-refraction.js';
 
 const LEVEL_NAMES = { 400: '입문', 800: '초급', 1200: '중급', 1600: '중상급', 2000: '고급', 2400: '마스터' };
 const TITLE = { bot: '봇과 플레이', coach: '코치와 플레이' };
@@ -62,6 +63,9 @@ export function mount(container, { mode }) {
     },
   );
 
+  // 색 타일 셋과 레이팅 묶음 카드는 리퀴드 글라스
+  const tileGlass = refractGlassAll([...root.querySelectorAll('[data-colors] .option'), root.querySelector('[data-levels]')]);
+
   const btn = root.querySelector('[data-start]');
   btn.addEventListener('click', async () => {
     const myColor = color === 'random' ? (Math.random() < 0.5 ? 'white' : 'black') : color;
@@ -83,6 +87,7 @@ export function mount(container, { mode }) {
     .catch(() => {});
   return () => {
     left = true;
+    tileGlass.destroy();
     stage?.destroy();
   };
 }

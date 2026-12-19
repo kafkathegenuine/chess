@@ -92,6 +92,37 @@ function filterMarkup(id, w, h, radius) {
  * @param {HTMLElement} el
  * @returns {{ setEnabled(on: boolean): void, destroy(): void }}
  */
+/**
+ * 화면 폭 등 조건(media query)이 맞을 때만 리퀴드 글라스. 맞지 않으면 .glass도 떼어 평범한 상자로.
+ * 예: 모바일에서만 혼자 떠 있는 카드(PC에서는 이미 유리 패널 안에 있다).
+ */
+export function refractGlassWhen(el, query) {
+  const mq = matchMedia(query);
+  const g = refractGlass(el);
+  const sync = () => {
+    el.classList.toggle('glass', mq.matches);
+    g.setEnabled(mq.matches);
+  };
+  mq.addEventListener('change', sync);
+  sync();
+  return {
+    destroy() {
+      mq.removeEventListener('change', sync);
+      g.destroy();
+      el.classList.remove('glass');
+    },
+  };
+}
+
+/** 여러 요소에 한꺼번에 유리를 건다. destroy()로 모두 거둔다 */
+export function refractGlassAll(els) {
+  const list = [...els].filter(Boolean).map((el) => {
+    el.classList.add('glass');
+    return refractGlass(el);
+  });
+  return { destroy: () => list.forEach((g) => g.destroy()) };
+}
+
 export function refractGlass(el) {
   if (!SUPPORTED) return { setEnabled() {}, destroy() {} };
   const id = `lg-refract-${++seq}`;

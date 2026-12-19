@@ -97,6 +97,14 @@ export function mountGameHistory(host, { onCount } = {}) {
     timer = setTimeout(refresh, 150);
   };
   window.addEventListener('games-changed', schedule);
+  // 처음 불러오는 동안은 빈 카드 대신 기록 줄 모양 스켈레톤(초상화·이름·날짜·결과 자리)
+  for (let i = 0; i < 3; i++) {
+    const li = document.createElement('li');
+    li.className = 'history-skeleton';
+    li.setAttribute('aria-hidden', 'true');
+    li.innerHTML = '<span class="history-row"><span class="sk-pt"></span><span class="history-match"><span class="sk-line"></span><span class="sk-line short"></span></span><span class="sk-res"></span></span>';
+    ul.append(li);
+  }
   refresh();
 
   return () => {

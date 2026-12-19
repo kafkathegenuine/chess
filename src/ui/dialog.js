@@ -1,20 +1,24 @@
+import { refractGlass } from './glass-refraction.js';
+
 /**
- * 앱 내부 모달. 브라우저 alert/confirm 대신 쓴다.
+ * 앱 내부 모달(리퀴드 글라스). 브라우저 alert/confirm 대신 쓴다.
  * open()은 내용 요소를 받아 { close(value), promise }를 돌려준다.
  */
 export function openModal(build, { dismissValue = null } = {}) {
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
   const box = document.createElement('div');
-  box.className = 'modal';
+  box.className = 'modal glass';
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-modal', 'true');
   overlay.append(box);
 
   let resolve;
   const promise = new Promise((r) => (resolve = r));
+  let glass = null;
   const close = (value) => {
     document.removeEventListener('keydown', onKey);
+    glass?.destroy();
     overlay.remove();
     resolve(value);
   };
@@ -28,6 +32,7 @@ export function openModal(build, { dismissValue = null } = {}) {
 
   build(box, close);
   document.body.append(overlay);
+  glass = refractGlass(box);
   box.querySelector('[data-autofocus]')?.focus();
   return promise;
 }

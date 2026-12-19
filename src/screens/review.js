@@ -22,7 +22,7 @@ import { createEvalGraph } from '../ui/eval-graph.js';
 import { gradeIcon } from '../ui/grade-icons.js';
 import { createIconBar } from '../ui/icon-bar.js';
 import { icon } from '../ui/icons.js';
-import { refractGlass } from '../ui/glass-refraction.js';
+import { refractGlass, refractGlassAll, refractGlassWhen } from '../ui/glass-refraction.js';
 import { downloadText } from '../ui/download.js';
 import { confirmDialog } from '../ui/dialog.js';
 import { stripPortrait, coachPortrait } from '../ui/portrait.js';
@@ -126,6 +126,8 @@ function mountReview(container, initialRecord, { fromGame }) {
 
   const $ = (sel) => root.querySelector(sel);
   const panelGlass = refractGlass($('[data-panel]'));
+  // 맨 위 줄의 나가기·알약은 유리. 기보 카드는 좁은 화면에서만 혼자 떠 있어서 그때만 유리(넓은 화면은 패널 안)
+  const topGlass = refractGlassAll([$('[data-exit]'), $('[data-acts]')]);
   // 온라인 대국의 채팅 기록(읽기만)
   if (record.chat?.length) {
     const log = $('[data-chat-log]');
@@ -141,6 +143,7 @@ function mountReview(container, initialRecord, { fromGame }) {
 
   const board = createBoardView($('[data-board]'), { onMove: () => {} });
   const moveList = createMoveList($('[data-moves]'));
+  const movesGlass = refractGlassWhen($('[data-moves]'), '(max-width: 899px)');
   const evalBar = createEvalBar($('[data-eval]'));
   const stripTop = createPlayerStrip($('[data-strip-top]'));
   const stripBottom = createPlayerStrip($('[data-strip-bottom]'));
@@ -541,6 +544,8 @@ function mountReview(container, initialRecord, { fromGame }) {
     stopAuto();
     liveEval?.stop();
     panelGlass.destroy();
+    topGlass.destroy();
+    movesGlass.destroy();
     document.removeEventListener('keydown', onKey);
     board.destroy();
   };

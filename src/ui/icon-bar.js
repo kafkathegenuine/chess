@@ -97,7 +97,9 @@ export function createIconBar(host, getItems, { glass = true } = {}) {
       return false;
     };
     if (set('icon', item.icon)) b.innerHTML = icon(item.icon);
-    b.className = item.danger ? 'icon-btn danger' : 'icon-btn';
+    b.className = `icon-btn${item.danger ? ' danger' : ''}${item.waiting ? ' waiting' : ''}`; // waiting: 눌렀고 답을 기다리는 중(아이콘이 깜빡인다)
+    if (item.waiting) b.setAttribute('aria-busy', 'true');
+    else b.removeAttribute('aria-busy');
     b.title = item.key ? `${item.label} (${item.key})` : item.label;
     b.setAttribute('aria-label', item.label);
     b.disabled = Boolean(item.disabled);

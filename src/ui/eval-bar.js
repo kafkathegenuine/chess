@@ -30,6 +30,7 @@ export function createEvalBar(el) {
      * @param {{ cp?: number|null, mate?: number|null, result?: string, error?: string }} v
      */
     set(v) {
+      el.classList.remove('pending');
       el.classList.toggle('error', Boolean(v.error));
       if (v.error) {
         el.title = `형세를 볼 수 없어요: ${v.error}`;
@@ -49,6 +50,11 @@ export function createEvalBar(el) {
         el.title = `백 기준 ${signed} (깊이 ${v.depth})`;
       }
       draw();
+    },
+    /** 새 국면을 평가하는 중: 지난 값은 두되 흐리게 깜빡인다(이전 국면 값으로 오해하지 않게) */
+    pending() {
+      el.classList.add('pending');
+      el.title = '형세를 계산하는 중';
     },
     reset() {
       whitePct = 50;
