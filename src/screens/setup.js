@@ -4,18 +4,12 @@ import { startGame } from '../game-start.js';
 import { BOT_LEVELS } from '../bot/levels.js';
 import { radioGroup } from '../ui/radio-group.js';
 import { refractGlassAll } from '../ui/glass-refraction.js';
+import { COLOR_TILES } from '../ui/color-tiles.js';
 
 const LEVEL_NAMES = { 400: '입문', 800: '초급', 1200: '중급', 1600: '중상급', 2000: '고급', 2400: '마스터' };
 const TITLE = { bot: '봇과 플레이', coach: '코치와 플레이' };
 // 홈 회전판과 같은 기물·바라보는 방향
 const STAGE = { bot: { pieces: ['knight'], face: Math.PI + 0.45 }, coach: { pieces: ['bishop'], face: 0.4 } };
-// 내 색: 흰 퀸 · 검은 퀸 · 물음표(무작위). 글자 대신 기물 그림(보드와 같은 기물 세트)
-const queen = (c) => `<span class="cg-wrap queen-ico" aria-hidden="true"><piece class="queen ${c}"></piece></span>`;
-const COLOR_CHOICES = [
-  ['white', '백', queen('white')],
-  ['black', '흑', queen('black')],
-  ['random', '무작위', '<span class="random-ico" aria-hidden="true">?</span>'],
-];
 
 export function mount(container, { mode }) {
   // 로컬은 홈에서 바로 시작한다. 봇·코치는 색과 상대 레이팅을 고른다(설정은 함께 기억)
@@ -46,7 +40,7 @@ export function mount(container, { mode }) {
 
   radioGroup(
     root.querySelector('[data-colors]'),
-    COLOR_CHOICES.map(([value, label, html]) => ({ value, label, html })),
+    COLOR_TILES,
     color,
     (v) => {
       color = v;

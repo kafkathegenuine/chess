@@ -16,6 +16,8 @@ import {
 import { avatarPortrait } from '../ui/portrait.js';
 import { radioGroup } from '../ui/radio-group.js';
 import { mountOnlineElsewhere, onlineHere } from '../ui/online-elsewhere.js';
+import { COLOR_TILES } from '../ui/color-tiles.js';
+import { refractGlassAll } from '../ui/glass-refraction.js';
 
 const COLOR_NAME = { white: '백', black: '흑', random: '무작위' };
 const STAGE = { pieces: ['rook'], face: 0.15 }; // 홈 회전판의 온라인 기물
@@ -49,14 +51,18 @@ export function mount(container, { roomId }) {
 
 function mountList(inner) {
   inner.innerHTML = `
-    <div class="setup-kicker">ONLINE</div>
     <h1>온라인 대국</h1>
-    <button type="button" class="btn btn-primary btn-wide" data-create>방 만들기</button>
-    <div data-mine></div>
+    <section class="room-mine-section" data-mine-section hidden>
+      <h2 class="setup-label">내 방</h2>
+      <div class="room-card room-mine" data-mine></div>
+    </section>
     <section class="room-list-section">
       <h2 class="setup-label">열린 방</h2>
-      <ul class="room-list" data-rooms></ul>
-    </section>`;
+      <ul class="room-card room-list" data-rooms></ul>
+    </section>
+    <button type="button" class="btn btn-primary btn-wide" data-create>방 만들기</button>`;
+  // 내 방·방 목록 카드는 리퀴드 글라스(안의 줄은 다시 그려도 카드는 그대로)
+  const glass = refractGlassAll(inner.querySelectorAll('.room-card'));
   const create = inner.querySelector('[data-create]');
   const ul = inner.querySelector('[data-rooms]');
   const mineBox = inner.querySelector('[data-mine]');
@@ -65,9 +71,9 @@ function mountList(inner) {
   function renderMine(r) {
     mineBox.replaceChildren();
     create.hidden = Boolean(r);
+    inner.querySelector('[data-mine-section]').hidden = !r;
     if (!r) return;
-    const box = document.createElement('div');
-    box.className = 'room-mine';
+    const box = mineBox;
     const host = r.role === 'host';
     box.insertAdjacentHTML('beforeend', avatarPortrait(r.host.avatar));
     const text = document.createElement('div');
@@ -84,11 +90,10 @@ function mountList(inner) {
     back.addEventListener('click', () => navigate(`#/online/${r.id}`));
     const leave = document.createElement('button');
     leave.type = 'button';
-    leave.className = 'caption room-mine-leave';
+    leave.className = 'btn room-mine-leave';
     leave.textContent = host ? '닫기' : '나가기';
     leave.addEventListener('click', () => leaveRoom());
     box.append(text, leave, back);
-    mineBox.append(box);
   }
   create.addEventListener('click', async () => {
     create.disabled = true;
@@ -147,6 +152,7 @@ function mountList(inner) {
   return () => {
     offRooms();
     offRoom();
+    glass.destroy();
   };
 }
 
@@ -160,31 +166,28 @@ function mountRoom(inner, roomId) {
   }
   const host = r0.role === 'host';
   inner.innerHTML = `
-    <div class="setup-kicker">ROOM</div>
     <h1 data-title></h1>
     <section>
       <h2 class="setup-label">플레이어</h2>
-      <ul class="room-seats" data-seats></ul>
+      <ul class="room-card room-seats" data-seats></ul>
     </section>
     <section>
       <h2 class="setup-label" id="room-color">${host ? '내 색' : '내 색 (방장이 정해요)'}</h2>
-      <div class="option-row colors" role="radiogroup" aria-labelledby="room-color" data-colors></div>
-    </section>
-    <section>
-      <h2 class="setup-label">시간</h2>
-      <p class="room-note">무제한 <span class="muted">· 시간 설정은 준비 중이에요</span></p>
+      <div class="option-row colors queens" role="radiogroup" aria-labelledby="room-color" data-colors></div>
     </section>
     <button type="button" class="btn btn-primary btn-wide" data-start></button>
-    <button type="button" class="caption room-leave" data-leave>${host ? '방 닫기' : '방 나가기'}</button>`;
+    <button type="button" class="btn room-leave" data-leave>${host ? '방 닫기' : '방 나가기'}</button>`;
   const $ = (sel) => inner.querySelector(sel);
 
   const colors = radioGroup(
     $('[data-colors]'),
-    Object.entries(COLOR_NAME).map(([value, label]) => ({ value, label, html: label })),
+    COLOR_TILES,
     myColorIn(r0),
     (v) => setHostColor(v),
   );
   if (!host) colors.disable(true);
+  // 플레이어 카드와 색 타일은 리퀴드 글라스
+  const glass = refractGlassAll([$('[data-seats]'), ...inner.querySelectorAll('[data-colors] .option')]);
 
   const start = $('[data-start]');
   start.addEventListener('click', async () => {
@@ -236,5 +239,6 @@ function mountRoom(inner, roomId) {
   return () => {
     offRoom();
     offPeople();
+    glass.destroy();
   };
 }

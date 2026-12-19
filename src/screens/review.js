@@ -1,3 +1,4 @@
+import { Chess } from 'chess.js';
 import { isTyping } from '../ui/keys.js';
 import { getGame, saveGame, deleteGame } from '../storage/games-repo.js';
 import { createGameAnalyzer } from '../analysis/game-analyzer.js';
@@ -5,6 +6,8 @@ import { GRADES, GRADE_LABEL, gradeMoves } from '../analysis/classify.js';
 import { loadOpenings } from '../analysis/openings.js';
 import { feedbackFor } from '../coach/coach-review.js';
 import { uciToSan } from '../analysis/tactics.js';
+import { judgeRetry, RETRY_GRADES } from '../analysis/retry-judge.js';
+import { terminalEval, evalFromSearch, ANALYSIS_MULTIPV } from '../analysis/analysis-record.js';
 import { PHASES, phaseAccuracy, gameRating, gradeCounts, summaryLine, outcomeFor } from '../analysis/game-summary.js';
 import { showToast } from '../ui/toast.js';
 import { buildPositions } from '../core/replay.js';
@@ -34,6 +37,31 @@ import { playerParts, formatDateTime, GRADE_SENTENCE } from '../ui/labels.js';
 /** 판에서 끝난 종료 사유: 마지막 국면은 평가하지 않고 결과를 보여준다 */
 const BOARD_ENDS = ['checkmate', 'stalemate', 'threefold', 'fifty-move', 'insufficient'];
 const ANALYSIS_DEPTH = 16;
+const RETRY_DEPTH = 14; // 다시 둬 보기: 내가 둔 수를 이 깊이로 평가한다
+const RETRY_BACK_MS = 1100; // 틀린 수를 보여 준 뒤 원래 국면으로 되돌리기까지
+
+/** 받침이 있으면 '이에요', 없으면 '예요'(한글로 끝나지 않으면 '예요') */
+function copula(word) {
+  const c = word.charCodeAt(word.length - 1);
+  return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? '이에요' : '예요';
+}
+
+/** chess.js로 국면을 감싸 보드가 둘 수 있는 칸을 알게 한다(다시 둬 보기) */
+function playableAt(fen, lastMove) {
+  const c = new Chess(fen);
+  return {
+    fen,
+    turn: c.turn() === 'w' ? 'white' : 'black',
+    inCheck: c.inCheck(),
+    lastMove,
+    status: 'ongoing',
+    legalDests() {
+      const dests = new Map();
+      for (const m of c.moves({ verbose: true })) dests.set(m.from, [...(dests.get(m.from) ?? []), m.to]);
+      return dests;
+    },
+  };
+}
 
 export function mount(container, { id, from }) {
   let disposed = false;
@@ -72,6 +100,12 @@ function mountReview(container, initialRecord, { fromGame }) {
   let phase = 'summary'; // 'summary' 요약 | 'step' 한 수씩 복기
   let ply = last;
   let explain = false; // 복기: 더 좋은 수(화살표와 글) 보기
+  /**
+   * 다시 둬 보기: 실수한 수 앞 국면에서 더 좋은 수를 직접 찾아본다. 없으면 null.
+   * { i: 다시 둘 수의 번호, state: 'try'|'checking'|'wrong'|'same'|'correct'|'good'|'shown', tries, hint: 0|1,
+   *   fen·lastMove: 보드에 보이는 국면(없으면 i번째 수 앞 국면에서 둘 차례), san·grade: 방금 둔 수, timer }
+   */
+  let retry = null;
   let showEval = getPref('showEvalBar');
   let deleted = false;
   let autoTimer = null; // 자동 넘기기
@@ -107,9 +141,14 @@ function mountReview(container, initialRecord, { fromGame }) {
             <div data-links></div>
           </div>
           <div class="rv-step" data-step hidden>
-            <div class="rv-two">
+            <div class="rv-two" data-step-row>
               <button type="button" class="rv-btn" data-explain>${icon('bulb', 18)}<span>더 좋은 수</span></button>
+              <button type="button" class="rv-btn" data-retry hidden>${icon('undo', 18)}<span>다시 둬 보기</span></button>
               <button type="button" class="rv-btn rv-primary" data-next><span>다음</span>${icon('arrowRight', 18)}</button>
+            </div>
+            <div class="rv-two" data-retry-row hidden>
+              <button type="button" class="rv-btn" data-retry-hint></button>
+              <button type="button" class="rv-btn" data-retry-end></button>
             </div>
             <div class="rv-moves" data-moves></div>
             <div class="rv-graph" data-graph-slot-step></div>
@@ -141,7 +180,7 @@ function mountReview(container, initialRecord, { fromGame }) {
     log.scrollTop = log.scrollHeight;
   }
 
-  const board = createBoardView($('[data-board]'), { onMove: () => {} });
+  const board = createBoardView($('[data-board]'), { onMove: (from, to) => retryMove(from, to) });
   const moveList = createMoveList($('[data-moves]'));
   const movesGlass = refractGlassWhen($('[data-moves]'), '(max-width: 899px)');
   const evalBar = createEvalBar($('[data-eval]'));
@@ -183,8 +222,9 @@ function mountReview(container, initialRecord, { fromGame }) {
   function updateEval() {
     $('[data-eval]').hidden = !showEval;
     $('[data-table]').classList.toggle('eval-off', !showEval);
-    const boardEnded = ply === last && BOARD_ENDS.includes(record.termination);
-    const stored = evalAt(ply);
+    // 다시 둬 보기 중엔 실수 앞 국면의 평가(실수 뒤 값이 답을 흘리지 않게)
+    const boardEnded = !retry && ply === last && BOARD_ENDS.includes(record.termination);
+    const stored = evalAt(retry ? retry.i : ply);
     // 저장된 평가가 있거나 분석 중이면(엔진을 분석이 쓰고 있다) 실시간 평가를 끈다
     if (!showEval || stored || boardEnded || analyzer) {
       liveEval?.stop();
@@ -293,6 +333,26 @@ function mountReview(container, initialRecord, { fromGame }) {
         box.innerHTML = html;
         box.querySelector('p').textContent = text;
       }
+    } else if (retry) {
+      const i = retry.i;
+      const bestSan = uciToSan(fens[i], evalAt(i).best);
+      const san = retry.san;
+      const text = {
+        try: `${moveNo(i)} ${history[i].san}보다 좋은 수가 있어요. 보드에서 직접 찾아보세요.`,
+        checking: `${san}… 어디 볼까요.`,
+        wrong: `${san}: ${GRADE_LABEL[retry.grade] ?? ''}${copula(GRADE_LABEL[retry.grade] ?? '수')}. 다시 찾아보세요.${retry.tries >= 2 && !retry.hint ? ' 막히면 힌트를 눌러 보세요.' : ''}`,
+        same: `${history[i].san}: 게임에서 둔 그 수예요. 다른 수를 찾아보세요.`,
+        correct: `정답이에요! ${san}: 이 국면에서 가장 좋은 수예요.`,
+        good: `좋은 수예요! 가장 좋은 수는 ${bestSan}였어요.`,
+        shown: `가장 좋은 수는 ${bestSan}였어요. 다음엔 찾을 수 있을 거예요.`,
+      }[retry.state];
+      const grade = ['correct', 'good', 'wrong'].includes(retry.state) ? retry.grade : retry.state === 'shown' ? 'best' : null;
+      key = `r:${i}:${retry.state}:${retry.tries}:${text}`;
+      if (key !== sayKey) {
+        box.innerHTML = `<div class="bubble-head rv-say-head">${grade ? gradeIcon(grade) : ''}<strong></strong></div><p></p>`;
+        box.querySelector('strong').textContent = `다시 둬 보기 · ${moveNo(i)}`;
+        box.querySelector('p').textContent = text;
+      }
     } else if (ply === 0) {
       key = 'p0';
       if (key !== sayKey) box.innerHTML = '<p>시작 국면이에요. 다음을 눌러 첫 수부터 같이 봐요.</p>';
@@ -382,21 +442,161 @@ function mountReview(container, initialRecord, { fromGame }) {
   let acts = null;
   function renderStep() {
     const pos = positions[ply];
-    board.sync({ ...pos, status: 'finished' }, { interactive: false });
-    board.setMark(phase === 'step' ? history[ply - 1]?.to : null, phase === 'step' ? record.grades?.[ply - 1] : null);
-    board.setEndMarks(ply === last && record.status === 'finished' ? endMarksFor(pos.fen, record.result) : []);
+    if (retry) renderRetryBoard();
+    else {
+      board.sync({ ...pos, status: 'finished' }, { interactive: false });
+      board.setMark(phase === 'step' ? history[ply - 1]?.to : null, phase === 'step' ? record.grades?.[ply - 1] : null);
+      board.setEndMarks(ply === last && record.status === 'finished' ? endMarksFor(pos.fen, record.result) : []);
+    }
     if (phase === 'step') moveList.render(history, { current: ply, onSelect: go, grades: record.grades });
     renderStrips();
     updateEval();
     renderSay();
-    renderArrow();
+    if (!retry) renderArrow();
     renderGraph();
     tools?.update();
+    renderStepButtons();
+  }
+
+  function renderStepButtons() {
+    $('[data-step-row]').hidden = !!retry;
+    $('[data-retry-row]').hidden = !retry;
     const x = $('[data-explain]');
     const canExplain = ply > 0 && !!betterMove(ply - 1);
+    const retryable = canRetry(ply - 1);
+    // 내가 둔 실수면 '더 좋은 수' 대신 '다시 둬 보기'(답은 그 안의 힌트·정답 보기로)
+    x.hidden = retryable;
+    $('[data-retry]').hidden = !retryable;
     x.disabled = !canExplain;
     x.setAttribute('aria-pressed', String(explain && canExplain));
     $('[data-next]').disabled = ply === last;
+    if (!retry) return;
+    const solved = ['correct', 'good', 'shown'].includes(retry.state);
+    const hint = $('[data-retry-hint]');
+    // 맞힌 뒤에는 같은 자리를 처음부터 다시 해 볼 수 있다
+    hint.innerHTML = solved
+      ? `${icon('undo', 18)}<span>다시 해 보기</span>`
+      : `${icon(retry.hint ? 'bulbOn' : 'bulb', 18)}<span>${retry.hint ? '정답 보기' : '힌트'}</span>`;
+    hint.disabled = retry.state === 'checking';
+    const end = $('[data-retry-end]');
+    end.classList.toggle('rv-primary', solved);
+    end.innerHTML = solved
+      ? `<span>${ply < last ? '다음' : '마치기'}</span>${icon('arrowRight', 18)}`
+      : `${icon('close', 18)}<span>그만</span>`;
+  }
+
+  // ----- 다시 둬 보기 -----
+  /** i번째 수를 다시 둬 볼 수 있는지: 분석이 끝났고, 내가 둔(혼자 둔 게임이면 아무) 부정확 이하의 수 */
+  function canRetry(i) {
+    if (analyzer || i < 0 || !history[i]) return false;
+    if (myColor && history[i].color !== myColor) return false;
+    return RETRY_GRADES.has(record.grades?.[i]) && !!evalAt(i)?.best;
+  }
+
+  function startRetry() {
+    if (!canRetry(ply - 1)) return;
+    stopAuto();
+    explain = false;
+    retry = { i: ply - 1, state: 'try', tries: 0, hint: 0, fen: null, lastMove: null, san: '', grade: null, timer: null };
+    renderStep();
+  }
+
+  function endRetry() {
+    clearTimeout(retry?.timer);
+    retry = null;
+  }
+
+  function renderRetryBoard() {
+    const r = retry;
+    const i = r.i;
+    if (r.fen) {
+      const c = new Chess(r.fen);
+      board.sync({ fen: r.fen, turn: c.turn() === 'w' ? 'white' : 'black', inCheck: c.inCheck(), lastMove: r.lastMove, status: 'finished' }, { interactive: false });
+    } else {
+      board.sync(playableAt(fens[i], positions[i].lastMove), { interactive: true });
+    }
+    const grade = r.state === 'shown' ? 'best' : r.fen ? r.grade : null;
+    board.setMark(grade ? r.lastMove[1] : null, grade);
+    board.setEndMarks([]);
+    // 힌트: 움직일 기물 칸에 동그라미
+    const best = evalAt(i).best;
+    board.setShapes(r.hint && !r.fen ? [{ orig: best.slice(0, 2), brush: 'green' }] : []);
+  }
+
+  async function retryMove(from, to) {
+    const r = retry;
+    if (!r || r.fen) return;
+    const i = r.i;
+    const c = new Chess(fens[i]);
+    let mv;
+    try {
+      mv = c.move({ from, to, promotion: 'q' });
+    } catch {
+      renderStep();
+      return;
+    }
+    const played = from + to + (mv.promotion ?? '');
+    Object.assign(r, { state: 'checking', tries: r.tries + 1, fen: c.fen(), lastMove: [from, to], san: mv.san, grade: null });
+    renderStep();
+    const ask = { before: evalAt(i), mover: history[i].color, played, original: history[i].lan };
+    let verdict = judgeRetry({ ...ask, after: null });
+    if (!verdict) {
+      try {
+        const after = terminalEval(c.fen()) ?? evalFromSearch(await getAnalysisEngine().analyze({ fen: c.fen(), depth: RETRY_DEPTH, multipv: ANALYSIS_MULTIPV }));
+        verdict = after ? judgeRetry({ ...ask, after }) : null;
+      } catch (err) {
+        console.error(err);
+        showToast('엔진을 불러오지 못해 판정할 수 없어요.');
+      }
+    }
+    if (retry !== r || r.state !== 'checking') return; // 그사이 그만뒀거나 다른 수로 갔다
+    if (!verdict) {
+      // 판정 못 함(취소 등): 세지 않고 다시 두게 한다
+      Object.assign(r, { state: 'try', tries: r.tries - 1, fen: null, lastMove: null });
+      renderStep();
+      return;
+    }
+    r.state = verdict.verdict;
+    r.grade = verdict.grade;
+    renderStep();
+    if (r.state === 'wrong' || r.state === 'same') {
+      // 둔 수를 잠깐 보여 주고 원래 국면으로 되돌려 다시 두게 한다
+      r.timer = setTimeout(() => {
+        if (retry !== r) return;
+        r.fen = null;
+        r.lastMove = null;
+        renderStep();
+      }, RETRY_BACK_MS);
+    }
+  }
+
+  function retryHint() {
+    const r = retry;
+    if (!r || r.state === 'checking') return;
+    if (['correct', 'good', 'shown'].includes(r.state)) {
+      endRetry();
+      startRetry();
+      return;
+    }
+    if (!r.hint) {
+      r.hint = 1;
+      renderStep();
+      return;
+    }
+    // 정답 보기: 최선의 수를 보드에 둔다
+    clearTimeout(r.timer);
+    const best = evalAt(r.i).best;
+    const c = new Chess(fens[r.i]);
+    const mv = c.move({ from: best.slice(0, 2), to: best.slice(2, 4), promotion: best[4] });
+    Object.assign(r, { state: 'shown', fen: c.fen(), lastMove: [mv.from, mv.to], san: mv.san });
+    renderStep();
+  }
+
+  function retryEnd() {
+    const solved = retry && ['correct', 'good', 'shown'].includes(retry.state);
+    endRetry();
+    if (solved && ply < last) go(ply + 1);
+    else renderStep();
   }
 
   function render() {
@@ -419,6 +619,7 @@ function mountReview(container, initialRecord, { fromGame }) {
   function go(target) {
     const next = Math.max(0, Math.min(last, target));
     if (next === ply) return;
+    endRetry(); // 다른 수로 가면 다시 둬 보기는 끝
     ply = next;
     if (ply === last) stopAuto();
     renderStep();
@@ -433,6 +634,7 @@ function mountReview(container, initialRecord, { fromGame }) {
 
   function openSummary() {
     stopAuto();
+    endRetry();
     phase = 'summary';
     ply = last;
     render();
@@ -482,6 +684,9 @@ function mountReview(container, initialRecord, { fromGame }) {
   $('[data-start]').addEventListener('click', () => openStep());
   $('[data-new]').addEventListener('click', newGame);
   $('[data-next]').addEventListener('click', () => go(ply + 1));
+  $('[data-retry]').addEventListener('click', startRetry);
+  $('[data-retry-hint]').addEventListener('click', retryHint);
+  $('[data-retry-end]').addEventListener('click', retryEnd);
   $('[data-explain]').addEventListener('click', () => {
     explain = !explain;
     renderStep();
@@ -543,6 +748,7 @@ function mountReview(container, initialRecord, { fromGame }) {
     analyzer = null;
     stopAuto();
     liveEval?.stop();
+    endRetry();
     panelGlass.destroy();
     topGlass.destroy();
     movesGlass.destroy();
