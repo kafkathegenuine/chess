@@ -43,3 +43,17 @@ describe('shortOutcome', () => {
     expect(shortOutcome(local)).toEqual({ text: '흑 승', tone: 'draw' });
   });
 });
+
+describe('resultHeadline', () => {
+  const base = { status: 'finished', termination: 'checkmate' };
+  it('speaks from my side against the opponent', async () => {
+    const { resultHeadline } = await import('../../src/ui/labels.js');
+    expect(resultHeadline({ ...base, mode: 'bot', botElo: 1200, myColor: 'white', result: '1-0' })).toBe('봇 1200에게 이겼어요!');
+    expect(resultHeadline({ ...base, mode: 'bot', botElo: 1200, myColor: 'black', result: '1-0' })).toBe('봇 1200에게 졌어요');
+    expect(resultHeadline({ ...base, mode: 'bot', botElo: 800, myColor: 'black', result: '1/2-1/2' })).toBe('무승부예요');
+  });
+  it('falls back to the plain result without my color', async () => {
+    const { resultHeadline } = await import('../../src/ui/labels.js');
+    expect(resultHeadline({ ...base, mode: 'local', myColor: null, result: '0-1' })).toBe('흑 승');
+  });
+});

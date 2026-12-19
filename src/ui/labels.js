@@ -89,3 +89,29 @@ export function formatDateTime(iso) {
   const p = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
+
+/**
+ * 결과 창 제목: "봇 1200에게 이겼어요!", "프리렌에게 졌어요", "무승부예요". 내 색이 없으면 "백 승" 같은 결과
+ * @param {{ mode, botElo, myColor, status, result, termination, opponent? }} g
+ */
+export function resultHeadline(g) {
+  const mine = myOutcome(g);
+  if (!mine) return resultTitle(g);
+  if (mine === '무승부') return '무승부예요';
+  const who = matchLabel(g);
+  return mine === '승리' ? `${who}에게 이겼어요!` : `${who}에게 졌어요`;
+}
+
+/** 복기 말풍선: 등급을 한 문장으로 ("탁월한 수예요") */
+export const GRADE_SENTENCE = {
+  brilliant: '탁월한 수예요',
+  great: '매우 좋은 수예요',
+  best: '최고의 수예요',
+  excellent: '훌륭한 수예요',
+  good: '좋은 수예요',
+  book: '이론에 있는 수예요',
+  inaccuracy: '부정확한 수예요',
+  mistake: '실수예요',
+  miss: '기회를 놓쳤어요',
+  blunder: '블런더예요',
+};

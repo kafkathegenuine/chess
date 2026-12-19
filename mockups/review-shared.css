@@ -1,0 +1,60 @@
+/* 큰 보드 시안 공용 뼈대. 보드는 창 높이 - 선수 줄 2개 - 여백 */
+:root {
+  --strip: 46px;
+  --panel: 440px;
+  --evw: 20px;
+  --pad: 16px;
+  --bs: min(100vh - 2 * var(--strip) - 2 * var(--pad), 100vw - var(--panel) - var(--evw) - 96px);
+  --page: #f4f4f2;
+  --card: #fff;
+  --ink: #111;
+  --ink2: #3a3a3a;
+  --ink3: #8a8a8a;
+  --rule: rgba(0, 0, 0, 0.08);
+}
+html, body { height: 100%; }
+body.rv { margin: 0; overflow: hidden; background: var(--page); color: var(--ink); font-family: 'Pretendard Variable', Pretendard, system-ui, sans-serif; }
+.rv button { font: inherit; color: inherit; cursor: pointer; }
+
+.stage { height: 100vh; display: flex; align-items: center; justify-content: center; gap: 20px; padding: var(--pad) 24px; box-sizing: border-box; }
+.tbl { display: grid; grid-template-columns: var(--evw) var(--bs); grid-template-rows: var(--strip) var(--bs) var(--strip); column-gap: 8px; }
+.strip { grid-column: 2; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; --pt: 32px; }
+.strip.top { grid-row: 1; }
+.strip.bottom { grid-row: 3; }
+.strip .caps { display: inline-flex; height: 18px; }
+.strip .caps piece { position: relative; display: inline-block; width: 18px; height: 18px; margin-right: -6px; background-size: contain; }
+.strip .lead { margin-left: 8px; font-size: 12px; color: var(--ink3); font-weight: 500; }
+.bd { grid-column: 2; grid-row: 2; width: var(--bs); height: var(--bs); border-radius: 4px; overflow: hidden; }
+.bd cg-board { background: repeating-conic-gradient(#b58863 0 25%, #f0d9b5 0 50%) 0 0 / 25% 25%; }
+.bd cg-board square.last-move { background-color: rgba(250, 215, 110, 0.5); }
+.bd coords coord { font-weight: 700; opacity: 0.8; }
+.evalv { grid-column: 1; grid-row: 2; position: relative; background: #2b2b2a; border-radius: 3px; overflow: hidden; }
+.evalv .fill { position: absolute; left: 0; right: 0; bottom: 0; background: #f1f1ee; }
+.evalv span { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 10px; font-weight: 700; color: #111; }
+
+.panel { width: var(--panel); height: calc(var(--bs) + 2 * var(--strip)); box-sizing: border-box; display: flex; flex-direction: column; min-height: 0; }
+.panel .portrait img { width: 100%; height: 100%; object-fit: cover; }
+
+/* 대국 중 패널(세 변형 공통 뼈대, 색은 변형이 덮는다) */
+.panel.is-play { background: var(--card); border-radius: 14px; padding: 18px; box-shadow: 0 0 0 1px var(--rule); }
+.pp-coach { display: flex; gap: 12px; align-items: flex-start; --pt: 52px; }
+.pp-bubble { flex: 1; background: var(--page); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.pp-bubble b { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.pp-bubble p { margin: 4px 0 0; color: var(--ink2); }
+.pp-cap { margin: 22px 0 8px; font-size: 13px; font-weight: 700; }
+.pp-moves { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: 34px 1fr 1fr; align-content: start; row-gap: 2px; font-size: 14px; }
+.pp-moves span { padding: 4px 8px; border-radius: 999px; }
+.pp-moves .n { color: var(--ink3); padding-left: 0; }
+.pp-moves .on { background: var(--ink); color: var(--card); justify-self: start; }
+.pp-tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.pp-tools button { padding: 10px 0; border: 0; border-radius: 10px; background: var(--page); font-size: 13px; font-weight: 600; }
+.pp-tools .danger { color: #c2412b; }
+
+/* 시안 밖 도구 */
+.mode { position: fixed; top: 12px; right: 12px; z-index: 50; display: flex; padding: 3px; border-radius: 999px; background: rgba(120, 120, 120, 0.22); backdrop-filter: blur(6px); font-size: 12px; }
+.mode button { border: 0; background: none; padding: 5px 12px; border-radius: 999px; }
+.mode button.on { background: #fff; color: #000; }
+.size { position: fixed; left: 12px; bottom: 12px; z-index: 50; font-size: 11px; color: var(--ink3); }
+.switch { position: fixed; right: 12px; bottom: 12px; z-index: 50; display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(120, 120, 120, 0.22); backdrop-filter: blur(6px); font-size: 12px; }
+.switch a { padding: 4px 10px; border-radius: 999px; text-decoration: none; color: inherit; }
+.switch a.on { background: #fff; color: #000; }

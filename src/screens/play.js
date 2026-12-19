@@ -18,9 +18,9 @@ import { showToast } from '../ui/toast.js';
 import { openResultCard } from '../ui/result-card.js';
 import { choosePromotion } from '../ui/promotion-dialog.js';
 import { confirmDialog, askDialog } from '../ui/dialog.js';
-import { stripPortrait } from '../ui/portrait.js';
+import { stripPortrait, botPortrait } from '../ui/portrait.js';
 import { playMoveSound } from '../ui/sound.js';
-import { COLOR_LABEL, TERMINATION_LABEL, resultTitle, myOutcome, playerParts } from '../ui/labels.js';
+import { COLOR_LABEL, TERMINATION_LABEL, resultTitle, myOutcome, playerParts, resultHeadline } from '../ui/labels.js';
 import { capturedPieces, materialBalance } from '../core/material.js';
 import { createLiveEval } from '../analysis/live-eval.js';
 import { getAnalysisEngine, getPlayEngine } from '../engine/engines.js';
@@ -36,6 +36,11 @@ import { coachFor } from '../coach/coaches.js';
 import { moveIdea, aboutMyMove, aboutCoachMove, shouldPause, greeting, farewell } from '../coach/coach-talk.js';
 import { openingName } from '../analysis/openings.js';
 import { coachPortrait } from '../ui/portrait.js';
+import { refractGlass } from '../ui/glass-refraction.js';
+import { botLine, botEndLine } from '../bot/bot-talk.js';
+import { endMarksFor } from '../core/end-marks.js';
+import { gradeCounts, highlights, outcomeFor } from '../analysis/game-summary.js';
+import { createGameAnalyzer } from '../analysis/game-analyzer.js';
 
 const FLIP_DELAY_MS = 350;
 // 무르기·무르기 취소로 두 수(내 수와 봇의 응수)를 움직일 때 사이 간격. 한꺼번에 움직이면 같이 움직이는 것처럼 보인다
@@ -48,6 +53,8 @@ const COACH_DEPTH = 16;
 // 코치가 둔 수가 좋지 않을 때 카드에 보이는 말(무엇을 둘지는 알려 주지 않는다)
 // 코치전: 내 수의 등급이 나올 때까지 코치는 이만큼 기다린다(그 뒤엔 평가를 기다리지 않고 둔다)
 const GRADE_WAIT_MS = 4000;
+// 게임이 끝나면 결과 창 칩을 채우려고 바로 분석한다(복기 화면과 같은 깊이)
+const END_ANALYSIS_DEPTH = 16;
 const EVAL_PREF = { local: 'showEvalBar', bot: 'showEvalBarBot', coach: 'showEvalBarCoach' };
 
 export function mount(container, { id }) {
@@ -88,6 +95,7 @@ function mountGame(container, initialRecord) {
   const isLocal = session.mode === 'local';
   const myColor = session.myColor;
   const botColor = vsBot ? (myColor === 'white' ? 'black' : 'white') : null;
+  const hintMode = isCoach || session.mode === 'bot'; // 봇전도 힌트를 쓴다
   const oppColor = hasOpponent ? (myColor === 'white' ? 'black' : 'white') : null;
   const evalPref = EVAL_PREF[session.mode] ?? 'showEvalBar';
   // 온라인 대국에서는 형세(엔진 평가)를 보지 않는다
@@ -104,16 +112,24 @@ function mountGame(container, initialRecord) {
     </div>
     <aside class="side">
       <div class="play-top"><div class="play-exit" data-exit></div><div class="play-acts" data-tools-more></div></div>
-      <div class="game-result" data-result hidden>
-        <strong data-result-title></strong>
-        <span data-result-sub></span>
+      <div class="side-panel glass" data-panel>
+        <div class="game-result" data-result hidden>
+          <strong data-result-title></strong>
+          <span data-result-sub></span>
+        </div>
+        ${isCoach ? `<div class="coach-talk" data-coach>
+          ${coachPortrait(session.botElo)}
+          <div class="coach-bubbles" data-bubbles aria-live="polite"></div>
+        </div>` : ''}
+        ${session.mode === 'bot' ? `<div class="coach-talk bot-talk">
+          ${botPortrait(session.botElo)}
+          <div class="coach-bubbles" aria-live="polite"><div class="bubble"><p data-bot-say></p></div></div>
+        </div>` : ''}
+        <div class="side-cap side-cap-moves">기보<span data-opening></span></div>
+        <div data-moves></div>
       </div>
-      ${isCoach ? `<div class="coach-talk" data-coach>
-        ${coachPortrait(session.botElo)}
-        <div class="coach-bubbles" data-bubbles aria-live="polite"></div>
-      </div>` : ''}
-      <div data-moves></div>
       ${isOnline ? '' : '<div data-tools></div>'}
+      <button type="button" class="review-go" data-review-go hidden>${icon('review', 20)}<span>게임 리뷰</span></button>
       ${isCoach ? `<div class="ask-bar glass" data-ask-bar>
         <button type="button" class="ask-go" data-ask-go>계속 두기</button>
         <button type="button" class="ask-retry" data-ask-retry>다시 두기</button>
@@ -144,7 +160,6 @@ function mountGame(container, initialRecord) {
   let drawPending = false; // 봇이 무승부 제안을 검토 중
   let wasFinished = session.status === 'finished';
   let liveEval = null;
-  let clearFlash = null;
   let clearSaveError = null;
   let stepTimer = null; // 무르기 두 수 사이
   let quietMoves = false; // 무르기·무르기 취소 중(착수 소리 없음)
@@ -167,6 +182,7 @@ function mountGame(container, initialRecord) {
 
   // 좁은 화면(코치전): 말풍선을 보드 위 코치 줄 아래로 옮기고, 넓은 화면에선 오른쪽 열 코치 얼굴 옆으로
   const narrow = window.matchMedia('(max-width: 899px)');
+  const goReview = () => navigate(`#/review/${session.id}/game`);
   function placeBubbles() {
     const box = $('[data-bubbles]');
     if (!box) return;
@@ -178,6 +194,11 @@ function mountGame(container, initialRecord) {
   $('[data-ask-go]')?.addEventListener('click', () => keepMove());
   $('[data-ask-retry]')?.addEventListener('click', () => doUndo());
   const links = createActionLinks($('[data-links]'), linkItems);
+  // 넓은 화면: 말풍선·기보를 담은 유리 패널(크롬 계열은 굴절). 좁은 화면에선 패널 상자가 없다(display: contents)
+  const panelGlass = refractGlass($('[data-panel]'));
+  $('[data-review-go]').addEventListener('click', () => goReview());
+  const onNarrow = () => links.update(); // 끝난 뒤 '복기하기' 링크는 좁은 화면에만
+  narrow.addEventListener('change', onNarrow);
 
   // ----- 봇 -----
   let bot = null;
@@ -356,8 +377,21 @@ function mountGame(container, initialRecord) {
   }
 
   // 힌트: 1번째는 움직일 기물, 2번째는 최선의 수 화살표. 국면이 바뀌면 사라진다.
+  // 봇전도 힌트를 쓴다: 수를 평가하지는 않고, 누를 때만 엔진에 지금 국면의 최선의 수를 묻는다
+  let hintBest = null; // 봇전: { fen, best } 엔진이 알려 준 최선의 수
   function canHint() {
-    return isCoach && session.status === 'ongoing' && session.turn === myColor && !thinking && !busy;
+    return hintMode && session.status === 'ongoing' && session.turn === myColor && !thinking && !busy;
+  }
+
+  async function fetchHintBest(fen) {
+    try {
+      const res = await getAnalysisEngine().analyze({ fen, depth: 14 });
+      if (disposed || !res?.bestmove || session.fen !== fen) return;
+      hintBest = { fen, best: res.bestmove };
+      applyHint();
+    } catch {
+      if (!disposed) showToast('엔진을 불러오지 못해 힌트를 줄 수 없어요.');
+    }
   }
 
   /** 지금 국면에서 보여 준 힌트 단계(0 없음) */
@@ -372,17 +406,19 @@ function mountGame(container, initialRecord) {
       hintLevel = 0;
     }
     hintLevel = Math.min(2, hintLevel + 1);
+    if (!isCoach && hintBest?.fen !== session.fen) fetchHintBest(session.fen);
     applyHint();
     tools.update();
   }
 
   function applyHint() {
-    if (!isCoach) return;
+    if (!hintMode) return;
     if (hintFen !== session.fen || !hintLevel || !canHint()) {
       board.setShapes([]);
       return;
     }
-    const best = getEval(session.fen)?.best; // 아직 평가 전이면 평가가 오면 다시 그린다
+    // 아직 모르면(평가 전·엔진 응답 전) 알게 되면 다시 그린다
+    const best = isCoach ? getEval(session.fen)?.best : hintBest?.fen === session.fen ? hintBest.best : null;
     if (!best) return;
     const orig = best.slice(0, 2);
     board.setShapes(hintLevel === 1 ? [{ orig, brush: 'green' }] : [{ orig, dest: best.slice(2, 4), brush: 'green' }]);
@@ -438,7 +474,7 @@ function mountGame(container, initialRecord) {
     return [
       { id: 'undo', icon: 'undo', label: '무르기', key: 'Ctrl+Z', group: 0, disabled: !canUndo(), onSelect: doUndo },
       { id: 'redo', icon: 'redo', label: '무르기 취소', key: 'Ctrl+Y', group: 0, disabled: !canRedo(), onSelect: doRedo },
-      isCoach && {
+      hintMode && {
         id: 'hint',
         icon: hintShown() ? 'bulbOn' : 'bulb',
         label: hintShown() === 1 ? '힌트 (한 번 더 누르면 수까지)' : '힌트',
@@ -488,9 +524,10 @@ function mountGame(container, initialRecord) {
   // ----- 캡션 링크: 끝난 뒤 할 일, 상대가 끊겼을 때 중단 -----
   function linkItems() {
     const ended = session.status === 'finished';
-    const after = ended
+    // 넓은 화면은 끝나면 아래 줄이 '게임 리뷰' 버튼으로 바뀌고 다시 하기는 결과 창에 있다
+    const after = ended && narrow.matches
       ? [
-          { label: '복기하기', onSelect: () => navigate(`#/review/${session.id}/game`) },
+          { label: '복기하기', onSelect: goReview },
           { label: '다시 하기', onSelect: newGame },
         ]
       : [];
@@ -717,9 +754,134 @@ function mountGame(container, initialRecord) {
   function renderResult() {
     const ended = session.status === 'finished';
     $('[data-result]').hidden = !ended;
+    root.classList.toggle('ended', ended);
+    $('[data-review-go]').hidden = !ended;
+    board.setEndMarks(ended ? endMarksFor(session.fen, session.result) : []);
     if (!ended) return;
     $('[data-result-title]').textContent = endTitle();
     $('[data-result-sub]').textContent = session.termination ? TERMINATION_LABEL[session.termination] : '';
+  }
+
+  /** 내 입장 결과(봇·코치·온라인): 'win' | 'loss' | 'draw' | null */
+  const myResult = () => (hasOpponent && session.status === 'finished' ? outcomeFor(session.result, myColor) : null);
+
+  /** 봇전: 봇의 한마디(평가 없이). 글이 바뀔 때만 말풍선을 다시 띄운다 */
+  function renderBotTalk() {
+    const p = $('[data-bot-say]');
+    if (!p) return;
+    const outcome = myResult();
+    const text = session.status === 'finished' ? (outcome ? botEndLine(outcome) : '수고했어!') : botLine({ history: session.history, botColor });
+    if (p.textContent === text) return;
+    p.textContent = text;
+    const bubble = p.parentElement;
+    bubble.style.animation = 'none';
+    void bubble.offsetWidth;
+    bubble.style.animation = '';
+  }
+
+  function renderOpening() {
+    const el = $('[data-opening]');
+    const name = session.startFen ? null : openingName(session.fens);
+    if (el.textContent !== (name ?? '')) el.textContent = name ?? '';
+  }
+
+  // ----- 게임 끝: 결과 창, 결과 창 칩을 채울 분석 -----
+  let resultCard = null;
+  let endAnalyzer = null;
+  let chipsPending = false; // 결과 창이 분석 칩을 기다리는 중
+
+  /** 결과 창 칩: 내 좋은 수 등급 개수(분석이 끝난 기록에서) */
+  function fillChips(r) {
+    if (!chipsPending || r?.analysis?.state !== 'complete') return;
+    chipsPending = false;
+    resultCard?.setHighlights(highlights(gradeCounts(r.grades, session.history, myColor)));
+    const outcome = myResult();
+    if (session.mode === 'bot' && outcome) resultCard?.setSpeech(botEndLine(outcome));
+  }
+
+  function openEndCard() {
+    const left = isOnline && online.opponentLeft(session.id);
+    const outcome = left ? 'win' : myResult();
+    // 봇·코치전은 끝나자마자 분석해서 칩을 채운다(코치전은 코치가 평가해 둔 값을 쓴다)
+    chipsPending = vsBot && session.history.length > 1;
+    const speaker =
+      outcome && session.mode === 'bot'
+        ? { portrait: botPortrait(session.botElo), text: botEndLine(outcome, { analyzing: chipsPending }) }
+        : outcome && isCoach
+          ? { portrait: coachPortrait(session.botElo), text: farewell(outcome) }
+          : null;
+    const secondary = vsBot
+      ? [
+          { label: isCoach ? '다른 코치' : '다른 봇', onSelect: () => navigate(`#/setup/${session.mode}`) },
+          { label: '재대국', onSelect: rematch },
+        ]
+      : isOnline
+        ? [{ label: '방 목록', onSelect: () => navigate('#/online') }, { label: '홈으로', onSelect: () => navigate('#/') }]
+        : [{ label: '다시 하기', onSelect: newGame }, { label: '홈으로', onSelect: () => navigate('#/') }];
+    resultCard?.close();
+    resultCard = openResultCard($('[data-board-wrap]'), {
+      title: left ? '상대가 나갔습니다' : resultHeadline(session),
+      subtitle: left
+        ? '기권승하였습니다'
+        : [session.termination ? TERMINATION_LABEL[session.termination] : null, session.history.length ? `${Math.ceil(session.history.length / 2)}수` : null]
+            .filter(Boolean)
+            .join(' · '),
+      outcome,
+      speaker,
+      highlights: chipsPending ? 'loading' : null,
+      onReview: goReview,
+      secondary,
+    });
+    if (!chipsPending) return;
+    if (isCoach) fillChips(record);
+    else startEndAnalysis();
+  }
+
+  /** 봇전: 끝난 게임을 바로 분석해 저장한다(복기 화면은 저장된 평가를 그대로 쓴다) */
+  async function startEndAnalysis() {
+    endAnalyzer?.stop();
+    await saveChain;
+    if (disposed || discarded || session.status !== 'finished') return;
+    record = recordFromSession(session, record);
+    const a = createGameAnalyzer({
+      engine: getAnalysisEngine(),
+      depth: END_ANALYSIS_DEPTH,
+      save: (r) => {
+        if (endAnalyzer !== a || discarded) return Promise.resolve(r);
+        record = r;
+        return enqueueSave(r);
+      },
+    });
+    endAnalyzer = a;
+    let done = null;
+    try {
+      done = await a.run(record);
+    } catch (err) {
+      console.error(err);
+    }
+    if (endAnalyzer !== a || disposed) return;
+    endAnalyzer = null;
+    if (done) {
+      record = done;
+      fillChips(done);
+    } else {
+      // 엔진을 못 쓰면 칩 없이 둔다(복기 화면에서 다시 분석한다)
+      chipsPending = false;
+      resultCard?.setHighlights(null);
+      const outcome = myResult();
+      if (outcome) resultCard?.setSpeech(botEndLine(outcome));
+    }
+  }
+
+  function stopEndAnalysis() {
+    endAnalyzer?.stop();
+    endAnalyzer = null;
+    chipsPending = false;
+  }
+
+  async function rematch() {
+    const id = await startGame({ mode: session.mode, myColor, botElo: session.botElo });
+    if (id) navigate(`#/game/${id}`);
   }
 
   function updateEval() {
@@ -753,6 +915,8 @@ function mountGame(container, initialRecord) {
     renderMoves();
     renderStrips();
     renderResult();
+    renderBotTalk();
+    renderOpening();
     if (isCoach) coach.want(evalOrder(session.fens, session.history, myColor));
     renderCoach();
     applyHint();
@@ -764,21 +928,12 @@ function mountGame(container, initialRecord) {
 
     if (ended && !wasFinished) {
       bot?.cancel();
-      const left = isOnline && online.opponentLeft(session.id);
-      clearFlash?.();
-      clearFlash = openResultCard(root, {
-        title: left ? '상대가 나갔습니다' : endTitle(),
-        subtitle: left
-          ? '기권승하였습니다'
-          : [session.termination ? TERMINATION_LABEL[session.termination] : null, session.history.length ? `${Math.ceil(session.history.length / 2)}수` : null]
-              .filter(Boolean)
-              .join(' · '),
-        result: session.result,
-        onReview: () => navigate(`#/review/${session.id}/game`),
-        onAgain: newGame,
-      });
+      openEndCard();
     } else if (!ended && wasFinished) {
-      clearFlash?.(); // 무르기로 게임이 다시 열리면 바로 지운다
+      // 무르기로 게임이 다시 열리면 결과 창과 분석을 바로 멈춘다
+      resultCard?.close();
+      resultCard = null;
+      stopEndAnalysis();
     }
     wasFinished = ended;
     maybeBotMove();
@@ -792,7 +947,12 @@ function mountGame(container, initialRecord) {
     if (discarded || isOnline) return; // 온라인 대국은 online-game.js가 저장한다
     record = recordFromSession(session, record);
     if (isCoach) record = withCoachEvals(record);
-    const snapshot = record;
+    if (isCoach) fillChips(record);
+    enqueueSave(record);
+  }
+
+  /** 기록을 저장 줄에 세운다(대국 중 저장과 끝난 뒤 분석 저장이 순서대로) */
+  function enqueueSave(snapshot) {
     saveChain = saveChain
       .then(() =>
         snapshot.status === 'finished' && snapshot.evals.length === 1 ? deleteGame(snapshot.id) : saveGame(snapshot),
@@ -929,7 +1089,10 @@ function mountGame(container, initialRecord) {
     clearTimeout(stepTimer);
     clearTimeout(gradeTimer);
     offMyMove();
-    clearFlash?.();
+    resultCard?.close();
+    endAnalyzer?.stop();
+    panelGlass.destroy();
+    narrow.removeEventListener('change', onNarrow);
     clearSaveError?.();
     bot?.cancel();
     coach?.stop();

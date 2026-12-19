@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>A. 나란히 표</title>
+<link rel="stylesheet" href="/node_modules/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" />
+<link rel="stylesheet" href="/src/styles/app.css" />
+<link rel="stylesheet" href="./review-shared.css" />
+<style>
+  /* A: 레퍼런스처럼 두 선수를 나란히 놓은 표. 흰 카드 하나에 위에서 아래로 */
+  .is-review { background: var(--card); border-radius: 14px; box-shadow: 0 0 0 1px var(--rule); overflow: hidden; }
+  .a-head { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; flex: none; border-bottom: 1px solid var(--rule); font-size: 15px; font-weight: 700; }
+  .a-body { flex: 1; min-height: 0; overflow: auto; padding: 18px 22px 8px; }
+  .a-coach { display: flex; gap: 12px; align-items: center; --pt: 56px; }
+  .a-bubble { position: relative; flex: 1; background: var(--page); border-radius: 12px; padding: 10px 14px; font-size: 13.5px; line-height: 1.5; color: var(--ink2); }
+  .a-bubble::before { content: ''; position: absolute; left: -6px; top: 50%; width: 12px; height: 12px; background: inherit; transform: translateY(-50%) rotate(45deg); border-radius: 2px; }
+  .a-graph { margin: 14px 0 6px; border-radius: 8px; overflow: hidden; }
+  .a-graph svg { display: block; }
+  .a-tbl { display: grid; grid-template-columns: 1fr 76px 34px 76px; align-items: center; row-gap: 2px; }
+  .a-tbl > * { min-height: 36px; display: flex; align-items: center; }
+  .a-tbl .l { font-size: 13px; font-weight: 600; color: var(--ink2); }
+  .a-tbl .c { justify-content: center; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .a-tbl .i { justify-content: center; }
+  .a-tbl .i .gi { width: 22px; height: 22px; font-size: 11.5px; }
+  .a-tbl .i .gi svg { width: 15px; height: 15px; }
+  .a-tbl .hd { justify-content: center; font-size: 12px; font-weight: 700; min-height: 22px; }
+  .a-tbl .pic { justify-content: center; --pt: 48px; min-height: 58px; }
+  .a-tbl .pic .me { box-shadow: none; outline: 2px solid var(--grade-best); outline-offset: 2px; border-radius: 12px; }
+  .a-tbl .box { justify-content: center; }
+  .a-tbl .box span { min-width: 60px; padding: 6px 0; text-align: center; border-radius: 8px; font-size: 16px; font-weight: 800; background: var(--page); }
+  .a-tbl .box span.hi { background: var(--ink); color: #fff; }
+  .a-tbl .rule { grid-column: 1 / -1; min-height: 0; height: 1px; background: var(--rule); margin: 8px 0; }
+  .a-tbl .more { grid-column: 1 / -1; justify-content: center; min-height: 24px; color: var(--ink3); font-size: 12px; border: 0; background: none; }
+  .a-tbl .ok { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; color: #fff; }
+  .a-tbl .dash { color: var(--ink3); }
+  .g-great, .g-best, .g-excellent, .g-good, .g-book { color: #5e9a2c; }
+  .g-great { color: var(--grade-great); }
+  .g-inaccuracy { color: #c99a17; }
+  .g-mistake { color: #d97a24; }
+  .g-miss, .g-blunder { color: var(--grade-blunder); }
+  .zero { color: #c8c8c6 !important; }
+  .a-foot { flex: none; display: grid; gap: 8px; padding: 14px 22px 18px; border-top: 1px solid var(--rule); }
+  .a-foot button { height: 46px; border: 0; border-radius: 12px; font-size: 15px; font-weight: 700; }
+  .a-foot .ghost { background: var(--page); }
+  .a-foot .main { height: 54px; background: var(--ink); color: #fff; font-size: 17px; }
+</style>
+</head>
+<body>
+<script type="module">
+  import { mountStage, REVIEW as R, graphSvg, gradeIcon, coachPortrait, botPortrait, avatarPortrait } from './review-shared.js';
+
+  const SHOW = ['great', 'best', 'excellent', 'good', 'inaccuracy', 'mistake', 'miss', 'blunder'];
+  const LABEL = { great: '매우 좋음', best: '최고', excellent: '훌륭함', good: '좋음', book: '이론', inaccuracy: '부정확', mistake: '실수', miss: '놓친 수', blunder: '블런더', brilliant: '탁월' };
+  const cnt = (g, v) => `<span class="c g-${g} ${v ? '' : 'zero'}">${v}</span>`;
+  const phase = (v) => (v == null ? '<span class="c dash">–</span>' : `<span class="c">${phaseIcon(v)}</span>`);
+  const phaseIcon = (v) => gradeIcon(v >= 90 ? 'best' : v >= 80 ? 'excellent' : v >= 70 ? 'inaccuracy' : 'mistake');
+
+  mountStage({
+    variant: 'a',
+    panel: () => `
+      <div class="a-head">${gradeIcon('best')} 게임 분석</div>
+      <div class="a-body">
+        <div class="a-coach">${coachPortrait()}<div class="a-bubble">${R.coach}</div></div>
+        <div class="a-graph">${graphSvg({ h: 72 })}</div>
+        <div class="a-tbl">
+          <span></span><span class="hd">${R.me.name}</span><span></span><span class="hd">${R.bot.name}</span>
+          <span class="l">플레이어</span><span class="pic"><span class="me">${avatarPortrait(null)}</span></span><span></span><span class="pic">${botPortrait(1200)}</span>
+          <span class="l">정확도</span><span class="box"><span class="hi">${R.me.acc}</span></span><span></span><span class="box"><span>${R.bot.acc}</span></span>
+          <span class="rule"></span>
+          ${SHOW.map((g) => `<span class="l">${LABEL[g]}</span>${cnt(g, R.counts[g][0])}<span class="i">${gradeIcon(g)}</span>${cnt(g, R.counts[g][1])}`).join('')}
+          <button class="more">이론 ${R.counts.book[0]} · 탁월 ${R.counts.brilliant[0]} ⌄</button>
+          <span class="rule"></span>
+          <span class="l">이번 게임 레이팅</span><span class="box"><span class="hi">${R.me.est}</span></span><span></span><span class="box"><span>${R.bot.est}</span></span>
+          <span class="rule"></span>
+          ${R.phases.map((p) => `<span class="l">${p.name}</span>${phase(p.v[0])}<span></span>${phase(p.v[1])}`).join('')}
+        </div>
+      </div>
+      <div class="a-foot">
+        <button class="ghost">새 게임</button>
+        <button class="main">한 수씩 복기</button>
+      </div>`,
+  });
+</script>
+</body>
+</html>

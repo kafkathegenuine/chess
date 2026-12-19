@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>C. 대국에서 복기까지</title>
+<link rel="stylesheet" href="/node_modules/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" />
+<link rel="stylesheet" href="/src/styles/app.css" />
+<link rel="stylesheet" href="./flow.css" />
+</head>
+<body class="rv">
+<div id="bg" class="app-bg" data-bg="golden"></div>
+<div class="stage">
+  <div class="tbl" data-tbl>
+    <div class="strip top" data-top></div>
+    <div class="evalv" data-eval><div class="fill"></div><span></span></div>
+    <div class="bdw">
+      <div class="bd" data-bd></div>
+      <div class="marks" data-marks></div>
+      <div class="modal-host" data-modal></div>
+    </div>
+    <div class="strip bottom" data-bottom></div>
+  </div>
+  <div class="col" data-col>
+    <div class="play-top" data-ptop></div>
+    <aside class="panel glass"><div class="tint"></div><div class="panel-body" data-panel></div></aside>
+    <div class="dock-wrap" data-dock></div>
+  </div>
+</div>
+<nav class="steps glass" data-steps>
+  <button data-step="play">① 대국 중</button>
+  <button data-step="over">② 게임 끝</button>
+  <button data-step="summary">③ 리뷰 요약</button>
+  <button data-step="review">④ 복기</button>
+</nav>
+<div class="bgpick glass" data-bgpick></div>
+<div class="size" data-size></div>
+<script type="module" src="./flow.js"></script>
+</body>
+</html>

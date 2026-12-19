@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>C. 어두운 리포트</title>
+<link rel="stylesheet" href="/node_modules/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" />
+<link rel="stylesheet" href="/src/styles/app.css" />
+<link rel="stylesheet" href="./review-shared.css" />
+<style>
+  /* C: 어두운 화면(배경 테마가 어두울 때). 위에 탭(요약·기보), 코치가 크게, 단계별 정확도는 막대 */
+  body.rv { --page: #262624; --card: #31312e; --ink: #f2f2ef; --ink2: #c9c9c4; --ink3: #8d8d87; --rule: rgba(255,255,255,.08); }
+  .rv .strip { color: #f2f2ef; }
+  .rv .mode button.on, .rv .switch a.on { background: #f2f2ef; }
+  .rv .mode, .rv .switch { color: #ddd; }
+  .is-review { background: var(--card); border-radius: 14px; overflow: hidden; }
+  .c-tabs { flex: none; display: flex; gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--rule); }
+  .c-tabs button { flex: 1; height: 34px; border: 0; border-radius: 9px; background: none; color: var(--ink3); font-size: 14px; font-weight: 700; }
+  .c-tabs button.on { background: rgba(255,255,255,.08); color: var(--ink); }
+  .c-body { flex: 1; min-height: 0; overflow: auto; padding: 18px 20px; display: grid; align-content: start; gap: 18px; }
+  .c-coach { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: end; --pt: 72px; }
+  .c-bubble { position: relative; background: #f2f2ef; color: #222; border-radius: 14px 14px 14px 4px; padding: 12px 14px; font-size: 14px; line-height: 1.5; }
+  .c-acc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .c-card { padding: 14px; border-radius: 12px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px var(--rule); display: grid; gap: 2px; --pt: 26px; }
+  .c-card .who { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink2); }
+  .c-card b { font-size: 34px; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; margin-top: 6px; }
+  .c-card small { font-size: 12px; color: var(--ink3); }
+  .c-card.win b { color: #9fd36b; }
+  .c-graph { border-radius: 10px; overflow: hidden; }
+  .c-graph svg { display: block; }
+  .c-sec { font-size: 12px; font-weight: 700; color: var(--ink3); margin-bottom: -8px; letter-spacing: .02em; }
+  .c-phase { display: grid; gap: 10px; }
+  .c-ph { display: grid; grid-template-columns: 52px 1fr 1fr; gap: 10px; align-items: center; font-size: 13px; color: var(--ink2); }
+  .c-ph .tr { position: relative; height: 22px; border-radius: 6px; background: rgba(255,255,255,.06); overflow: hidden; }
+  .c-ph .tr i { position: absolute; inset: 0 auto 0 0; border-radius: 6px; }
+  .c-ph .tr span { position: absolute; right: 8px; top: 50%; translate: 0 -50%; font-size: 12px; font-weight: 700; color: var(--ink); }
+  .c-ph .tr.none span { color: var(--ink3); right: auto; left: 8px; font-weight: 500; }
+  .c-ph.hd { font-size: 11px; color: var(--ink3); }
+  .c-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .c-chip { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.04); font-size: 13px; color: var(--ink2); }
+  .c-chip b { font-variant-numeric: tabular-nums; color: var(--ink); }
+  .c-chip b em { font-style: normal; color: var(--ink3); font-weight: 500; }
+  .c-foot { flex: none; display: grid; grid-template-columns: auto 1fr; gap: 8px; padding: 14px 20px 18px; border-top: 1px solid var(--rule); }
+  .c-foot button { height: 52px; border: 0; border-radius: 12px; font-size: 16px; font-weight: 800; }
+  .c-foot .ghost { padding: 0 20px; background: rgba(255,255,255,.08); }
+  .c-foot .main { background: #86bd4f; color: #14200a; }
+  .c-moves { display: grid; grid-template-columns: 34px 1fr 1fr; row-gap: 2px; font-size: 14px; }
+  .c-moves span { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 8px; }
+  .c-moves .n { color: var(--ink3); padding-left: 0; }
+  .c-moves .gi { width: 16px; height: 16px; font-size: 9px; }
+  .c-moves .gi svg { width: 11px; height: 11px; }
+</style>
+</head>
+<body>
+<script type="module">
+  import { mountStage, REVIEW as R, graphSvg, gradeIcon, coachPortrait, botPortrait, avatarPortrait } from './review-shared.js';
+  import { GAME, movePairs } from './shared.js';
+
+  const LABEL = { great: '매우 좋음', best: '최고', excellent: '훌륭함', good: '좋음', book: '이론', inaccuracy: '부정확', mistake: '실수', miss: '놓친 수', blunder: '블런더', brilliant: '탁월' };
+  const CHIPS = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'];
+  const color = (v) => (v >= 90 ? 'var(--grade-best)' : v >= 80 ? 'var(--grade-excellent)' : v >= 70 ? 'var(--grade-inaccuracy)' : 'var(--grade-mistake)');
+  const track = (v) => (v == null ? '<div class="tr none"><span>안 감</span></div>' : `<div class="tr"><i style="width:${v}%;background:${color(v)}"></i><span>${v}</span></div>`);
+
+  let tab = 'sum';
+  const summary = () => `
+    <div class="c-coach">${coachPortrait()}<div class="c-bubble">${R.coach}</div></div>
+    <div class="c-acc">
+      <div class="c-card win"><span class="who">${avatarPortrait(null)}${R.me.name} · 승</span><b>${R.me.acc}</b><small>정확도 · 이번 게임 레이팅 ${R.me.est}</small></div>
+      <div class="c-card"><span class="who">${botPortrait(1200)}${R.bot.name}</span><b>${R.bot.acc}</b><small>정확도 · 이번 게임 레이팅 ${R.bot.est}</small></div>
+    </div>
+    <div class="c-graph">${graphSvg({ h: 64, dark: true })}</div>
+    <div class="c-sec">단계별 정확도</div>
+    <div class="c-phase">
+      <div class="c-ph hd"><span></span><span>나</span><span>봇</span></div>
+      ${R.phases.map((p) => `<div class="c-ph"><span>${p.name}</span>${track(p.v[0])}${track(p.v[1])}</div>`).join('')}
+    </div>
+    <div class="c-sec">수 등급 <span style="font-weight:500">(나 · 봇)</span></div>
+    <div class="c-chips">
+      ${CHIPS.map((g) => `<div class="c-chip">${gradeIcon(g)}<span>${LABEL[g]}</span><b>${R.counts[g][0]} <em>· ${R.counts[g][1]}</em></b></div>`).join('')}
+    </div>`;
+  const marks = { 15: 'great', 20: 'blunder', 19: 'best', 7: 'book', 12: 'inaccuracy' };
+  const moves = () => `<div class="c-moves">${movePairs()
+    .map(([n, w, b], i) => `<span class="n">${n}.</span><span>${marks[i * 2] ? gradeIcon(marks[i * 2]) : ''}${w}</span><span>${marks[i * 2 + 1] ? gradeIcon(marks[i * 2 + 1]) : ''}${b}</span>`)
+    .join('')}</div>`;
+  const render = () => `
+    <div class="c-tabs"><button data-t="sum" class="${tab === 'sum' ? 'on' : ''}">요약</button><button data-t="mv" class="${tab === 'mv' ? 'on' : ''}">기보</button></div>
+    <div class="c-body">${tab === 'sum' ? summary() : moves()}</div>
+    <div class="c-foot"><button class="ghost">새 게임</button><button class="main">복기 시작</button></div>`;
+
+  mountStage({
+    variant: 'c',
+    panel: render,
+    afterPanel: function hook(el) {
+      el.querySelectorAll('[data-t]').forEach((b) =>
+        b.addEventListener('click', () => {
+          tab = b.dataset.t;
+          el.innerHTML = render();
+          hook(el);
+        }),
+      );
+    },
+  });
+</script>
+</body>
+</html>
