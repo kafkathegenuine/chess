@@ -5,6 +5,9 @@ import { homeBackground } from '../ui/home-backgrounds.js';
 import { getPref } from '../prefs.js';
 import { blurFilter } from '../home3d/carousel.js';
 import { attachNav } from '../ui/navbar.js';
+import { getOngoingGame } from '../storage/games-repo.js';
+import { gamePortrait } from '../ui/portrait.js';
+import { COLOR_LABEL, moveCountLabel, matchLabel } from '../ui/labels.js';
 
 /** 기물 순서 = 모드 순서: 폰 로컬, 나이트 봇, 비숍 코치, 룩 온라인 */
 const MODES = ['로컬', '봇', '코치', '온라인'];
@@ -192,11 +195,45 @@ export function mount(container) {
     })
     .catch((err) => console.error('리퀴드 글라스를 못 불러왔어요', err));
 
+  // ----- 진행 중 게임: 위쪽 가운데 작은 유리 알약(누르면 이어하기). 장면 안에 있어 WebGL 유리로 휜다 -----
+  const resume = document.createElement('a');
+  resume.className = 'home-resume glass';
+  resume.setAttribute('glass', '');
+  root.append(resume);
+  let resumeTimer = null;
+  async function refreshResume() {
+    let g = null;
+    try {
+      g = await getOngoingGame();
+    } catch {
+      /* 기록을 못 읽으면 알약 없이 */
+    }
+    if (!alive) return;
+    if (!g) {
+      resume.classList.remove('in');
+      return;
+    }
+    const plies = Math.max(0, (g.evals?.length ?? 1) - 1);
+    const side = g.myColor ? COLOR_LABEL[g.myColor] : '로컬';
+    resume.href = `#/game/${g.id}`;
+    resume.setAttribute('aria-label', `${matchLabel(g)}와 두던 게임 이어하기 (${side}, ${moveCountLabel(plies)})`);
+    resume.innerHTML = `${gamePortrait(g)}<span class="hr-meta"></span><span class="hr-go">이어하기</span>`;
+    resume.querySelector('.hr-meta').textContent = `${side} · ${moveCountLabel(plies)}`;
+    // 홈이 자리 잡은 뒤 위에서 스르륵 내려온다
+    clearTimeout(resumeTimer);
+    resumeTimer = setTimeout(() => alive && resume.classList.add('in'), 450);
+  }
+  const onGames = () => refreshResume();
+  window.addEventListener('games-changed', onGames);
+  refreshResume();
+
   document.body.classList.add('on-home');
   renderLabel();
 
   return () => {
     alive = false;
+    clearTimeout(resumeTimer);
+    window.removeEventListener('games-changed', onGames);
     offPeople();
     root.liveSource = null;
     attachNav(null);

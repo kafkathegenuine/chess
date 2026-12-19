@@ -119,6 +119,23 @@ button { font: inherit; color: inherit; }
 .home.live[data-renderer='webgl'] .nav-bar::after { display: none; }
 /* 글이 많은 팝업은 흰 기운을 넣어 어떤 배경에서도 읽히게 */
 .home .lobby-pop[glass] { --glass-tint: rgba(255, 255, 255, 0.55); }
+/* 진행 중 게임 알약(screens/home.js): 위쪽 가운데. 처음엔 화면 위에 숨어 있다가 스르륵 내려온다 */
+.home-resume {
+  position: absolute; z-index: 3; left: 0; right: 0; margin: 0 auto; width: fit-content;
+  top: calc(env(safe-area-inset-top, 0px) + 14px);
+  display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 6px;
+  --pt: 28px; --glass-tint: rgba(255, 255, 255, 0.45);
+  color: var(--text); font-size: 13px; text-decoration: none; white-space: nowrap;
+  opacity: 0; transform: translateY(-72px) scale(0.9); pointer-events: none;
+  transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.15), opacity 0.45s ease;
+}
+.home-resume.in { opacity: 1; transform: none; pointer-events: auto; }
+.home-resume .hr-meta { color: var(--caption); font-weight: 600; font-variant-numeric: tabular-nums; }
+.home-resume .hr-go { font-weight: 800; padding-left: 8px; border-left: 1px solid var(--line); }
+.bg-dark .home-resume { color: #fff; --glass-tint: rgba(20, 20, 24, 0.35); }
+.bg-dark .home-resume .hr-meta { color: rgba(255, 255, 255, 0.72); }
+.bg-dark .home-resume .hr-go { border-left-color: rgba(255, 255, 255, 0.2); }
+@media (prefers-reduced-motion: reduce) { .home-resume { transition: opacity 0.3s; transform: none; } }
 /*
  * 홈 배경(ui/home-backgrounds.js): 모든 화면 뒤 배경 층(#bg.app-bg, ui/app-backdrop.js)에 그린다. 홈은 그 위에 자기 바탕을 또 그린다.
  * 홈 밖에서는 글이 읽히게 옅은 막을 한 겹 덮는다.
