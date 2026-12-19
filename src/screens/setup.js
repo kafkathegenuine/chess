@@ -6,7 +6,11 @@ import { radioGroup } from '../ui/radio-group.js';
 import { refractGlassAll } from '../ui/glass-refraction.js';
 import { COLOR_TILES } from '../ui/color-tiles.js';
 import { botFor } from '../bot/bots.js';
+import { botPortrait } from '../ui/portrait.js';
+import { icon } from '../ui/icons.js';
 
+// 봇 목록은 두 명씩 수준별로 묶는다(제목이 들어갈 자리: 몇 번째 봇 앞인지)
+const BOT_GROUPS = [{ at: 0, title: '입문' }, { at: 2, title: '중급' }, { at: 4, title: '고급' }];
 const LEVEL_NAMES = { 400: '입문', 800: '초급', 1200: '중급', 1600: '중상급', 2000: '고급', 2400: '마스터' };
 const TITLE = { bot: '봇과 플레이', coach: '코치와 플레이' };
 // 홈 회전판과 같은 기물·바라보는 방향
@@ -28,8 +32,8 @@ export function mount(container, { mode }) {
         <div class="option-row colors queens" role="radiogroup" aria-label="내 색" data-colors></div>
       </section>
       <section>
-        <h2 class="setup-label" id="setup-level">${mode === 'coach' ? '코치 레이팅' : '봇 레이팅'}</h2>
-        <div class="option-row levels" role="radiogroup" aria-labelledby="setup-level" data-levels></div>
+        <h2 class="setup-label" id="setup-level">${mode === 'coach' ? '코치 레이팅' : '상대'}</h2>
+        <div class="${mode === 'bot' ? 'bot-list' : 'option-row levels'}" role="radiogroup" aria-labelledby="setup-level" data-levels></div>
       </section>
       <button type="button" class="btn btn-primary btn-wide" data-start>시작</button>
     </div>`;
@@ -48,8 +52,9 @@ export function mount(container, { mode }) {
       setPref('botColor', v);
     },
   );
+  const levels = root.querySelector('[data-levels]');
   radioGroup(
-    root.querySelector('[data-levels]'),
+    levels,
     BOT_LEVELS.map((l) => levelOption(l.elo, mode)),
     elo,
     (v) => {
@@ -58,8 +63,19 @@ export function mount(container, { mode }) {
     },
   );
 
+  // 봇: 수준 제목을 해당 봇 줄 앞에 끼운다
+  if (mode === 'bot') {
+    const rows = [...levels.children];
+    for (const g of BOT_GROUPS) {
+      const h = document.createElement('h3');
+      h.className = 'bot-group';
+      h.textContent = g.title;
+      levels.insertBefore(h, rows[g.at]);
+    }
+  }
+
   // 색 타일 셋과 레이팅 묶음 카드는 리퀴드 글라스
-  const tileGlass = refractGlassAll([...root.querySelectorAll('[data-colors] .option'), root.querySelector('[data-levels]')]);
+  const tileGlass = refractGlassAll([...root.querySelectorAll('[data-colors] .option'), levels]);
 
   const btn = root.querySelector('[data-start]');
   btn.addEventListener('click', async () => {
@@ -87,9 +103,17 @@ export function mount(container, { mode }) {
   };
 }
 
-/** 레벨 선택지: 레이팅 아래에 봇은 캐릭터 이름, 코치는 수준 이름(코치는 한 명이라 레이팅만 고른다) */
+/** 레벨 선택지. 봇은 한 줄에 얼굴·캐릭터 이름·레이팅(고른 줄엔 체크), 코치는 레이팅 아래 수준 이름(코치는 한 명) */
 function levelOption(elo, mode) {
-  const sub = mode === 'bot' ? botFor(elo).name : LEVEL_NAMES[elo];
+  if (mode === 'bot') {
+    const { name } = botFor(elo);
+    return {
+      value: elo,
+      label: `${name} ${elo}`,
+      html: `${botPortrait(elo)}<span class="bot-name">${name}</span><span class="bot-elo">${elo}</span><span class="bot-tick">${icon('check', 18)}</span>`,
+    };
+  }
+  const sub = LEVEL_NAMES[elo];
   return {
     value: elo,
     label: `${elo} ${sub}`,

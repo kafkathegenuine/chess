@@ -353,18 +353,18 @@ button { font: inherit; color: inherit; }
 .setup-bot .setup-label, .setup-coach .setup-label { margin: 0 0 10px 2px; font-size: 14px; font-weight: 600; letter-spacing: 0; color: var(--caption); }
 .setup { --card: rgba(17, 17, 17, 0.045); --card-line: rgba(17, 17, 17, 0.06); --pick: #111; --pick-text: #fff; --pick-soft: rgba(255, 255, 255, 0.62); }
 .bg-dark .setup { --card: rgba(255, 255, 255, 0.08); --card-line: rgba(255, 255, 255, 0.1); --pick: #f3f3f1; --pick-text: #111; --pick-soft: rgba(17, 17, 17, 0.55); }
-.option-row.queens { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.option-row.queens { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .queens .option {
-  height: 76px; display: grid; place-items: center; padding: 0;
-  position: relative; border: 0; border-radius: 20px; /* 바탕·테두리는 .glass(setup.js가 굴절을 건다) */
+  height: 56px; display: grid; place-items: center; padding: 0;
+  position: relative; border: 0; border-radius: 16px; /* 바탕·테두리는 .glass(setup.js가 굴절을 건다) */
   color: var(--text); cursor: pointer; transition: box-shadow 0.18s, background-color 0.18s, transform 0.12s;
 }
 .queens .option:active { transform: scale(0.96); }
 .queens .option[aria-checked='true'] { box-shadow: inset 0 0 0 2px var(--text), 0 10px 26px rgba(0, 0, 0, 0.1); }
-.queen-ico.cg-wrap { display: block; position: relative; width: 44px; height: 44px; }
+.queen-ico.cg-wrap { display: block; position: relative; width: 34px; height: 34px; }
 .queen-ico piece { position: absolute; inset: 0; width: 100%; height: 100%; transform: none; background-size: cover; will-change: auto; }
 .bg-dark .queen-ico piece.black { filter: drop-shadow(0 0 0.8px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.5)); }
-.random-ico { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 2px solid currentColor; font-size: 22px; font-weight: 700; line-height: 1; }
+.random-ico { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1.6px solid currentColor; font-size: 17px; font-weight: 700; line-height: 1; }
 .setup-bot .levels, .setup-coach .levels { position: relative; gap: 4px; padding: 4px; border-radius: 22px; } /* 묶음 카드는 .glass */
 .levels .option { height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 0; border-radius: 18px; background: none; color: var(--text); cursor: pointer; transition: background-color 0.18s, color 0.18s; }
 .levels .option:hover { background: var(--card); }
@@ -394,6 +394,22 @@ button { font: inherit; color: inherit; }
 .colors .option:disabled { cursor: default; }
 .colors .option:disabled:hover { color: var(--soft); }
 .colors .option[aria-checked='true']:disabled:hover { color: var(--text); }
+/* 봇: 수준별 묶음 목록(한 줄 = 얼굴·이름·레이팅). 올리면 살짝, 고르면 조금 더 칠하고 체크. 카드는 .glass */
+.bot-list { position: relative; padding: 6px 4px 4px; border-radius: 22px; }
+.bot-group { margin: 6px 12px 2px; font-size: 12px; font-weight: 600; color: var(--soft); }
+.bot-group:not(:first-child) { margin-top: 4px; }
+.bot-list .option { width: 100%; height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 14px 0 8px; border: 0; border-radius: 16px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color 0.18s; }
+.bot-list .option:hover { background: var(--card); }
+.bot-list .option[aria-checked='true'] { background: color-mix(in srgb, var(--text) 7%, transparent); }
+.bot-list .option .portrait { --pt: 38px; margin: 0; }
+/* 흰 바탕 얼굴이 밝은 카드에 묻히지 않게 옅은 테두리 */
+.bot-list .portrait::after { content: ''; position: absolute; inset: 0; border-radius: 32%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1); }
+.bot-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
+.bot-elo { font-size: 15px; font-weight: 600; color: var(--soft); font-variant-numeric: tabular-nums; }
+.bot-list .option[aria-checked='true'] .bot-name { font-weight: 700; }
+.bot-list .option[aria-checked='true'] .bot-elo { color: var(--text); }
+.bot-tick { width: 20px; display: grid; place-items: center; visibility: hidden; }
+.bot-list .option[aria-checked='true'] .bot-tick { visibility: visible; }
 /* 코치: 얇은 선으로 나눈 목록 */
 @media (max-width: 899px) {
   .setup { flex-direction: column; gap: 8px; }
@@ -403,6 +419,11 @@ button { font: inherit; color: inherit; }
   .setup-bot .setup-stage, .setup-coach .setup-stage { height: clamp(90px, calc(100svh - 610px), 260px); }
   .setup-bot h1, .setup-coach h1 { margin: 0 0 18px; font-size: 28px; }
   .setup-bot section, .setup-coach section { margin-bottom: 20px; }
+  /* 봇 목록은 길어서 줄을 조금 낮추고, 3D 기물은 남는 높이가 있을 때만 */
+  .setup-bot .setup-stage { height: clamp(0px, calc(100svh - 700px), 220px); }
+  .bot-list .option { height: 46px; }
+  .bot-list .option .portrait { --pt: 34px; }
+  .bot-group { margin: 4px 12px 0; }
 }
 
 /* ---------- 게임·복기 화면 ---------- */

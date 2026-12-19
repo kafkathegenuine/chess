@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>시안 · 봇과 플레이 상대 고르기(레퍼런스)</title>
+<style>
+  /* 시안 페이지 틀: 진짜 앱 CSS(app.css) 위에 세 화면을 나란히 */
+  .mock-bar { position: fixed; top: 14px; left: 50%; translate: -50% 0; z-index: 50; display: flex; gap: 6px; padding: 5px; }
+  .mock-bar.glass { border-radius: 999px; }
+  .mock-bar button { height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 13px; font-weight: 600; color: #111; cursor: pointer; }
+  .mock-bar button[aria-pressed='true'] { background: #111; color: #fff; }
+  .bg-dark .mock-bar button { color: rgba(255, 255, 255, 0.75); }
+  .bg-dark .mock-bar button[aria-pressed='true'] { background: #f3f3f1; color: #111; }
+  .mock { display: flex; flex-wrap: wrap; justify-content: center; gap: 56px; padding: 80px 24px 60px; }
+  .mock .setup { min-height: 0; display: block; padding: 0; }
+  .mock .glass { position: relative; }
+  .mock-col { width: min(380px, 100%); }
+  .mock-tag { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--soft); }
+  .mock-note { margin: 0 0 22px; font-size: 13px; line-height: 1.5; color: var(--caption); }
+  .mock .setup h1 { margin: 0 0 22px; }
+  .mock .setup section { margin-bottom: 24px; }
+
+  /* 내 색 타일: 지금(76px)보다 작게 */
+  .mock .queens { gap: 8px; }
+  .mock .queens .option { height: 56px; border-radius: 16px; }
+  .mock .queens .queen-ico.cg-wrap { width: 34px; height: 34px; }
+  .mock .queens .random-ico { width: 30px; height: 30px; font-size: 17px; border-width: 1.6px; }
+
+  /* 공통: 줄 하나 = 얼굴 · 이름 · 레이팅. 올리면 살짝, 고르면 조금 더(대비되는 색은 쓰지 않는다) */
+  .mock .pick button { width: 100%; display: flex; align-items: center; gap: 12px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color 0.18s, box-shadow 0.18s; }
+  .mock .pick .portrait { --pt: 40px; box-shadow: inset 0 0 0 1px var(--card-line); }
+  .mock .pick .name { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
+  .mock .pick .elo { font-size: 15px; font-weight: 600; color: var(--soft); font-variant-numeric: tabular-nums; }
+  .mock .pick button[aria-checked='true'] .elo { color: var(--text); }
+  .mock .pick button[aria-checked='true'] .name { font-weight: 700; }
+  /* 흰 바탕 얼굴이 밝은 카드에 묻히지 않게 옅은 테두리 */
+  .mock .pick .portrait::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); pointer-events: none; }
+
+  /* ---------- 시안 1: 애플 HIG 목록 — 그룹 카드, 이름에 맞춘 안쪽 구분선, 고른 줄에만 체크 ---------- */
+  .mock .v1 { list-style: none; margin: 0; padding: 0 0 0 0; border-radius: 22px; overflow: hidden; }
+  .mock .v1 button { height: 58px; padding: 0 16px 0 12px; border-radius: 0; }
+  .mock .v1 li + li button .line { box-shadow: inset 0 1px 0 var(--card-line); }
+  .mock .v1 .line { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 10px; }
+  .mock .v1 button:hover { background: var(--card); }
+  .mock .v1 button:active { background: color-mix(in srgb, var(--text) 10%, transparent); }
+  .mock .v1 .tick { width: 20px; display: grid; place-items: center; color: var(--text); visibility: hidden; }
+  .mock .v1 button[aria-checked='true'] .tick { visibility: visible; }
+
+  /* ---------- 시안 2: chess.com — 고른 상대를 위에 크게(얼굴·이름·레이팅·말풍선), 아래 목록 ---------- */
+  .mock .v2-hero { display: flex; align-items: flex-end; gap: 12px; margin: 0 0 12px; }
+  .mock .v2-hero .portrait { --pt: 64px; }
+  .mock .v2-hero .who { flex: 1; min-width: 0; }
+  .mock .v2-hero .bubble-mini { position: relative; display: inline-block; margin: 0 0 8px; padding: 8px 12px; border-radius: 14px 14px 14px 4px; background: #fff; color: #111; font-size: 13px; line-height: 1.4; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08); }
+  .mock .v2-hero .nm { display: flex; align-items: baseline; gap: 6px; font-size: 16px; font-weight: 700; }
+  .mock .v2-hero .nm span { font-size: 13px; font-weight: 600; color: var(--soft); font-variant-numeric: tabular-nums; }
+  .mock .v2 { list-style: none; margin: 0; padding: 4px; border-radius: 22px; }
+  .mock .v2 button { height: 50px; padding: 0 14px 0 6px; border-radius: 16px; }
+  .mock .v2 .portrait { --pt: 36px; }
+  .mock .v2 button:hover { background: var(--card); }
+  .mock .v2 button[aria-checked='true'] { background: color-mix(in srgb, var(--text) 9%, transparent); }
+
+  /* ---------- 시안 3: chess.com 묶음 — 수준별 제목 아래 두 명씩, 고른 줄에 체크 ---------- */
+  .mock .v3 { margin: 0; padding: 6px 4px 4px; border-radius: 22px; }
+  .mock .v3 h3 { margin: 6px 12px 2px; font-size: 12px; font-weight: 600; color: var(--soft); }
+  .mock .v3 ul { list-style: none; margin: 0 0 4px; padding: 0; }
+  .mock .v3 button { height: 52px; padding: 0 14px 0 8px; border-radius: 16px; }
+  .mock .v3 .portrait { --pt: 38px; }
+  .mock .v3 button:hover { background: var(--card); }
+  .mock .v3 button[aria-checked='true'] { background: color-mix(in srgb, var(--text) 7%, transparent); }
+  .mock .v3 .tick { width: 20px; display: grid; place-items: center; color: var(--text); visibility: hidden; }
+  .mock .v3 button[aria-checked='true'] .tick { visibility: visible; }
+  .mock-ref { margin: -14px 0 22px; font-size: 12px; color: var(--soft); }
+</style>
+</head>
+<body>
+<div id="bg" class="app-bg" aria-hidden="true"></div>
+<div class="mock-bar glass" data-bar>
+  <button type="button" data-bg="golden" aria-pressed="true">어두운 배경</button>
+  <button type="button" data-bg="pastel" aria-pressed="false">밝은 배경</button>
+</div>
+<div id="app">
+  <div class="mock" data-mock></div>
+</div>
+<script type="module">
+  import 'chessground/assets/chessground.base.css';
+  import 'chessground/assets/chessground.cburnett.css';
+  import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+  import '../src/styles/app.css';
+  import { BOTS } from '../src/bot/bots.js';
+  import { botPortrait } from '../src/ui/portrait.js';
+  import { COLOR_TILES } from '../src/ui/color-tiles.js';
+  import { radioGroup } from '../src/ui/radio-group.js';
+  import { refractGlass, refractGlassAll } from '../src/ui/glass-refraction.js';
+  import { homeBackground } from '../src/ui/home-backgrounds.js';
+  import { icon } from '../src/ui/icons.js';
+
+  const VARIANTS = [
+    { tag: '시안 1 · 그룹 목록 + 체크', ref: '참고: 애플 HIG 목록·표(선택지 목록은 고른 줄에만 체크, 누르는 순간만 잠깐 칠함)', note: '유리 카드 하나에 줄. 구분선은 이름부터, 레이팅은 오른쪽 옅게, 고른 줄은 칠하지 않고 체크만.', build: build1 },
+    { tag: '시안 2 · 고른 상대 크게 + 목록', ref: '참고: chess.com 봇과 플레이(고른 봇을 위에 얼굴·이름·레이팅·말풍선으로)', note: '고른 캐릭터가 위에서 첫인사를 하고, 아래 목록에서 바꾼다. 고른 줄은 옅게 칠하기만.', build: build2 },
+    { tag: '시안 3 · 수준별 묶음', ref: '참고: chess.com 봇 목록(초심자·중급·고급처럼 수준별로 묶음)', note: '입문·중급·고급 제목 아래 두 명씩. 고른 줄은 옅게 칠하고 체크.', build: build3 },
+  ];
+
+  const row = (b, inner) => `<li><button type="button" data-elo="${b.elo}" aria-label="${b.name} ${b.elo}">${inner}</button></li>`;
+  const tick = () => `<span class="tick">${icon('check', 18)}</span>`;
+  const nameElo = (b) => `<span class="name">${b.name}</span><span class="elo">${b.elo}</span>`;
+  const root = document.querySelector('[data-mock]');
+  for (const v of VARIANTS) {
+    const col = document.createElement('div');
+    col.className = 'mock-col';
+    col.innerHTML = `
+      <p class="mock-tag">${v.tag}</p>
+      <p class="mock-note">${v.note}</p>
+      <p class="mock-ref">${v.ref}</p>
+      <div class="setup setup-bot">
+        <h1>봇과 플레이</h1>
+        <section><div class="option-row colors queens" role="radiogroup" aria-label="내 색" data-colors></div></section>
+        <section><h2 class="setup-label">상대</h2><div class="pick" data-pick></div></section>
+        <button type="button" class="btn btn-primary btn-wide">시작</button>
+      </div>`;
+    root.append(col);
+    radioGroup(col.querySelector('[data-colors]'), COLOR_TILES, 'white', () => {});
+    refractGlassAll(col.querySelectorAll('[data-colors] .option'));
+    v.build(col.querySelector('[data-pick]'));
+  }
+  refractGlassAll([document.querySelector('[data-bar]')]);
+
+  // 고르기 공통: 버튼들 중 하나만 aria-checked
+  function selectable(host, start, onPick) {
+    const buttons = [...host.querySelectorAll('button')];
+    const set = (elo) => {
+      buttons.forEach((b) => b.setAttribute('aria-checked', String(+b.dataset.elo === elo)));
+      onPick?.(elo);
+    };
+    buttons.forEach((b) => {
+      b.setAttribute('role', 'radio');
+      b.addEventListener('click', () => set(+b.dataset.elo));
+    });
+    set(start);
+  }
+
+
+  function build1(host) {
+    host.innerHTML = `<ul class="v1 glass" role="radiogroup" aria-label="상대">${BOTS.map((b) =>
+      row(b, `${botPortrait(b.elo)}<span class="line">${nameElo(b)}${tick()}</span>`),
+    ).join('')}</ul>`;
+    refractGlass(host.firstElementChild);
+    selectable(host.querySelector('ul'), 800);
+  }
+
+  function build2(host) {
+    host.innerHTML = `
+      <div class="v2-hero"><span data-face></span><div class="who"><p class="bubble-mini" data-line></p><div class="nm"><b data-name></b><span data-elo></span></div></div></div>
+      <ul class="v2 glass" role="radiogroup" aria-label="상대">${BOTS.map((b) => row(b, `${botPortrait(b.elo)}${nameElo(b)}`)).join('')}</ul>`;
+    refractGlass(host.querySelector('ul'));
+    selectable(host.querySelector('ul'), 800, (elo) => {
+      const b = BOTS.find((x) => x.elo === elo);
+      host.querySelector('[data-face]').innerHTML = botPortrait(elo);
+      host.querySelector('[data-line]').textContent = b.greet[0];
+      host.querySelector('[data-name]').textContent = b.name;
+      host.querySelector('[data-elo]').textContent = elo;
+    });
+  }
+
+  function build3(host) {
+    const groups = [['입문', BOTS.slice(0, 2)], ['중급', BOTS.slice(2, 4)], ['고급', BOTS.slice(4, 6)]];
+    host.innerHTML = `<div class="v3 glass" role="radiogroup" aria-label="상대">${groups
+      .map(([title, list]) => `<h3>${title}</h3><ul>${list.map((b) => row(b, `${botPortrait(b.elo)}${nameElo(b)}${tick()}`)).join('')}</ul>`)
+      .join('')}</div>`;
+    refractGlass(host.firstElementChild);
+    selectable(host.firstElementChild, 800);
+  }
+
+  // 배경 바꾸기(진짜 앱과 같은 배경 층·글자 톤)
+  function applyBg(id) {
+    const bg = homeBackground(id);
+    document.getElementById('bg').dataset.bg = bg.id;
+    document.body.classList.toggle('bg-dark', bg.tone === 'dark');
+    document.body.style.backgroundColor = bg.base;
+    document.querySelectorAll('[data-bar] button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.bg === id)));
+  }
+  document.querySelectorAll('[data-bar] button').forEach((b) => b.addEventListener('click', () => applyBg(b.dataset.bg)));
+  applyBg('golden');
+</script>
+</body>
+</html>
