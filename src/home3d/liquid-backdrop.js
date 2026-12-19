@@ -1,10 +1,14 @@
 /*
  * 홈 리퀴드 글라스의 배경: 홈 배경 그림을 화면 크기 캔버스에 깔아 유리 장면(vendor/liquid-glass.js의 liveSource)에 넘긴다.
  */
-import goldenUrl from '../assets/backgrounds/golden-dark.webp?url';
+import macUrl from '../assets/backgrounds/mac.webp?url';
 import pastelUrl from '../assets/backgrounds/pastel-glass.webp?url';
 import foldsUrl from '../assets/backgrounds/dark-folds.webp?url';
 import warmUrl from '../assets/backgrounds/warm-light.webp?url';
+import frierenNightUrl from '../assets/backgrounds/frieren-night.webp?url';
+import forestPathUrl from '../assets/backgrounds/forest-path.webp?url';
+import whiteCastleUrl from '../assets/backgrounds/white-castle.webp?url';
+import cometNightUrl from '../assets/backgrounds/comet-night.webp?url';
 
 /** 그림(iw×ih)을 w×h를 꽉 채우게(넘치는 쪽은 가운데를 자르게) 놓을 자리. 크기를 모르면 null */
 export function coverRect(iw, ih, w, h) {
@@ -40,7 +44,16 @@ const PAINT = {
     g.fillRect(0, 0, w, h);
   },
 };
-const IMAGES = { golden: goldenUrl, 'pastel-glass': pastelUrl, folds: foldsUrl, warm: warmUrl };
+const IMAGES = {
+  golden: macUrl,
+  'pastel-glass': pastelUrl,
+  folds: foldsUrl,
+  warm: warmUrl,
+  'frieren-night': frierenNightUrl,
+  'forest-path': forestPathUrl,
+  'white-castle': whiteCastleUrl,
+  'comet-night': cometNightUrl,
+};
 
 const cache = new Map();
 /** 홈 배경 id의 그림(캔버스나 이미지). 한 번 만들면 다시 쓴다 */

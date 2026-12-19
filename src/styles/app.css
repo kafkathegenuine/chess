@@ -130,10 +130,14 @@ button { font: inherit; color: inherit; }
 .bg-dark .app-bg::after { background: rgba(0, 0, 0, 0.32); }
 .home[data-bg='fog'], .app-bg[data-bg='fog'] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"), radial-gradient(60% 50% at 50% 35%, #fff 0, transparent 70%), linear-gradient(180deg, #cfe0f2 0%, #e9eef4 60%, #d6dde6 100%); }
 .home[data-bg='white'], .app-bg[data-bg='white'] { background: #fff; }
-.home[data-bg='golden'], .app-bg[data-bg='golden'] { background: #14151f url('../assets/backgrounds/golden-dark.webp') center / cover no-repeat; }
+.home[data-bg='golden'], .app-bg[data-bg='golden'] { background: #191928 url('../assets/backgrounds/mac.webp') center / cover no-repeat; }
 .home[data-bg='pastel-glass'], .app-bg[data-bg='pastel-glass'] { background: #f6e6dc url('../assets/backgrounds/pastel-glass.webp') center / cover no-repeat; }
 .home[data-bg='folds'], .app-bg[data-bg='folds'] { background: #0c0c0b url('../assets/backgrounds/dark-folds.webp') center / cover no-repeat; }
 .home[data-bg='warm'], .app-bg[data-bg='warm'] { background: #8a6a52 url('../assets/backgrounds/warm-light.webp') center / cover no-repeat; }
+.home[data-bg='frieren-night'], .app-bg[data-bg='frieren-night'] { background: #38555d url('../assets/backgrounds/frieren-night.webp') center / cover no-repeat; }
+.home[data-bg='forest-path'], .app-bg[data-bg='forest-path'] { background: #46613b url('../assets/backgrounds/forest-path.webp') center / cover no-repeat; }
+.home[data-bg='white-castle'], .app-bg[data-bg='white-castle'] { background: #e1e5e6 url('../assets/backgrounds/white-castle.webp') center / cover no-repeat; }
+.home[data-bg='comet-night'], .app-bg[data-bg='comet-night'] { background: #1b314f url('../assets/backgrounds/comet-night.webp') center / cover no-repeat; }
 /* 어두운 배경: 기물 이름을 밝게(팝업은 흰 유리라 그대로) */
 .bg-dark .home-tag { color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45); }
 .bg-dark .home-tag-sub { color: rgba(255, 255, 255, 0.7); }
