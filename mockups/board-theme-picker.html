@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>시안 · 보드 테마 고르면서 바로 보기</title>
+<style>
+  /* 시안 페이지 틀: 진짜 앱 CSS 위에 설정 화면 네 가지를 나란히. 보드는 실제와 같은 chessground + staunty */
+  .mock-bar { position: fixed; top: 14px; left: 50%; translate: -50% 0; z-index: 50; display: flex; gap: 6px; padding: 5px; border-radius: 999px; }
+  .mock-bar button { height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 13px; font-weight: 600; color: #111; cursor: pointer; }
+  .mock-bar button[aria-pressed='true'] { background: #111; color: #fff; }
+  .bg-dark .mock-bar button { color: rgba(255, 255, 255, 0.75); }
+  .bg-dark .mock-bar button[aria-pressed='true'] { background: #f3f3f1; color: #111; }
+
+  .mock { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 48px; padding: 80px 24px 60px; }
+  .mock-col { width: min(400px, 100%); }
+  .mock-col.wide { width: min(820px, 100%); }
+  .mock-tag { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--soft); }
+  .mock-note { margin: 0 0 18px; font-size: 13px; line-height: 1.5; color: var(--caption); }
+  .mock .profile-page { padding: 0; min-height: 0; }
+  .mock .pf-card { position: relative; }
+  .mock .pf-head { margin: 0 0 14px; font-size: 17px; font-weight: 700; text-align: center; }
+  /* 각 시안의 휴대폰 틀: 높이를 정해 두고 안에서 스크롤(고정 미리보기가 어떻게 붙는지 보이게) */
+  .phone { height: 720px; overflow: auto; padding: 4px 2px 20px; border-radius: 28px; }
+  .wide .phone { height: auto; overflow: visible; }
+  .mock .wide .profile-page { max-width: none; } /* 프로필 화면은 폭 560px이라 이 시안만 넓힌다(실제로 하면 이 하위 화면만 넓어짐) */
+
+  /* 미리보기 보드: --board-bg를 이 요소에만 걸어 시안마다 따로 바뀐다 */
+  .pv { position: relative; width: 100%; aspect-ratio: 1; }
+  .pv.board { width: 100%; height: auto; }
+  .pv .cg-wrap { width: 100%; height: 100%; }
+  .pv.texture coords coord { opacity: 1 !important; color: rgba(255, 255, 255, 0.92) !important; text-shadow: 0 0 2px rgba(0, 0, 0, 0.45) !important; }
+  .mock .pv-card.glass, .mock .v3 .tiles.glass { border-radius: 26px; } /* 기본 .glass(알약 모양)보다 우선 */
+  .pv-card { padding: 12px; border-radius: 26px; }
+  .pv-card .pv { border-radius: 12px; overflow: hidden; }
+  .pv-name { margin: 10px 2px 0; display: flex; justify-content: space-between; font-size: 14px; font-weight: 650; color: var(--text); }
+  .pv-name small { font-size: 12px; font-weight: 500; color: var(--soft); }
+
+  /* 시안 1: 미리보기 카드를 위에 붙여 두고 아래 목록 */
+  .v1 .pv-card { position: sticky; top: 0; z-index: 2; margin-bottom: 14px; }
+  .v1 .pv-card .pv { width: 72%; margin: 0 auto; }
+
+  /* 시안 2: 큰 보드 + 아래 가로 칩 줄 */
+  .v2 .chips { display: flex; gap: 10px; overflow-x: auto; padding: 14px 4px 6px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .v2 .chips::-webkit-scrollbar { display: none; }
+  .v2 .chip { flex: none; display: grid; justify-items: center; gap: 6px; width: 62px; padding: 0; border: 0; background: none; color: var(--caption); font: inherit; font-size: 12px; cursor: pointer; scroll-snap-align: center; }
+  .v2 .chip i { width: 52px; height: 52px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--card-line); transition: box-shadow 0.18s, transform 0.12s; background-size: cover !important; }
+  .v2 .chip:hover i { transform: translateY(-2px); }
+  .v2 .chip[aria-checked='true'] { color: var(--text); font-weight: 700; }
+  .v2 .chip[aria-checked='true'] i { box-shadow: 0 0 0 2px var(--bg-ring, #fff), 0 0 0 4px var(--text); }
+  .bg-dark .v2 .chip[aria-checked='true'] i { box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6), 0 0 0 4px var(--text); }
+  .v2 .group-name { margin: 10px 4px 0; font-size: 12px; font-weight: 600; color: var(--soft); }
+
+  /* 시안 3: 고르는 칸 자체가 작은 보드 조각(4×4, 기물 포함) */
+  .v3 .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 12px; border-radius: 26px; }
+  .v3 .tile { position: relative; display: grid; gap: 7px; padding: 0 0 8px; border: 0; border-radius: 16px; background: none; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; transition: background-color 0.18s; }
+  .v3 .tile:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+  .v3 .tile .crop { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--card-line); }
+  .v3 .tile[aria-checked='true'] .crop { box-shadow: 0 0 0 2.5px var(--text); }
+  .v3 .tile .nm { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; }
+  .v3 .tile .tick { visibility: hidden; display: grid; }
+  .v3 .tile[aria-checked='true'] .tick { visibility: visible; }
+  .crop .sq { position: absolute; inset: 0; }
+  .mock .v3 .crop piece { position: absolute; width: 25%; height: 25%; background-size: cover; transform: none; }
+
+  /* 시안 4: PC는 보드 왼쪽·목록 오른쪽(대국 화면처럼), 모바일은 시안 1처럼 */
+  .v4 .split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+  .v4 .split .pv-card { position: sticky; top: 80px; }
+  @media (max-width: 899px) {
+    .v4 .split { grid-template-columns: 1fr; }
+    .v4 .split .pv-card { top: 0; z-index: 2; }
+    .mock { gap: 36px; padding: 70px 12px 40px; }
+    .phone { height: auto; overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<div id="bg" class="app-bg" aria-hidden="true"></div>
+<div class="mock-bar glass" data-bar>
+  <button type="button" data-bg="golden" aria-pressed="false">어두운 배경</button>
+  <button type="button" data-bg="pastel" aria-pressed="true">밝은 배경</button>
+</div>
+<div id="app">
+  <div class="mock" data-mock></div>
+</div>
+<script type="module">
+  import 'chessground/assets/chessground.base.css';
+  import 'chessground/assets/chessground.brown.css';
+  import '../src/styles/pieces.css';
+  import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+  import '../src/styles/app.css';
+  import { Chessground } from 'chessground';
+  import { BOARD_THEMES, boardBackground, boardSwatchBackground } from '../src/ui/board-themes.js';
+  import { refractGlass, refractGlassAll } from '../src/ui/glass-refraction.js';
+  import { homeBackground } from '../src/ui/home-backgrounds.js';
+  import { icon } from '../src/ui/icons.js';
+
+  // 미리보기 국면: 기물이 섞인 중반(흑 기물이 어두운 칸에 있는지도 보이게), 마지막 수 표시
+  const FEN = 'r1bq1rk1/pp2bppp/2n1pn2/2pp4/3P1B2/2PBPN2/PP1N1PPP/R2QK2R w KQ - 0 8';
+  const LAST = ['c7', 'c5'];
+  const SOLID = BOARD_THEMES.filter((t) => !t.image);
+  const TEXTURES = BOARD_THEMES.filter((t) => t.image);
+
+  // 미리보기 보드 하나: 테마를 바꾸면 이 요소의 --board-bg만 갈아 끼운다
+  function previewBoard(host) {
+    const el = document.createElement('div');
+    el.className = 'pv board';
+    host.append(el);
+    Chessground(el, { fen: FEN, viewOnly: true, coordinates: true, lastMove: LAST, animation: { enabled: false } });
+    return (t) => {
+      el.style.setProperty('--board-bg', boardBackground(t));
+      el.style.setProperty('--sq-last', t.last ?? 'rgba(250, 215, 110, 0.45)');
+      el.classList.toggle('texture', Boolean(t.image));
+    };
+  }
+
+  // 줄 목록(지금 설정 화면과 같은 모양): 고른 줄에 체크
+  function themeRows(host, onPick, current) {
+    host.setAttribute('role', 'radiogroup');
+    const render = (id) => {
+      host.innerHTML = BOARD_THEMES.map(
+        (t) => `<button type="button" class="pf-row" role="radio" data-id="${t.id}" aria-checked="${t.id === id}"><i class="pf-swatch big" style='background:${boardSwatchBackground(t)}'></i><span class="pf-label">${t.name}</span><span class="pf-check">${t.id === id ? icon('check', 20) : ''}</span></button>`,
+      ).join('');
+      host.querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', () => { render(b.dataset.id); onPick(b.dataset.id); }));
+    };
+    render(current);
+  }
+
+  const find = (id) => BOARD_THEMES.find((t) => t.id === id);
+  const START = 'wood4';
+  const root = document.querySelector('[data-mock]');
+  const col = (tag, note, cls = '') => {
+    const c = document.createElement('div');
+    c.className = `mock-col ${cls}`;
+    c.innerHTML = `<p class="mock-tag">${tag}</p><p class="mock-note">${note}</p><div class="phone"><div class="profile-page"><p class="pf-head">보드 테마</p><div data-body></div></div></div>`;
+    root.append(c);
+    return c.querySelector('[data-body]');
+  };
+  const nameLine = (t) => `<span>${t.name}</span><small>${t.image ? '질감' : '단색'}</small>`;
+
+  // ---------- 시안 1: 위에 붙은 미리보기 + 아래 목록 ----------
+  {
+    const body = col('시안 1 · 위에 붙은 미리보기 + 목록', '지금 목록 그대로, 맨 위에 실제 보드 미리보기 카드. 목록을 내려도 미리보기는 위에 붙어 있어요.');
+    body.classList.add('v1');
+    body.innerHTML = `<div class="pv-card glass" data-pv></div><div class="pf-card glass" data-list></div>`;
+    const set = previewBoard(body.querySelector('[data-pv]'));
+    set(find(START));
+    themeRows(body.querySelector('[data-list]'), (id) => set(find(id)), START);
+  }
+
+  // ---------- 시안 2: 큰 보드 + 가로 칩 ----------
+  {
+    const body = col('시안 2 · 큰 보드 + 가로로 넘기는 칩', '보드를 크게 두고, 그 아래 동그란 네모 칩을 옆으로 넘기며 고르기. 단색·질감 두 줄.');
+    body.classList.add('v2');
+    body.innerHTML = `<div class="pv-card glass"><div data-pv></div><p class="pv-name" data-name></p></div>
+      <p class="group-name">단색</p><div class="chips" role="radiogroup" aria-label="단색" data-chips="solid"></div>
+      <p class="group-name">질감</p><div class="chips" role="radiogroup" aria-label="질감" data-chips="texture"></div>`;
+    const set = previewBoard(body.querySelector('[data-pv]'));
+    const pick = (id) => {
+      const t = find(id);
+      set(t);
+      body.querySelector('[data-name]').innerHTML = nameLine(t);
+      body.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-checked', String(c.dataset.id === id)));
+    };
+    for (const [key, list] of [['solid', SOLID], ['texture', TEXTURES]]) {
+      const host = body.querySelector(`[data-chips="${key}"]`);
+      host.innerHTML = list.map((t) => `<button type="button" class="chip" role="radio" data-id="${t.id}" aria-label="${t.name}"><i style='background:${boardSwatchBackground(t)}'></i>${t.name}</button>`).join('');
+    }
+    body.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => pick(c.dataset.id)));
+    pick(START);
+  }
+
+  // ---------- 시안 3: 고르는 칸 자체가 보드 조각 ----------
+  {
+    const body = col('시안 3 · 칸마다 작은 보드 조각', '따로 미리보기 없이, 고르는 칸 하나하나가 기물이 놓인 4×4 보드 조각. 한눈에 비교돼요.');
+    body.classList.add('v3');
+    // 보드 오른쪽 아래 4×4(e1~h4): 백 킹·룩·폰과 흑 기물 하나가 섞이게
+    const PIECES = [
+      ['king', 'white', 0, 3], ['rook', 'white', 3, 3], ['pawn', 'white', 1, 2], ['pawn', 'white', 2, 2], ['pawn', 'white', 3, 2],
+      ['knight', 'white', 1, 1], ['bishop', 'black', 0, 0], ['pawn', 'black', 3, 0],
+    ];
+    const crop = (t) => {
+      // 질감 판은 그림의 오른쪽 아래 1/4(e1~h4)을 확대해서 쓴다
+      const bg = t.image ? `url("${t.image}") 100% 100% / 200% 200%` : `repeating-conic-gradient(${t.dark} 0 25%, ${t.light} 0 50%) 0 0 / 50% 50%`;
+      return `<span class="crop cg-wrap"><span class="sq" style='background:${bg}'></span>${PIECES.map(([r, c, x, y]) => `<piece class="${r} ${c}" style="left:${x * 25}%;top:${y * 25}%"></piece>`).join('')}</span>`;
+    };
+    body.innerHTML = `<div class="tiles glass" role="radiogroup" aria-label="보드 테마">${BOARD_THEMES.map(
+      (t) => `<button type="button" class="tile" role="radio" data-id="${t.id}" aria-checked="${t.id === START}">${crop(t)}<span class="nm">${t.name}<span class="tick">${icon('check', 16)}</span></span></button>`,
+    ).join('')}</div>`;
+    body.querySelectorAll('.tile').forEach((b) =>
+      b.addEventListener('click', () => body.querySelectorAll('.tile').forEach((x) => x.setAttribute('aria-checked', String(x === b)))),
+    );
+  }
+
+  // ---------- 시안 4: PC는 좌우로 나눔 ----------
+  {
+    const body = col('시안 4 · PC는 보드 왼쪽, 목록 오른쪽', '대국 화면처럼 큰 보드 옆에 목록. 모바일(900px 미만)에서는 시안 1처럼 위아래로 바뀌어요.', 'wide');
+    body.classList.add('v4');
+    body.innerHTML = `<div class="split"><div class="pv-card glass"><div data-pv></div><p class="pv-name" data-name></p></div><div class="pf-card glass" data-list></div></div>`;
+    const set = previewBoard(body.querySelector('[data-pv]'));
+    const pick = (id) => { set(find(id)); body.querySelector('[data-name]').innerHTML = nameLine(find(id)); };
+    pick(START);
+    themeRows(body.querySelector('[data-list]'), pick, START);
+  }
+
+  refractGlassAll(document.querySelectorAll('.glass'));
+
+  function applyBg(id) {
+    const bg = homeBackground(id);
+    document.getElementById('bg').dataset.bg = bg.id;
+    document.body.classList.toggle('bg-dark', bg.tone === 'dark');
+    document.body.style.backgroundColor = bg.base;
+    document.querySelectorAll('[data-bar] button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.bg === id)));
+  }
+  document.querySelectorAll('[data-bar] button').forEach((b) => b.addEventListener('click', () => applyBg(b.dataset.bg)));
+  applyBg('pastel');
+</script>
+</body>
+</html>

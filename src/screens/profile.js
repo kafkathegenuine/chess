@@ -63,7 +63,10 @@ export function mount(container, params = {}) {
   });
 
   if (page === 'edit') offs.push(mountProfileEditor(body));
-  else if (page === 'background' || page === 'board') mountThemeList(card(), page);
+  else if (page === 'background' || page === 'board') {
+    const off = mountThemeList(card(), page);
+    if (off) offs.push(off);
+  }
   else if (page === 'license') {
     card().innerHTML = `
       <p class="pf-credit">3D 기물 <a href="${MODEL_URL}" target="_blank" rel="noopener">"A Beautiful Game"</a><small>Khronos Group glTF Sample Assets · <a href="${LICENSE_URL}" target="_blank" rel="noopener">CC BY 4.0</a></small></p>

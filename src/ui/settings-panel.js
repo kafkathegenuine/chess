@@ -8,6 +8,7 @@ import { HOME_BACKGROUNDS, homeBackground } from './home-backgrounds.js';
 import { refreshBackdrop } from './app-backdrop.js';
 import { playMoveSound } from './sound.js';
 import { icon } from './icons.js';
+import { Chessground } from 'chessground';
 
 const chev = `<span class="pf-chev">${icon('next', 18)}</span>`;
 const boardSwatch = (t, cls = 'pf-swatch') => `<i class="${cls}" style='background:${boardSwatchBackground(t)}'></i>`;
@@ -66,6 +67,7 @@ function switchRow(pref, iconName, label) {
  * @param {'background' | 'board'} kind
  */
 export function mountThemeList(host, kind) {
+  if (kind === 'board') return mountBoardPicker(host);
   const isBg = kind === 'background';
   const items = isBg ? HOME_BACKGROUNDS : BOARD_THEMES;
   const current = () => (isBg ? homeBackground(getPref('homeBg')).id : currentBoard().id);
@@ -149,4 +151,61 @@ export function mountDataCard(host) {
     await deleteAllGames();
     await alertDialog({ title: '기록을 모두 삭제했어요' });
   });
+}
+
+// 보드 미리보기 국면: 기물이 섞인 중반(흑 기물이 어두운 칸에서 잘 보이는지도 보이게), 마지막 수 표시
+const PREVIEW_FEN = 'r1bq1rk1/pp2bppp/2n1pn2/2pp4/3P1B2/2PBPN2/PP1N1PPP/R2QK2R w KQ - 0 8';
+const PREVIEW_LAST = ['c7', 'c5'];
+
+/**
+ * 보드 테마 하위 화면: 위에 실제 보드 미리보기(대국판과 같은 그림), 아래 단색·질감 칩 두 줄을 옆으로 넘기며 고른다.
+ * 칩을 누르면 설정이 바로 바뀌고 미리보기도 같은 CSS 변수(--board-bg)로 따라 바뀐다.
+ * @returns {() => void} 화면을 떠날 때 부르는 정리 함수
+ */
+function mountBoardPicker(host) {
+  host.classList.add('board-picker');
+  host.innerHTML = `
+    <div class="bp-board board" data-board></div>
+    <p class="bp-name" data-name></p>
+    ${[BOARD_THEMES.filter((t) => !t.image), BOARD_THEMES.filter((t) => t.image)]
+      .map((list) => `<div class="bp-chips" role="radiogroup" aria-label="보드 테마">${list.map((t) => `<button type="button" class="bp-chip" role="radio" data-id="${t.id}" aria-label="${t.name}">${boardSwatch(t, 'bp-sw')}<span></span></button>`).join('')}</div>`)
+      .join('')}`;
+  host.querySelectorAll('.bp-chip').forEach((b) => {
+    b.querySelector('span').textContent = BOARD_THEMES.find((t) => t.id === b.dataset.id).name;
+    b.addEventListener('click', () => {
+      setPref('boardTheme', b.dataset.id);
+      applyBoardTheme(b.dataset.id);
+      paint();
+    });
+  });
+  const cg = Chessground(host.querySelector('[data-board]'), {
+    fen: PREVIEW_FEN,
+    viewOnly: true,
+    coordinates: Boolean(getPref('showCoords')),
+    lastMove: PREVIEW_LAST,
+    animation: { enabled: false },
+  });
+  function paint() {
+    const id = currentBoard().id;
+    host.querySelector('[data-name]').textContent = currentBoard().name;
+    host.querySelectorAll('.bp-chip').forEach((b) => {
+      const on = b.dataset.id === id;
+      b.setAttribute('aria-checked', String(on));
+      b.tabIndex = on ? 0 : -1;
+    });
+  }
+  // 방향키로 옆 칩(두 줄을 이어서)
+  host.addEventListener('keydown', (e) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step || !e.target.closest('.bp-chip')) return;
+    e.preventDefault();
+    const chips = [...host.querySelectorAll('.bp-chip')];
+    const next = chips[(chips.indexOf(e.target.closest('.bp-chip')) + step + chips.length) % chips.length];
+    next.click();
+    next.focus();
+    next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
+  paint();
+  host.querySelector('.bp-chip[aria-checked="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  return () => cg.destroy();
 }
