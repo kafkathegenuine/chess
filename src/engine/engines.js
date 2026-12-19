@@ -6,13 +6,13 @@ let analysisEngine = null;
 let playEngine = null;
 
 /**
- * 대국용 엔진(실력 제한). 봇의 수를 고른다. UCI_Elo는 게임마다 setOptions로 바꾼다.
+ * 대국용 엔진(전력). 봇은 여기서 후보 여러 개를 받아 사람처럼 실수를 섞어 고른다(bot/human-pick.js).
  * @returns {EngineClient}
  */
 export function getPlayEngine() {
   if (!playEngine) {
     playEngine = new EngineClient(() => new Worker(ENGINE_URL));
-    playEngine.init({ Hash: 16, UCI_LimitStrength: true }).catch(() => {});
+    playEngine.init({ Hash: 16 }).catch(() => {});
   }
   return playEngine;
 }

@@ -206,7 +206,6 @@ function mountGame(container, initialRecord) {
     const level = getLevel(session.botElo);
     const engine = getPlayEngine();
     engine.cancel();
-    engine.setOptions({ UCI_LimitStrength: true, UCI_Elo: level.uciElo }).catch(() => {});
     engine.newGame().catch(() => {});
     bot = createBotPlayer({
       engine,

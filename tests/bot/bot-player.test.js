@@ -24,27 +24,25 @@ describe('parseUciMove', () => {
 });
 
 describe('createBotPlayer', () => {
-  it('asks the engine with the level movetime when not playing randomly', async () => {
-    const engine = fakeEngine();
-    const bot = createBotPlayer({ engine, level: getLevel(1600), random: () => 0.99, minDelayMs: 0 });
+  it('asks the engine for several candidates and picks one like a person would', async () => {
+    const engine = fakeEngine({ bestmove: 'c7c5', lines: [{ cp: -20, mate: null, pv: ['c7c5'] }, { cp: 300, mate: null, pv: ['g7g5'] }] });
+    const level = getLevel(1600);
+    const bot = createBotPlayer({ engine, level, random: () => 0.99, minDelayMs: 0 });
     const move = await bot.chooseMove(FEN, LEGAL);
-    expect(engine.analyze).toHaveBeenCalledWith({ fen: FEN, movetime: 800 });
+    expect(engine.analyze).toHaveBeenCalledWith({ fen: FEN, depth: level.depth, multipv: level.multipv });
     expect(move).toEqual({ from: 'c7', to: 'c5', source: 'engine' });
   });
 
-  it('plays a random legal move with probability randomRate', async () => {
-    const engine = fakeEngine();
-    const rolls = [0.1, 0.5]; // 첫 값: 랜덤 여부(0.1 < 0.45), 둘째: 어떤 수
-    const bot = createBotPlayer({ engine, level: getLevel(400), random: () => rolls.shift(), minDelayMs: 0 });
-    const move = await bot.chooseMove(FEN, LEGAL);
-    expect(engine.analyze).not.toHaveBeenCalled();
-    expect(move).toEqual({ from: 'd7', to: 'd5', source: 'random' });
+  it('can play the big blunder when the dice say so', async () => {
+    const engine = fakeEngine({ bestmove: 'c7c5', lines: [{ cp: -20, mate: null, pv: ['c7c5'] }, { cp: 300, mate: null, pv: ['g7g5'] }] });
+    const bot = createBotPlayer({ engine, level: getLevel(400), random: () => 0, minDelayMs: 0 });
+    expect(await bot.chooseMove(FEN, LEGAL)).toEqual({ from: 'g7', to: 'g5', source: 'engine' });
   });
 
-  it('never plays randomly at levels with randomRate 0', async () => {
-    const engine = fakeEngine();
+  it('uses the engine’s best move when there are no candidate lines', async () => {
+    const engine = fakeEngine({ bestmove: 'c7c5', lines: [] });
     const bot = createBotPlayer({ engine, level: getLevel(2400), random: () => 0, minDelayMs: 0 });
-    expect((await bot.chooseMove(FEN, LEGAL)).source).toBe('engine');
+    expect(await bot.chooseMove(FEN, LEGAL)).toEqual({ from: 'c7', to: 'c5', source: 'engine' });
   });
 
   it('returns null when cancelled during the engine search', async () => {

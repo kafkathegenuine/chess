@@ -1,10 +1,11 @@
 /**
  * 봇의 다음 수 고르기.
- * - level.randomRate 확률로 합법 수 중 아무거나
- * - 아니면 대국용 엔진(실력 제한)에 level.movetime 동안 묻는다
+ * - 대국용 엔진에 후보 level.multipv개를 level.depth까지 묻고, 사람처럼 실수를 섞어 하나를 고른다(human-pick.js)
  * - 너무 빨리 두지 않도록 최소 지연을 둔다 (함수면 수마다 새로 뽑는다)
  * - 엔진이 실패하면 랜덤 수로 대신하고 onEngineError로 알린다
  */
+
+import { pickHumanMove } from './human-pick.js';
 
 /** "e7e8q" → { from: 'e7', to: 'e8', promotion: 'q' } */
 export function parseUciMove(uci) {
@@ -16,7 +17,7 @@ export function parseUciMove(uci) {
 /**
  * @param {{
  *   engine: { analyze: Function, cancel: Function },
- *   level: { randomRate: number, movetime: number },
+ *   level: { temperature: number, blunderRate: number, depth: number, multipv: number },
  *   random?: () => number,
  *   minDelayMs?: number | (() => number),
  *   onEngineError?: (message: string) => void,
@@ -51,20 +52,19 @@ export function createBotPlayer({ engine, level, random = Math.random, minDelayM
       const wait = typeof minDelayMs === 'function' ? minDelayMs() : minDelayMs;
       let move = null;
 
-      if (random() < level.randomRate) {
-        move = { ...pick(legalMoves), source: 'random' };
-      } else {
-        try {
-          const res = await engine.analyze({ fen, movetime: level.movetime });
-          if (my !== token) return null;
-          if (res === null) return null; // 취소됨
-          if (res.bestmove) move = { ...parseUciMove(res.bestmove), source: 'engine' };
-        } catch (err) {
-          if (my !== token) return null;
-          onEngineError?.(err.message);
-        }
-        if (!move) move = { ...pick(legalMoves), source: 'random' };
+      try {
+        const res = await engine.analyze({ fen, depth: level.depth, multipv: level.multipv });
+        if (my !== token) return null;
+        if (res === null) return null; // 취소됨
+        const turn = fen.split(' ')[1] === 'b' ? 'black' : 'white';
+        const choice = pickHumanMove(res.lines ?? [], turn, level, random);
+        const uci = choice?.move ?? res.bestmove;
+        if (uci) move = { ...parseUciMove(uci), source: 'engine' };
+      } catch (err) {
+        if (my !== token) return null;
+        onEngineError?.(err.message);
       }
+      if (!move) move = { ...pick(legalMoves), source: 'random' };
 
       await delay(wait - (Date.now() - started));
       return my === token ? move : null;
