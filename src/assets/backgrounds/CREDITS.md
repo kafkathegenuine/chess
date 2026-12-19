@@ -1,6 +1,6 @@
 # 홈 배경 사진 출처
 
-- mac.webp (MAC 테마) — 사용자가 준 `macos-27-golden-4480x3088.png`를 3200px로 줄인 것
+- mac.webp (맥 테마) — 사용자가 준 `macos-27-golden-4480x3088.png`를 3200px로 줄인 것
 - frieren-night.webp — 사용자가 준 `1348243.jpeg`
 - forest-path.webp — 사용자가 준 `1355193.jpeg`
 - white-castle.webp — 사용자가 준 `1375211.jpg`

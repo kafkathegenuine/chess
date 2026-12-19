@@ -3,7 +3,7 @@ import { HOME_BACKGROUNDS, DEFAULT_HOME_BG, homeBackground } from '../../src/ui/
 
 describe('home backgrounds', () => {
   it('기본 여섯 가지와 사용자가 준 네 장, 기본은 화이트', () => {
-    expect(HOME_BACKGROUNDS.map((b) => b.name)).toEqual(['화이트', '안개 블루', 'MAC 테마', '파스텔 글라스', '다크 폴드', '웜 라이트', '프리렌 별밤', '숲길', '하얀 성', '혜성의 밤']);
+    expect(HOME_BACKGROUNDS.map((b) => b.name)).toEqual(['화이트', '스카이', '맥 테마', '파스텔', '블랙 실크', '앰버', '프리렌 테마 1', '프리렌 테마 2', '프리렌 테마 3', '너의 이름은 1']);
     expect(DEFAULT_HOME_BG).toBe('white');
   });
   it('어두운 배경만 tone이 dark(글자·아이콘을 밝게)', () => {
@@ -14,7 +14,7 @@ describe('home backgrounds', () => {
   });
   it('저장된 id를 그대로 찾는다', () => {
     expect(homeBackground('folds').id).toBe('folds');
-    expect(homeBackground('golden').name).toBe('MAC 테마'); // 예전 골든 다크를 고른 사람은 MAC 테마로
+    expect(homeBackground('golden').name).toBe('맥 테마'); // 예전 골든 다크를 고른 사람은 맥 테마로
   });
   it('뺀 배경(파스텔 메시)이나 모르는 id, 빈 값이면 기본 배경', () => {
     expect(homeBackground('pastel').id).toBe('white');

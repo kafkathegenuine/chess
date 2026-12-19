@@ -9,7 +9,7 @@
 - **push 전에 지금 브랜치를 확인한다** (`git branch --show-current`). 사이트(GitHub Pages)는 `main`에 push될 때만 배포된다. 다른 브랜치에 있으면 사용자에게 알리고 어떻게 할지 묻는다.
 - 커밋·push는 사용자가 말할 때만. 여러 작업을 모아 한 번에 커밋하길 좋아한다.
 - `.claude/`, `theme/`(사용자가 원본 그림을 넣어 두는 곳)는 커밋하지 않는다.
-- 끝내기 전에 `npm test`(vitest)와 `npx vite build`. 화면을 바꿨으면 브라우저에서 직접 본다: **PC와 모바일(900px 미만), 밝은 배경과 어두운 배경(MAC 테마 등)** 둘 다.
+- 끝내기 전에 `npm test`(vitest)와 `npx vite build`. 화면을 바꿨으면 브라우저에서 직접 본다: **PC와 모바일(900px 미만), 밝은 배경과 어두운 배경(맥 테마 등)** 둘 다.
 - 사용자가 거절한 것: 아이콘 옆 글자 라벨, 보드 뒤집기 버튼, 온라인 무르기 단축키(Ctrl+Z). 다시 제안하지 않는다.
 - chess.com 등 남의 서비스를 참고할 때는 동작만 본뜨고 문구·그림·브랜드는 새로 만든다.
 
@@ -27,7 +27,7 @@
 - 배경은 모든 화면 뒤 한 층(`#bg.app-bg`, `src/ui/app-backdrop.js`)에 깔린다. 새 화면은 **불투명한 흰 바탕을 깔지 않는다** — 배경이 비쳐야 한다.
 - 어두운 배경이면 `body.bg-dark`가 붙는다. 새로 만드는 글자·아이콘·카드는 `.bg-dark` 짝을 꼭 만든다(글자 밝게, 카드 바탕은 흰색 8% 안팎).
 - 목록은 `src/ui/home-backgrounds.js`(id·이름·tone·base·미리보기), 그림은 `.app-bg[data-bg='…']`(`app.css`), 홈 WebGL용은 `src/home3d/liquid-backdrop.js`의 `IMAGES`. **배경을 더하거나 빼면 세 곳 + 테스트(`tests/ui/home-backgrounds.test.js`) + `assets/backgrounds/CREDITS.md`를 같이 고친다.**
-- 이미 있는 id는 바꾸지 않는다(저장된 설정이 따라오게). 예: MAC 테마의 id는 예전 이름 `golden`.
+- 이미 있는 id는 바꾸지 않는다(저장된 설정이 따라오게). 예: 맥 테마의 id는 예전 이름 `golden`.
 - 사진은 WebP(긴 변 최대 3200px), 미리보기 `-thumb.webp`는 가로 240px.
 
 ### 프로필 그림

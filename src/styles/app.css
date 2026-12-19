@@ -960,14 +960,16 @@ html[data-tab-move='next'] { --tab-from: 30px; }
 html[data-tab-move='prev'] { --tab-from: -30px; }
 @keyframes tab-fade { from { opacity: 0; } }
 @keyframes tab-slide { from { translate: var(--tab-from, 0) 0; } }
-.pf-hero, .pf-body { animation: tab-fade 0.3s cubic-bezier(0, 0, 0.2, 1); }
-html[data-tab-move] .pf-hero, html[data-tab-move] .pf-body {
-  animation: tab-fade 0.21s cubic-bezier(0, 0, 0.2, 1) 0.09s backwards, tab-slide 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
+/* 나타나기(opacity)는 카드 하나하나에 건다: 감싼 상자(.pf-body)가 반투명한 동안은 크롬이 그 상자를
+   backdrop root로 삼아, 안의 유리 카드가 뒤 배경을 못 보고 굴절 없이 그려지다가 끝나야 휘어진다.
+   밀기(translate)는 그런 제약이 없어 상자째 민다 */
+.pf-hero, .pf-body > * { animation: tab-fade 0.3s cubic-bezier(0, 0, 0.2, 1); }
+html[data-tab-move] .pf-hero, html[data-tab-move] .pf-body > * { animation: tab-fade 0.21s cubic-bezier(0, 0, 0.2, 1) 0.09s backwards; }
+html[data-tab-move] .pf-body { animation: tab-slide 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
 /* 홈은 기물·이름표만 민다(나타나기는 원래 있는 .ready 페이드가 맡는다) */
 html[data-tab-move] .home-stage, html[data-tab-move] .home-tags { animation: tab-slide 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
 @media (prefers-reduced-motion: reduce) {
-  .pf-hero, .pf-body, html[data-tab-move] .pf-hero, html[data-tab-move] .pf-body,
+  .pf-hero, .pf-body, .pf-body > *, html[data-tab-move] .pf-hero, html[data-tab-move] .pf-body, html[data-tab-move] .pf-body > *,
   html[data-tab-move] .home-stage, html[data-tab-move] .home-tags { animation: none; }
 }
 .pf-hero { display: flex; justify-content: center; margin-bottom: 72px; }
@@ -1274,7 +1276,7 @@ button.set-row { width: 100%; border-width: 0 0 1px; background: none; color: va
   }
   /* 상태 표시줄에 붙어 보이지 않게 조금 띄우고, 밝은 배경의 상태 표시줄 그늘보다 위에 그린다 */
   .play:not(.review) .play-top { position: absolute; z-index: 401; top: calc(env(safe-area-inset-top) + 20px); left: 16px; right: 16px; margin: 0; }
-  /* 어두운 톤 배경(웜 라이트 등): 거의 투명한 바탕에선 흐려 보여서 바탕을 살짝 어둡게, 아이콘은 또렷한 흰색 */
+  /* 어두운 톤 배경(앰버 등): 거의 투명한 바탕에선 흐려 보여서 바탕을 살짝 어둡게, 아이콘은 또렷한 흰색 */
   .bg-dark .play:not(.review) .play-top .icon-bar.plain .icon-btn:not(.danger) { color: #fff; }
   .bg-dark .play:not(.review) .play-top .icon-bar.plain .icon-btn.danger { color: #ff6b5e; }
   .play:not(.review) .table { grid-template-columns: var(--board-size); grid-template-rows: var(--strip-h) auto auto var(--board-size) var(--strip-h); column-gap: 0; }
