@@ -122,7 +122,8 @@ button { font: inherit; color: inherit; }
 /* 진행 중 게임 알약(screens/home.js): 위쪽 가운데. 처음엔 화면 위에 숨어 있다가 스르륵 내려온다 */
 .home-resume {
   position: absolute; z-index: 3; left: 0; right: 0; margin: 0 auto; width: fit-content;
-  top: calc(env(safe-area-inset-top, 0px) + 14px);
+  /* 아이폰 홈 화면 앱: 상태 표시줄과 그 아래 어두운 막(body::before, 상태 표시줄 높이의 1.4배)보다 아래에 둔다 */
+  top: max(14px, calc(env(safe-area-inset-top, 0px) * 1.4 + 6px));
   display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 6px;
   --pt: 28px; --glass-tint: rgba(255, 255, 255, 0.45);
   color: var(--text); font-size: 13px; text-decoration: none; white-space: nowrap;
