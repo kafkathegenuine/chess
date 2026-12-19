@@ -8,7 +8,7 @@ const PIECES = [
 ];
 
 /**
- * 승격할 기물을 고르게 한다. 기물 그림은 chessground의 cburnett CSS를 그대로 쓴다.
+ * 승격할 기물을 고르게 한다. 기물 그림은 보드와 같은 CSS(styles/pieces.css)를 그대로 쓴다.
  * @param {'white'|'black'} color
  * @returns {Promise<'q'|'r'|'b'|'n'|null>} null = 취소
  */

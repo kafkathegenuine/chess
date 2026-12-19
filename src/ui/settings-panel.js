@@ -3,15 +3,14 @@ import { listGames, importGames, deleteAllGames } from '../storage/games-repo.js
 import { exportPgns, parsePgns } from '../core/pgn.js';
 import { confirmDialog, alertDialog } from './dialog.js';
 import { downloadText, datedFilename } from './download.js';
-import { BOARD_THEMES, applyBoardTheme } from './board-themes.js';
+import { BOARD_THEMES, applyBoardTheme, boardSwatchBackground } from './board-themes.js';
 import { HOME_BACKGROUNDS, homeBackground } from './home-backgrounds.js';
 import { refreshBackdrop } from './app-backdrop.js';
 import { playMoveSound } from './sound.js';
 import { icon } from './icons.js';
 
 const chev = `<span class="pf-chev">${icon('next', 18)}</span>`;
-const boardSwatch = (t, cls = 'pf-swatch') =>
-  `<i class="${cls}" style="background:conic-gradient(${t.dark} 0 25%, ${t.light} 0 50%, ${t.dark} 0 75%, ${t.light} 0)"></i>`;
+const boardSwatch = (t, cls = 'pf-swatch') => `<i class="${cls}" style='background:${boardSwatchBackground(t)}'></i>`;
 const currentBoard = () => BOARD_THEMES.find((t) => t.id === getPref('boardTheme')) ?? BOARD_THEMES[0];
 
 /** 줄 하나: 왼쪽 선 아이콘, 이름, 오른쪽 내용 */

@@ -1,0 +1,14 @@
+/* 기물 그림: staunty (sadsnake1, CC BY-NC-SA 4.0, Lichess 배포본). 출처는 src/assets/pieces/CREDITS.md
+   chessground의 cburnett CSS 자리를 대신한다(보드·초상화·승격 창·잡은 기물 줄이 모두 이 그림을 쓴다) */
+.cg-wrap piece.pawn.white { background-image: url('../assets/pieces/staunty/wP.svg'); }
+.cg-wrap piece.knight.white { background-image: url('../assets/pieces/staunty/wN.svg'); }
+.cg-wrap piece.bishop.white { background-image: url('../assets/pieces/staunty/wB.svg'); }
+.cg-wrap piece.rook.white { background-image: url('../assets/pieces/staunty/wR.svg'); }
+.cg-wrap piece.queen.white { background-image: url('../assets/pieces/staunty/wQ.svg'); }
+.cg-wrap piece.king.white { background-image: url('../assets/pieces/staunty/wK.svg'); }
+.cg-wrap piece.pawn.black { background-image: url('../assets/pieces/staunty/bP.svg'); }
+.cg-wrap piece.knight.black { background-image: url('../assets/pieces/staunty/bN.svg'); }
+.cg-wrap piece.bishop.black { background-image: url('../assets/pieces/staunty/bB.svg'); }
+.cg-wrap piece.rook.black { background-image: url('../assets/pieces/staunty/bR.svg'); }
+.cg-wrap piece.queen.black { background-image: url('../assets/pieces/staunty/bQ.svg'); }
+.cg-wrap piece.king.black { background-image: url('../assets/pieces/staunty/bK.svg'); }

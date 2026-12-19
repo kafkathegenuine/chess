@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>시안 · 기물·체스판 스킨 둘러보기</title>
+<style>
+  /* 스킨 둘러보기: 그림은 시안용으로 Lichess 공개 자산(lichess1.org)에서 바로 불러온다. 실제로 넣을 때는 파일을 받아 저장소에 둔다 */
+  .mock-bar { position: fixed; top: 14px; left: 50%; translate: -50% 0; z-index: 50; display: flex; gap: 6px; padding: 5px; border-radius: 999px; }
+  .mock-bar button { height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 13px; font-weight: 600; color: #111; cursor: pointer; }
+  .mock-bar button[aria-pressed='true'] { background: #111; color: #fff; }
+  .bg-dark .mock-bar button { color: rgba(255, 255, 255, 0.75); }
+  .bg-dark .mock-bar button[aria-pressed='true'] { background: #f3f3f1; color: #111; }
+
+  .sk { --card: rgba(17, 17, 17, 0.045); --card-line: rgba(17, 17, 17, 0.08); display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); gap: 40px; max-width: 1500px; margin: 0 auto; padding: 80px 32px 60px; color: var(--text); }
+  .bg-dark .sk { --card: rgba(255, 255, 255, 0.08); --card-line: rgba(255, 255, 255, 0.12); }
+  .sk-stage { position: sticky; top: 72px; align-self: start; }
+  .sk-stage .now { margin: 14px 2px 0; font-size: 14px; line-height: 1.55; color: var(--caption); }
+  .sk-stage .now b { color: var(--text); }
+  .sk h2 { margin: 0 0 6px; font-size: 20px; font-weight: 700; }
+  .sk .lead { margin: 0 0 18px; font-size: 13px; line-height: 1.55; color: var(--caption); }
+  .sk section + section { margin-top: 44px; }
+  .sk .group { margin: 22px 2px 10px; font-size: 13px; font-weight: 700; color: var(--caption); }
+  .sk .group small { font-weight: 500; color: var(--soft); }
+
+  /* 큰 미리보기 판 */
+  .big { position: relative; display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border-radius: 14px; overflow: hidden; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.18); background-size: cover; }
+  .big > i { position: relative; display: block; }
+  .big.flat > i.l { background: var(--l); }
+  .big.flat > i.d { background: var(--d); }
+  .big > i.last { box-shadow: inset 0 0 0 999px rgba(240, 196, 50, 0.42); }
+  .big img { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  /* 카드 목록 */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  .card { position: relative; display: grid; gap: 8px; padding: 10px; border: 0; border-radius: 18px; background: var(--card); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color 0.18s, box-shadow 0.18s; }
+  .card:hover { background: color-mix(in srgb, var(--text) 9%, transparent); }
+  .card[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--text); }
+  .card .nm { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 650; }
+  .card .lic { font-size: 11px; font-weight: 500; color: var(--soft); white-space: nowrap; }
+  /* 기물 카드: 2×6 칸에 백·흑 기물 */
+  .strip { width: 100%; display: grid; grid-template-columns: repeat(6, 1fr); border-radius: 10px; overflow: hidden; }
+  .strip > i { position: relative; aspect-ratio: 1; }
+  .strip > i:nth-child(odd) { background: var(--l); }
+  .strip > i:nth-child(even) { background: var(--d); }
+  .strip > i:nth-child(n + 7):nth-child(odd) { background: var(--d); }
+  .strip > i:nth-child(n + 7):nth-child(even) { background: var(--l); }
+  .strip img { position: absolute; inset: 4%; width: 92%; height: 92%; }
+  /* 판 카드: 4×4 조각 */
+  .bsw { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); aspect-ratio: 2 / 1; border-radius: 10px; overflow: hidden; background-size: 200% auto; background-position: 0 0; }
+  .bsw.flat > i:nth-child(8n + 1), .bsw.flat > i:nth-child(8n + 3), .bsw.flat > i:nth-child(8n + 6), .bsw.flat > i:nth-child(8n + 8) { background: var(--l); }
+  .bsw.flat > i { background: var(--d); }
+  .bsw > i { display: block; }
+  .tag { position: absolute; top: 8px; right: 8px; padding: 2px 7px; border-radius: 999px; background: #111; color: #fff; font-size: 10px; font-weight: 700; }
+  .bg-dark .tag { background: #f3f3f1; color: #111; }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+  .filters button { height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--card); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .filters button[aria-pressed='true'] { background: var(--text); color: var(--bg-fill, #fff); }
+  .bg-dark .sk .filters button[aria-pressed='true'] { color: #111; }
+
+  @media (max-width: 899px) {
+    .sk { grid-template-columns: 1fr; padding: 70px 14px 40px; gap: 24px; }
+    .sk-stage { position: relative; top: 0; }
+    .grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .card { padding: 8px; }
+  }
+</style>
+</head>
+<body>
+<div id="bg" class="app-bg" aria-hidden="true"></div>
+<div class="mock-bar glass" data-bar>
+  <button type="button" data-bg="golden" aria-pressed="false">어두운 배경</button>
+  <button type="button" data-bg="pastel" aria-pressed="true">밝은 배경</button>
+</div>
+<div id="app">
+  <div class="sk">
+    <div class="sk-stage">
+      <div class="big" data-big></div>
+      <p class="now" data-now></p>
+    </div>
+    <div>
+      <section>
+        <h2>기물</h2>
+        <p class="lead">Lichess가 공개해 둔 기물 그림 묶음 전부예요. 라이선스로 나눠 놨어요. 개인용 사이트라 '비상업' 조건도 괜찮지만, '변경 금지'·'개인용만' 같은 예외는 따로 표시했어요. 지금 쓰는 건 <b>cburnett</b>예요.</p>
+        <div class="filters" data-filters></div>
+        <div data-pieces></div>
+      </section>
+      <section>
+        <h2>체스판</h2>
+        <p class="lead">나무·대리석·가죽 같은 질감 판(Lichess 공개 그림)과 단색 판이에요. '지금 있음'은 앱에 이미 있는 다섯 색, '새 색'은 이번에 새로 맞춘 색이에요.</p>
+        <div data-boards></div>
+      </section>
+    </div>
+  </div>
+</div>
+<script type="module">
+  import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+  import '../src/styles/app.css';
+  import { refractGlass } from '../src/ui/glass-refraction.js';
+  import { homeBackground } from '../src/ui/home-backgrounds.js';
+  import { BOARD_THEMES } from '../src/ui/board-themes.js';
+
+  const CDN = 'https://lichess1.org/assets';
+  const WEBP = new Set(['monarchy']); // 이 묶음만 webp 그림
+  const pieceUrl = (set, code) => `${CDN}/piece/${set}/${code}.${WEBP.has(set) ? 'webp' : 'svg'}`;
+
+  // 라이선스 묶음: free = 자유롭게(출처 표기 정도), nc = 비상업만(출처+같은 조건), copyleft = GPL/AGPL(코드 공개 조건), odd = 예외·불명확
+  const LIC = {
+    free: { name: '자유', note: 'CC0 · MIT · Apache · CC BY: 출처만 밝히면 됨' },
+    copyleft: { name: 'GPL 계열', note: 'GPL·AGPL·CC BY-SA: 저장소를 공개해 두면 됨(지금 cburnett도 여기)' },
+    nc: { name: '비상업', note: 'CC BY-NC-SA: 개인용이라 쓸 수 있음, 출처 표기' },
+    odd: { name: '예외·불명확', note: '개인용만·변경 금지·출처 불명: 넣지 않는 편이 안전' },
+  };
+  const PIECES = [
+    ['cburnett', 'GPLv2+', 'copyleft'], ['merida', 'GPLv2+', 'copyleft'], ['pirouetti', 'AGPLv3+', 'copyleft'],
+    ['letter', 'AGPLv3+', 'copyleft'], ['pixel', 'AGPLv3+', 'copyleft'], ['mpchess', 'GPLv3+', 'copyleft'], ['shapes', 'CC BY-SA', 'copyleft'],
+    ['chessnut', 'Apache 2.0', 'free'], ['rhosgfx', 'CC0', 'free'], ['fantasy', 'MIT', 'free'], ['spatial', 'MIT', 'free'], ['celtic', 'MIT', 'free'],
+    ['kiwen-suwi', 'CC BY', 'free'], ['firi', 'CC BY', 'free'], ['totoy', 'CC BY', 'free'], ['papercut', 'CC BY', 'free'],
+    ['california', 'CC BY-NC-SA', 'nc'], ['caliente', 'CC BY-NC-SA', 'nc'], ['maestro', 'CC BY-NC-SA', 'nc'], ['fresca', 'CC BY-NC-SA', 'nc'],
+    ['cardinal', 'CC BY-NC-SA', 'nc'], ['icpieces', 'CC BY-NC-SA', 'nc'], ['gioco', 'CC BY-NC-SA', 'nc'], ['tatiana', 'CC BY-NC-SA', 'nc'],
+    ['staunty', 'CC BY-NC-SA', 'nc'], ['dubrovny', 'CC BY-NC-SA', 'nc'], ['anarcandy', 'CC BY-NC-SA', 'nc'], ['disguised', 'CC BY-NC-SA', 'nc'],
+    ['cooke', 'CC BY-NC-SA', 'nc'], ['monarchy', 'CC BY-NC-SA', 'nc'], ['horsey', 'CC BY-NC-SA', 'nc'], ['minimal-warmth', 'CC BY-NC-SA', 'nc'],
+    ['chessboart', 'CC BY-NC-SA', 'nc'], ['xkcd', 'CC BY-NC-SA 2.5', 'nc'],
+    ['alpha', '개인·비상업만', 'odd'], ['chess7', '프리웨어', 'odd'], ['companion', '프리웨어', 'odd'], ['leipzig', '프리웨어', 'odd'],
+    ['reillycraig', '표기 없음', 'odd'], ['riohacha', '표기 없음', 'odd'], ['shahi-ivory-brown', '변경 금지', 'odd'], ['kosal', '확인 필요', 'odd'], ['governor', '확인 필요', 'odd'],
+  ].map(([id, license, group]) => ({ id, license, group }));
+
+  // 질감 판(Lichess, AGPLv3+). 판 그림 하나가 8×8 전체
+  const TEXTURES = ['wood', 'wood2', 'wood3', 'wood4', 'maple', 'maple2', 'olive', 'marble', 'blue-marble', 'canvas2', 'leather', 'metal', 'grey', 'green-plastic', 'blue2', 'blue3', 'purple-diag', 'pink-pyramid', 'ic'].map((id) => ({
+    id, kind: 'texture', name: id, license: 'AGPLv3+', url: `${CDN}/images/board/${id}.jpg`.replace(/(purple-diag|pink-pyramid|ic|green-plastic)\.jpg$/, '$1.png'),
+  }));
+  // 단색 판: 지금 있는 다섯 + 새로 맞춘 색
+  const NEW_FLAT = [
+    { id: 'sand', name: '모래', light: '#f2e8d5', dark: '#c9b38c' },
+    { id: 'sage', name: '세이지', light: '#e9ede3', dark: '#9fae93' },
+    { id: 'mint', name: '민트', light: '#e4f1ec', dark: '#86b5a6' },
+    { id: 'lavender', name: '라벤더', light: '#ece8f3', dark: '#a597c2' },
+    { id: 'rose', name: '로즈', light: '#f5e6e4', dark: '#c99a97' },
+    { id: 'coral', name: '코랄', light: '#f6e7dc', dark: '#d9947a' },
+    { id: 'slate', name: '슬레이트', light: '#dfe4ea', dark: '#6f7f93' },
+    { id: 'night', name: '밤', light: '#8f96a3', dark: '#4d5563' },
+    { id: 'walnut', name: '호두', light: '#dcc3a1', dark: '#8b6142' },
+    { id: 'ink', name: '먹', light: '#d6d6d2', dark: '#5e5e5a' },
+  ].map((t) => ({ ...t, kind: 'flat', isNew: true }));
+  const OLD_FLAT = BOARD_THEMES.map((t) => ({ ...t, kind: 'flat' }));
+
+  let piece = 'cburnett';
+  let board = OLD_FLAT[0];
+  let filter = 'all';
+
+  // 큰 판: 몇 수 둔 국면(이탈리안 게임 초반), 마지막 수 칸 표시
+  const FEN = 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R';
+  const LAST = ['f8', 'c5'];
+  const big = document.querySelector('[data-big]');
+  function renderBig() {
+    const rows = FEN.split('/');
+    big.className = `big ${board.kind === 'flat' ? 'flat' : ''}`;
+    big.style.cssText = board.kind === 'flat' ? `--l:${board.light};--d:${board.dark}` : `background-image:url(${board.url})`;
+    let html = '';
+    rows.forEach((row, r) => {
+      let f = 0;
+      for (const ch of row) {
+        if (/\d/.test(ch)) {
+          for (let k = 0; k < +ch; k++) html += sq(r, f++, null);
+        } else html += sq(r, f++, ch);
+      }
+    });
+    big.innerHTML = html;
+    const p = PIECES.find((x) => x.id === piece);
+    document.querySelector('[data-now]').innerHTML = `기물 <b>${piece}</b> (${p.license}) · 판 <b>${board.name}</b>${board.kind === 'texture' ? ' (AGPLv3+)' : ''}`;
+  }
+  function sq(r, f, ch) {
+    const name = 'abcdefgh'[f] + (8 - r);
+    const cls = `${(r + f) % 2 ? 'd' : 'l'}${LAST.includes(name) ? ' last' : ''}`;
+    const img = ch ? `<img src="${pieceUrl(piece, (ch === ch.toUpperCase() ? 'w' : 'b') + ch.toUpperCase())}" alt="" loading="lazy" />` : '';
+    return `<i class="${cls}">${img}</i>`;
+  }
+
+  // 기물 카드
+  const ORDER = ['K', 'Q', 'R', 'B', 'N', 'P'];
+  function renderPieces() {
+    const host = document.querySelector('[data-pieces]');
+    const groups = filter === 'all' ? Object.keys(LIC) : [filter];
+    const colors = board.kind === 'flat' ? board : { light: '#f0d9b5', dark: '#b58863' };
+    host.innerHTML = groups
+      .map((g) => {
+        const list = PIECES.filter((p) => p.group === g);
+        return `<p class="group">${LIC[g].name} <small>· ${LIC[g].note}</small></p><div class="grid">${list
+          .map(
+            (p) => `<button type="button" class="card" data-piece="${p.id}" aria-pressed="${p.id === piece}">
+              ${p.id === 'cburnett' ? '<span class="tag">지금</span>' : ''}
+              <span class="strip" style="--l:${colors.light};--d:${colors.dark}">${[...ORDER.map((c) => 'w' + c), ...ORDER.map((c) => 'b' + c)]
+                .map((c) => `<i><img src="${pieceUrl(p.id, c)}" alt="" loading="lazy" /></i>`)
+                .join('')}</span>
+              <span class="nm">${p.id}<span class="lic">${p.license}</span></span>
+            </button>`,
+          )
+          .join('')}</div>`;
+      })
+      .join('');
+    host.querySelectorAll('[data-piece]').forEach((b) =>
+      b.addEventListener('click', () => {
+        piece = b.dataset.piece;
+        host.querySelectorAll('[data-piece]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        renderBig();
+      }),
+    );
+  }
+
+  // 판 카드
+  function boardCard(t) {
+    const sw =
+      t.kind === 'flat'
+        ? `<span class="bsw flat" style="--l:${t.light};--d:${t.dark}">${'<i></i>'.repeat(8)}</span>`
+        : `<span class="bsw" style="background-image:url(${t.url})"></span>`;
+    const tag = t.isNew ? '<span class="tag">새 색</span>' : t.kind === 'flat' ? '<span class="tag">지금 있음</span>' : '';
+    return `<button type="button" class="card" data-board="${t.id}" aria-pressed="${t === board}">${tag}${sw}<span class="nm">${t.name}<span class="lic">${t.kind === 'texture' ? 'AGPLv3+' : t.light + ' / ' + t.dark}</span></span></button>`;
+  }
+  const ALL_BOARDS = [...OLD_FLAT, ...NEW_FLAT, ...TEXTURES];
+  function renderBoards() {
+    const host = document.querySelector('[data-boards]');
+    host.innerHTML = `
+      <p class="group">단색 <small>· 지금 있는 다섯 + 새로 맞춘 열 가지</small></p><div class="grid">${[...OLD_FLAT, ...NEW_FLAT].map(boardCard).join('')}</div>
+      <p class="group">질감 <small>· Lichess 판 그림(AGPLv3+), 저장소 공개 조건</small></p><div class="grid">${TEXTURES.map(boardCard).join('')}</div>`;
+    host.querySelectorAll('[data-board]').forEach((b) =>
+      b.addEventListener('click', () => {
+        board = ALL_BOARDS.find((t) => t.id === b.dataset.board);
+        host.querySelectorAll('[data-board]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        renderBig();
+        renderPieces(); // 기물 카드 칸 색도 고른 판 색으로
+      }),
+    );
+  }
+
+  // 라이선스 필터
+  const fHost = document.querySelector('[data-filters]');
+  fHost.innerHTML = [['all', '전부'], ...Object.entries(LIC).map(([k, v]) => [k, v.name])]
+    .map(([k, n]) => `<button type="button" data-f="${k}" aria-pressed="${k === filter}">${n}</button>`)
+    .join('');
+  fHost.querySelectorAll('[data-f]').forEach((b) =>
+    b.addEventListener('click', () => {
+      filter = b.dataset.f;
+      fHost.querySelectorAll('[data-f]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      renderPieces();
+    }),
+  );
+
+  renderBig();
+  renderPieces();
+  renderBoards();
+  refractGlass(document.querySelector('[data-bar]'));
+
+  function applyBg(id) {
+    const bg = homeBackground(id);
+    document.getElementById('bg').dataset.bg = bg.id;
+    document.body.classList.toggle('bg-dark', bg.tone === 'dark');
+    document.body.style.backgroundColor = bg.base;
+    document.querySelectorAll('[data-bar] button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.bg === id)));
+  }
+  document.querySelectorAll('[data-bar] button').forEach((b) => b.addEventListener('click', () => applyBg(b.dataset.bg)));
+  applyBg('pastel');
+</script>
+</body>
+</html>
