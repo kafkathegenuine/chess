@@ -1,10 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { STAR_POT, getStars, gameReward, hintsLeft, awardGame, wasAwarded, ownsTheme, buyTheme, grandfatherThemes } from '../src/stars.js';
+import {
+  STAR_POT, getStars, gameReward, hintsLeft, awardGame, wasAwarded, ownsTheme, buyTheme, grandfatherThemes,
+  getWallet, setWallet, mergeWallet, sameWallet,
+} from '../src/stars.js';
 
+let store;
 beforeEach(() => {
-  const store = new Map();
+  store = new Map();
   vi.stubGlobal('localStorage', { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) });
   vi.stubGlobal('window', { dispatchEvent: () => {} });
+  vi.stubGlobal('CustomEvent', class { constructor(type, init) { this.type = type; this.detail = init?.detail; } });
 });
 
 describe('gameReward', () => {
@@ -33,6 +38,12 @@ describe('wallet', () => {
     expect(wasAwarded('g1')).toBe(true);
   });
 
+  it('a lost game is remembered so a later win of the same game earns nothing', () => {
+    awardGame('g1', 0);
+    expect(awardGame('g1', 5)).toBe(0);
+    expect(getStars()).toBe(0);
+  });
+
   it('buys a paid theme when there are enough stars', () => {
     const t = { id: 'wood4', price: 3 };
     expect(ownsTheme('board', t)).toBe(false);
@@ -52,8 +63,36 @@ describe('wallet', () => {
   it('keeps paid themes chosen before stars existed, once', () => {
     grandfatherThemes([['board', { id: 'wood4', price: 3 }], ['background', { id: 'white' }]]);
     expect(ownsTheme('board', { id: 'wood4', price: 3 })).toBe(true);
+    expect(getStars()).toBe(0); // 공짜로 친다
     grandfatherThemes([['board', { id: 'metal', price: 3 }]]);
     expect(ownsTheme('board', { id: 'metal', price: 3 })).toBe(false);
+  });
+
+  it('moves the old balance-based storage over once', () => {
+    store.set('chess.stars', '7');
+    store.set('chess.ownedThemes', JSON.stringify(['background:forest-path']));
+    store.set('chess.starAwards', JSON.stringify(['old-game']));
+    expect(getStars()).toBe(7);
+    expect(ownsTheme('background', { id: 'forest-path', price: 5 })).toBe(true);
+    expect(awardGame('old-game', 5)).toBe(0);
+    expect(getWallet().grandfathered).toBe(true);
+  });
+});
+
+describe('mergeWallet (기기끼리 맞추기)', () => {
+  it('unions earnings and purchases from two devices', () => {
+    const pc = { awards: { a: 5, b: 3 }, owned: { 'background:forest-path': 5 } };
+    const phone = { awards: { b: 3, c: 4 }, owned: { 'board:marble': 3 } };
+    const m = mergeWallet(pc, phone);
+    expect(m.awards).toEqual({ a: 5, b: 3, c: 4 });
+    expect(m.owned).toEqual({ 'background:forest-path': 5, 'board:marble': 3 });
+    expect(getStars(m)).toBe(12 - 8);
+    expect(sameWallet(mergeWallet(m, pc), m)).toBe(true); // 다시 합쳐도 그대로
+  });
+
+  it('ignores junk from the server', () => {
+    setWallet(mergeWallet(getWallet(), { awards: { x: 'a', y: -2, z: 2 }, owned: null }));
+    expect(getStars()).toBe(2);
   });
 });
 

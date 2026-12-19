@@ -43,6 +43,12 @@ export function mountSettingsCard(host) {
 
   // 스타: 봇전에서 벌어 테마를 산다(stars.js)
   const starRow = row('div', 'star', '스타', `<span class="pf-val star-count">${icon('starFill', 16)}<b>${getStars()}</b></span>`);
+  // 다른 기기에서 벌거나 산 기록이 동기화로 들어오면 바로 고친다
+  const onStars = () => {
+    if (!starRow.isConnected) return window.removeEventListener('stars-changed', onStars);
+    starRow.querySelector('.star-count b').textContent = getStars();
+  };
+  window.addEventListener('stars-changed', onStars);
   host.append(starRow, bgRow, boardRow, switchRow('showCoords', 'coords', '좌표 표시'), switchRow('moveSound', 'sound', '착수 소리'));
 }
 
@@ -106,6 +112,10 @@ export function mountThemeList(host, kind) {
     }
   }
   render();
+  // 동기화로 지갑이 바뀌면(다른 기기에서 산 테마) 다시 그린다
+  const onStars = (e) => e.detail?.source === 'cloud' && render();
+  window.addEventListener('stars-changed', onStars);
+  return () => window.removeEventListener('stars-changed', onStars);
 }
 
 /**
@@ -251,7 +261,12 @@ function mountBoardPicker(host) {
   });
   paint();
   host.querySelector('.bp-chip[aria-checked="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
-  return () => cg.destroy();
+  const onStars = (e) => e.detail?.source === 'cloud' && paint();
+  window.addEventListener('stars-changed', onStars);
+  return () => {
+    window.removeEventListener('stars-changed', onStars);
+    cg.destroy();
+  };
 }
 
 /** 이름 뒤 조사: 받침이 있으면 a(은·을), 없으면 b(는·를). 한글이 아니면(MAC 등) b */

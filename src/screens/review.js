@@ -11,6 +11,7 @@ import { terminalEval, evalFromSearch, ANALYSIS_MULTIPV } from '../analysis/anal
 import { PHASES, phaseAccuracy, gameRating, gradeCounts, summaryLine, outcomeFor } from '../analysis/game-summary.js';
 import { showToast } from '../ui/toast.js';
 import { buildPositions } from '../core/replay.js';
+import { toMove } from '../core/game-session.js';
 import { exportPgn } from '../core/pgn.js';
 import { capturedPieces, materialBalance } from '../core/material.js';
 import { endMarksFor } from '../core/end-marks.js';
@@ -106,6 +107,12 @@ function mountReview(container, initialRecord, { fromGame }) {
    *   fen·lastMove: 보드에 보이는 국면(없으면 i번째 수 앞 국면에서 둘 차례), san·grade: 방금 둔 수, timer }
    */
   let retry = null;
+  /**
+   * 이어 두기(가지): 복기 중 보드에서 직접 둬 보는 임시 판. 없으면 null.
+   * { base: 가지가 갈라진 국면 번호, line: 가지에서 둔 수들 [{ san, from, to, color, lan, captured?, fen, label }] }
+   * 기보를 누르거나 다음 수로 가면 사라지고 원래 복기로 돌아간다.
+   */
+  let branch = null;
   let showEval = getPref('showEvalBar');
   let deleted = false;
   let autoTimer = null; // 자동 넘기기
@@ -150,6 +157,11 @@ function mountReview(container, initialRecord, { fromGame }) {
               <button type="button" class="rv-btn" data-retry-hint></button>
               <button type="button" class="rv-btn" data-retry-end></button>
             </div>
+            <div class="rv-two" data-branch-row hidden>
+              <button type="button" class="rv-btn" data-branch-undo>${icon('undo', 18)}<span>한 수 무르기</span></button>
+              <button type="button" class="rv-btn rv-primary" data-branch-end>${icon('close', 18)}<span>리뷰로 돌아가기</span></button>
+            </div>
+            <p class="rv-tip" data-branch-tip>보드에서 직접 두면 그 자리부터 이어서 둬 볼 수 있어요.</p>
             <div class="rv-moves" data-moves></div>
             <div class="rv-graph" data-graph-slot-step></div>
           </div>
@@ -180,7 +192,10 @@ function mountReview(container, initialRecord, { fromGame }) {
     log.scrollTop = log.scrollHeight;
   }
 
-  const board = createBoardView($('[data-board]'), { onMove: (from, to) => retryMove(from, to) });
+  // 다시 둬 보기 중엔 답을 판정하고, 그 밖(맞힌 뒤 포함)엔 이어 두기 판에 둔다
+  const board = createBoardView($('[data-board]'), {
+    onMove: (from, to) => (retry && !retrySolved() ? retryMove(from, to) : branchMove(from, to)),
+  });
   const moveList = createMoveList($('[data-moves]'));
   const movesGlass = refractGlassWhen($('[data-moves]'), '(max-width: 899px)');
   const evalBar = createEvalBar($('[data-eval]'));
@@ -200,9 +215,8 @@ function mountReview(container, initialRecord, { fromGame }) {
   const outcome = outcomeFor(record.result, myColor);
 
   function renderStrips() {
-    const pos = positions[ply];
-    const caps = capturedPieces(history.slice(0, ply));
-    const balance = materialBalance(pos.fen);
+    const caps = capturedPieces(branch ? [...history.slice(0, branch.base), ...branch.line] : history.slice(0, ply));
+    const balance = materialBalance(branch ? branchFen() : positions[ply].fen);
     const info = (color) => ({
       ...playerParts(record, color, getProfile().nickname),
       portrait: stripPortrait(record, color, getProfile().avatar),
@@ -223,10 +237,14 @@ function mountReview(container, initialRecord, { fromGame }) {
     $('[data-eval]').hidden = !showEval;
     $('[data-table]').classList.toggle('eval-off', !showEval);
     // 다시 둬 보기 중엔 실수 앞 국면의 평가(실수 뒤 값이 답을 흘리지 않게)
-    const boardEnded = !retry && ply === last && BOARD_ENDS.includes(record.termination);
-    const stored = evalAt(retry ? retry.i : ply);
+    const boardEnded = !retry && !branch && ply === last && BOARD_ENDS.includes(record.termination);
+    // 이어 두기 판은 저장된 평가가 없다: 실시간으로(끝난 국면이면 바로) 잰다
+    const fen = branch ? branchFen() : positions[ply].fen;
+    const ended = branch ? terminalEval(fen) : null;
+    const stored = branch ? (ended ?? (branch.line.length ? null : evalAt(branch.base))) : evalAt(retry ? retry.i : ply);
+    if (branch) showBranchEval(stored);
     // 저장된 평가가 있거나 분석 중이면(엔진을 분석이 쓰고 있다) 실시간 평가를 끈다
-    if (!showEval || stored || boardEnded || analyzer) {
+    if (stored || boardEnded || analyzer || (!showEval && !branch)) {
       liveEval?.stop();
       liveEval = null;
       if (!showEval) return;
@@ -237,9 +255,15 @@ function mountReview(container, initialRecord, { fromGame }) {
     }
     if (!liveEval) {
       evalBar.reset();
-      liveEval = createLiveEval(getAnalysisEngine(), { depth: 18, onUpdate: (v) => evalBar.set(v) });
+      liveEval = createLiveEval(getAnalysisEngine(), {
+        depth: 18,
+        onUpdate: (v) => {
+          evalBar.set(v);
+          if (branch) showBranchEval(v);
+        },
+      });
     }
-    liveEval.update({ fen: positions[ply].fen, status: 'ongoing' });
+    liveEval.update({ fen, status: 'ongoing' });
   }
 
   // ----- 요약 -----
@@ -333,6 +357,20 @@ function mountReview(container, initialRecord, { fromGame }) {
         box.innerHTML = html;
         box.querySelector('p').textContent = text;
       }
+    } else if (branch) {
+      const from = branch.base;
+      const head = from === 0 ? '시작 국면' : `${moveNo(from - 1)} ${history[from - 1].san} 뒤`;
+      const text = branch.line.length
+        ? branch.line.map((m, k) => (m.color === 'white' || k === 0 ? `${m.label} ${m.san}` : m.san)).join(' ')
+        : '보드에서 기물을 움직여 보세요. 양쪽 다 직접 둘 수 있어요.';
+      key = `b:${from}:${text}`;
+      if (key !== sayKey) {
+        box.innerHTML = `<div class="bubble-head rv-say-head"><strong></strong><span class="rv-ev" data-branch-ev></span></div>
+          <p class="rv-line"></p><p class="rv-note">기보나 다음 수를 누르면 원래 리뷰로 돌아가요.</p>`;
+        box.querySelector('strong').textContent = `이어 두기 · ${head}`;
+        box.querySelector('.rv-line').textContent = text;
+        showBranchEval(branchEv);
+      }
     } else if (retry) {
       const i = retry.i;
       const bestSan = uciToSan(fens[i], evalAt(i).best);
@@ -342,9 +380,9 @@ function mountReview(container, initialRecord, { fromGame }) {
         checking: `${san}… 어디 볼까요.`,
         wrong: `${san}: ${GRADE_LABEL[retry.grade] ?? ''}${copula(GRADE_LABEL[retry.grade] ?? '수')}. 다시 찾아보세요.${retry.tries >= 2 && !retry.hint ? ' 막히면 힌트를 눌러 보세요.' : ''}`,
         same: `${history[i].san}: 게임에서 둔 그 수예요. 다른 수를 찾아보세요.`,
-        correct: `정답이에요! ${san}: 이 국면에서 가장 좋은 수예요.`,
-        good: `좋은 수예요! 가장 좋은 수는 ${bestSan}였어요.`,
-        shown: `가장 좋은 수는 ${bestSan}였어요. 다음엔 찾을 수 있을 거예요.`,
+        correct: `정답이에요! ${san}: 이 국면에서 가장 좋은 수예요. 보드에서 이어서 둬 볼 수도 있어요.`,
+        good: `좋은 수예요! 가장 좋은 수는 ${bestSan}였어요. 보드에서 이어서 둬 볼 수도 있어요.`,
+        shown: `가장 좋은 수는 ${bestSan}였어요. 보드에서 이어서 둬 볼 수도 있어요.`,
       }[retry.state];
       const grade = ['correct', 'good', 'wrong'].includes(retry.state) ? retry.grade : retry.state === 'shown' ? 'best' : null;
       key = `r:${i}:${retry.state}:${retry.tries}:${text}`;
@@ -388,7 +426,7 @@ function mountReview(container, initialRecord, { fromGame }) {
   /** 더 좋은 수 화살표: 방금 둔 수 앞 국면에서 엔진이 고른 수 */
   function renderArrow() {
     const i = ply - 1;
-    const best = phase === 'step' && explain && i >= 0 && betterMove(i) ? evalAt(i).best : null;
+    const best = phase === 'step' && !branch && explain && i >= 0 && betterMove(i) ? evalAt(i).best : null;
     board.setShapes(best ? [{ orig: best.slice(0, 2), dest: best.slice(2, 4), brush: 'green' }] : []);
   }
 
@@ -442,9 +480,11 @@ function mountReview(container, initialRecord, { fromGame }) {
   let acts = null;
   function renderStep() {
     const pos = positions[ply];
-    if (retry) renderRetryBoard();
+    if (branch) renderBranchBoard();
+    else if (retry) renderRetryBoard();
     else {
-      board.sync({ ...pos, status: 'finished' }, { interactive: false });
+      // 복기 중엔 보드에서 바로 둬 볼 수 있다(두면 이어 두기 판이 열린다). 분석 중엔 엔진이 바빠 막는다
+      board.sync(playableAt(pos.fen, pos.lastMove), { interactive: phase === 'step' && !analyzer });
       board.setMark(phase === 'step' ? history[ply - 1]?.to : null, phase === 'step' ? record.grades?.[ply - 1] : null);
       board.setEndMarks(ply === last && record.status === 'finished' ? endMarksFor(pos.fen, record.result) : []);
     }
@@ -452,15 +492,17 @@ function mountReview(container, initialRecord, { fromGame }) {
     renderStrips();
     updateEval();
     renderSay();
-    if (!retry) renderArrow();
+    if (!retry && !branch) renderArrow();
     renderGraph();
     tools?.update();
     renderStepButtons();
   }
 
   function renderStepButtons() {
-    $('[data-step-row]').hidden = !!retry;
-    $('[data-retry-row]').hidden = !retry;
+    $('[data-step-row]').hidden = !!retry || !!branch;
+    $('[data-retry-row]').hidden = !retry || !!branch;
+    $('[data-branch-row]').hidden = !branch;
+    $('[data-branch-tip]').hidden = !!retry || !!branch || analyzer != null;
     const x = $('[data-explain]');
     const canExplain = ply > 0 && !!betterMove(ply - 1);
     const retryable = canRetry(ply - 1);
@@ -470,8 +512,8 @@ function mountReview(container, initialRecord, { fromGame }) {
     x.disabled = !canExplain;
     x.setAttribute('aria-pressed', String(explain && canExplain));
     $('[data-next]').disabled = ply === last;
-    if (!retry) return;
-    const solved = ['correct', 'good', 'shown'].includes(retry.state);
+    if (!retry || branch) return;
+    const solved = retrySolved();
     const hint = $('[data-retry-hint]');
     // 맞힌 뒤에는 같은 자리를 처음부터 다시 해 볼 수 있다
     hint.innerHTML = solved
@@ -506,12 +548,14 @@ function mountReview(container, initialRecord, { fromGame }) {
     retry = null;
   }
 
+  const retrySolved = () => ['correct', 'good', 'shown'].includes(retry?.state);
+
   function renderRetryBoard() {
     const r = retry;
     const i = r.i;
     if (r.fen) {
-      const c = new Chess(r.fen);
-      board.sync({ fen: r.fen, turn: c.turn() === 'w' ? 'white' : 'black', inCheck: c.inCheck(), lastMove: r.lastMove, status: 'finished' }, { interactive: false });
+      // 맞힌 뒤엔 그 국면에서 이어서 둘 수 있다(두면 이어 두기 판으로)
+      board.sync(playableAt(r.fen, r.lastMove), { interactive: retrySolved() && !analyzer });
     } else {
       board.sync(playableAt(fens[i], positions[i].lastMove), { interactive: true });
     }
@@ -536,7 +580,7 @@ function mountReview(container, initialRecord, { fromGame }) {
       return;
     }
     const played = from + to + (mv.promotion ?? '');
-    Object.assign(r, { state: 'checking', tries: r.tries + 1, fen: c.fen(), lastMove: [from, to], san: mv.san, grade: null });
+    Object.assign(r, { state: 'checking', tries: r.tries + 1, fen: c.fen(), lastMove: [from, to], san: mv.san, grade: null, move: mv });
     renderStep();
     const ask = { before: evalAt(i), mover: history[i].color, played, original: history[i].lan };
     let verdict = judgeRetry({ ...ask, after: null });
@@ -588,15 +632,88 @@ function mountReview(container, initialRecord, { fromGame }) {
     const best = evalAt(r.i).best;
     const c = new Chess(fens[r.i]);
     const mv = c.move({ from: best.slice(0, 2), to: best.slice(2, 4), promotion: best[4] });
-    Object.assign(r, { state: 'shown', fen: c.fen(), lastMove: [mv.from, mv.to], san: mv.san });
+    Object.assign(r, { state: 'shown', fen: c.fen(), lastMove: [mv.from, mv.to], san: mv.san, move: mv });
     renderStep();
   }
 
   function retryEnd() {
-    const solved = retry && ['correct', 'good', 'shown'].includes(retry.state);
+    const solved = retrySolved();
     endRetry();
     if (solved && ply < last) go(ply + 1);
     else renderStep();
+  }
+
+  // ----- 이어 두기(가지) -----
+  /** 가지 판에 지금 보이는 국면 */
+  const branchFen = () => branch.line.at(-1)?.fen ?? fens[branch.base];
+
+  /** 수 번호 글자: '12.' 또는 '12...' */
+  function numberLabel(fen) {
+    const [, turn, , , , full] = fen.split(' ');
+    return `${full}${turn === 'w' ? '.' : '...'}`;
+  }
+
+  /** chess.js 수 하나를 가지에 넣을 꼴로 */
+  function branchEntry(before, mv, fen) {
+    return { ...toMove(mv), fen, label: numberLabel(before) };
+  }
+
+  function branchMove(from, to) {
+    if (phase !== 'step' || analyzer) return renderStep();
+    if (!branch) {
+      stopAuto();
+      explain = false;
+      if (retry) {
+        // 다시 둬 보기에서 맞힌 수부터 이어 간다
+        const r = retry;
+        const first = r.move ? [branchEntry(fens[r.i], r.move, r.fen)] : [];
+        endRetry();
+        branch = { base: r.i, line: first };
+      } else branch = { base: ply, line: [] };
+    }
+    const before = branchFen();
+    const c = new Chess(before);
+    let mv;
+    try {
+      mv = c.move({ from, to, promotion: 'q' });
+    } catch {
+      return renderStep(); // 둘 수 없는 수: 보드를 되돌린다
+    }
+    branch.line.push(branchEntry(before, mv, c.fen()));
+    renderStep();
+  }
+
+  function renderBranchBoard() {
+    const fen = branchFen();
+    const lastMove = branch.line.at(-1) ? [branch.line.at(-1).from, branch.line.at(-1).to] : positions[branch.base].lastMove;
+    board.sync(playableAt(fen, lastMove), { interactive: !analyzer });
+    board.setMark(null, null);
+    board.setShapes([]);
+    board.setEndMarks([]);
+  }
+
+  /** 말풍선 머리의 평가 숫자(바뀔 때마다 말풍선을 새로 그리지 않게 글자만 바꾼다) */
+  let branchEv = null;
+  function showBranchEval(v) {
+    branchEv = v;
+    const el = $('[data-branch-ev]');
+    if (el) el.textContent = v ? (evalText(v) ?? '') : '';
+  }
+
+  function branchUndo() {
+    if (!branch) return;
+    branch.line.pop();
+    if (!branch.line.length) endBranch();
+    renderStep();
+  }
+
+  function endBranch() {
+    branch = null;
+  }
+
+  function closeBranch() {
+    endBranch();
+    renderStep();
   }
 
   function render() {
@@ -618,8 +735,10 @@ function mountReview(container, initialRecord, { fromGame }) {
 
   function go(target) {
     const next = Math.max(0, Math.min(last, target));
-    if (next === ply) return;
-    endRetry(); // 다른 수로 가면 다시 둬 보기는 끝
+    const leaving = branch || retry;
+    endBranch(); // 기보나 다른 수로 가면 이어 두기·다시 둬 보기는 끝(원래 복기로)
+    endRetry();
+    if (next === ply) return leaving ? renderStep() : undefined;
     ply = next;
     if (ply === last) stopAuto();
     renderStep();
@@ -635,6 +754,7 @@ function mountReview(container, initialRecord, { fromGame }) {
   function openSummary() {
     stopAuto();
     endRetry();
+    endBranch();
     phase = 'summary';
     ply = last;
     render();
@@ -687,18 +807,21 @@ function mountReview(container, initialRecord, { fromGame }) {
   $('[data-retry]').addEventListener('click', startRetry);
   $('[data-retry-hint]').addEventListener('click', retryHint);
   $('[data-retry-end]').addEventListener('click', retryEnd);
+  $('[data-branch-undo]').addEventListener('click', branchUndo);
+  $('[data-branch-end]').addEventListener('click', closeBranch);
   $('[data-explain]').addEventListener('click', () => {
     explain = !explain;
     renderStep();
   });
 
-  const NAV = { first: () => go(0), prev: () => go(ply - 1), next: () => go(ply + 1), last: () => go(last) };
+  // 이어 두기 중 '이전'은 가지에서 한 수 무르기, 나머지는 원래 복기로 돌아간다
+  const NAV = { first: () => go(0), prev: () => (branch ? branchUndo() : go(ply - 1)), next: () => go(ply + 1), last: () => go(last) };
   // 복기 아래 유리 줄: 처음·이전·자동·다음·마지막
   tools = createIconBar($('[data-tools]'), () => [
     { id: 'first', icon: 'first', label: '처음', key: 'Home', group: 0, disabled: ply === 0, onSelect: NAV.first },
-    { id: 'prev', icon: 'prev', label: '이전 수', key: '←', group: 0, disabled: ply === 0, onSelect: NAV.prev },
+    { id: 'prev', icon: 'prev', label: '이전 수', key: '←', group: 0, disabled: ply === 0 && !branch, onSelect: NAV.prev },
     { id: 'auto', icon: autoTimer ? 'pause' : 'play', label: autoTimer ? '멈추기' : '자동으로 넘기기', group: 0, onSelect: toggleAuto },
-    { id: 'next', icon: 'next', label: '다음 수', key: '→', group: 0, disabled: ply === last, onSelect: NAV.next },
+    { id: 'next', icon: 'next', label: '다음 수', key: '→', group: 0, disabled: ply === last && !branch && !retry, onSelect: NAV.next },
     { id: 'last', icon: 'last', label: '마지막', key: 'End', group: 0, disabled: ply === last, onSelect: NAV.last },
   ]);
   // 맨 위 줄: 나가기 | 형세 막대·보드 뒤집기
@@ -727,7 +850,7 @@ function mountReview(container, initialRecord, { fromGame }) {
   const onKey = (e) => {
     if (isTyping(e) || document.querySelector('.modal-overlay')) return;
     const keys = { f: flip };
-    if (phase === 'step') Object.assign(keys, { ArrowLeft: NAV.prev, ArrowRight: NAV.next, Home: NAV.first, End: NAV.last, Escape: openSummary });
+    if (phase === 'step') Object.assign(keys, { ArrowLeft: NAV.prev, ArrowRight: NAV.next, Home: NAV.first, End: NAV.last, Escape: branch ? closeBranch : openSummary });
     else if (history.length) Object.assign(keys, { ArrowRight: () => openStep(), Enter: () => !analyzer && openStep() });
     if (keys[e.key]) {
       e.preventDefault();

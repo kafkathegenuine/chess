@@ -10,6 +10,17 @@ import forestPathUrl from '../assets/backgrounds/forest-path.webp?url';
 import whiteCastleUrl from '../assets/backgrounds/white-castle.webp?url';
 import cometNightUrl from '../assets/backgrounds/comet-night.webp?url';
 
+/** 주소창이 모두 숨었을 때의 화면 높이(100lvh, px). 모르면 지금 높이 */
+let lvhProbe = null;
+export function largeViewportHeight() {
+  if (!lvhProbe) {
+    lvhProbe = document.createElement('div');
+    lvhProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:100vh;height:100lvh;visibility:hidden;pointer-events:none';
+    document.body.append(lvhProbe);
+  }
+  return lvhProbe.offsetHeight || innerHeight;
+}
+
 /** 그림(iw×ih)을 w×h를 꽉 채우게(넘치는 쪽은 가운데를 자르게) 놓을 자리. 크기를 모르면 null */
 export function coverRect(iw, ih, w, h) {
   if (!iw || !ih) return null;
@@ -86,17 +97,21 @@ export function createBackdrop({ scale = 1 } = {}) {
   const out = document.createElement('canvas');
   const g = out.getContext('2d');
   let last = null;
+  let lastBox = 0;
   return function draw(bg) {
     if (!bg) return null; // 배경 그림이 아직이면 넘긴다(흰 바탕이 번쩍이지 않게)
     const w = Math.max(1, Math.round(innerWidth * scale));
     const h = Math.max(1, Math.round(innerHeight * scale));
-    if (bg === last && out.width === w && out.height === h) return null;
+    // 그림은 배경 층(#bg)과 같게: 화면 위에 붙인 '가장 큰 화면 높이' 상자에 꽉 채운다(주소창이 줄고 늘어도 그대로)
+    const box = Math.max(h, Math.round(largeViewportHeight() * scale));
+    if (bg === last && out.width === w && out.height === h && box === lastBox) return null;
     last = bg;
+    lastBox = box;
     out.width = w;
     out.height = h;
     g.fillStyle = '#fff';
     g.fillRect(0, 0, w, h);
-    const r = coverRect(bg.naturalWidth || bg.width, bg.naturalHeight || bg.height, w, h);
+    const r = coverRect(bg.naturalWidth || bg.width, bg.naturalHeight || bg.height, w, box);
     if (r) g.drawImage(bg, r.x, r.y, r.w, r.h);
     return out;
   };

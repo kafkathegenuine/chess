@@ -123,10 +123,13 @@ button { font: inherit; color: inherit; }
  * 홈 배경(ui/home-backgrounds.js): 모든 화면 뒤 배경 층(#bg.app-bg, ui/app-backdrop.js)에 그린다. 홈은 그 위에 자기 바탕을 또 그린다.
  * 홈 밖에서는 글이 읽히게 옅은 막을 한 겹 덮는다.
  */
-#bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+/* 배경 층은 화면 위에 붙여 '가장 큰 화면 높이'(100lvh)로 깐다: 폰에서 주소창이 줄고 늘 때 화면 높이가 바뀌어도
+   사진 크기·자리가 그대로다(예전엔 높이에 맞춰 다시 맞추느라 탭을 옮길 때 움찔했다). 홈 WebGL도 같은 자리로 그린다 */
+#bg { position: fixed; left: 0; top: 0; width: 100%; height: 100vh; height: 100lvh; z-index: 0; pointer-events: none; }
 .app-bg { background: #fff; }
 #app { position: relative; z-index: 1; }
-.app-bg::after { content: ''; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.4); }
+.app-bg::after { content: ''; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.4); transition: opacity 0.25s; }
+body.on-home .app-bg::after { opacity: 0; } /* 홈은 막 없이(그림은 이 층이 그대로 보인다) */
 .bg-dark .app-bg::after { background: rgba(0, 0, 0, 0.32); }
 .home[data-bg='fog'], .app-bg[data-bg='fog'] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"), radial-gradient(60% 50% at 50% 35%, #fff 0, transparent 70%), linear-gradient(180deg, #cfe0f2 0%, #e9eef4 60%, #d6dde6 100%); }
 .home[data-bg='white'], .app-bg[data-bg='white'] { background: #fff; }
@@ -138,6 +141,8 @@ button { font: inherit; color: inherit; }
 .home[data-bg='forest-path'], .app-bg[data-bg='forest-path'] { background: #46613b url('../assets/backgrounds/forest-path.webp') center / cover no-repeat; }
 .home[data-bg='white-castle'], .app-bg[data-bg='white-castle'] { background: #e1e5e6 url('../assets/backgrounds/white-castle.webp') center / cover no-repeat; }
 .home[data-bg='comet-night'], .app-bg[data-bg='comet-night'] { background: #1b314f url('../assets/backgrounds/comet-night.webp') center / cover no-repeat; }
+/* 홈은 자기 바탕을 따로 그리지 않고 뒤의 배경 층을 그대로 보인다(같은 그림을 두 층이 다른 크기로 그리면 탭을 옮길 때 어긋난다) */
+.home[data-bg] { background: transparent; }
 /* 어두운 배경: 기물 이름을 밝게(팝업은 흰 유리라 그대로) */
 .bg-dark .home-tag { color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45); }
 .bg-dark .home-tag-sub { color: rgba(255, 255, 255, 0.7); }
@@ -1445,6 +1450,12 @@ button.set-row { width: 100%; border-width: 0 0 1px; background: none; color: va
 .rv-btn.rv-primary:hover:not(:disabled) { opacity: 0.88; background: var(--pill); }
 .rv-wide { width: 100%; }
 .rv-foot .rv-btn { height: 52px; font-size: 15px; }
+.rv-tip { margin: 0; font-size: 12.5px; color: var(--soft); text-align: center; }
+.rv-tip[hidden] { display: none; }
+.rv-line { font-variant-numeric: tabular-nums; word-spacing: 1px; }
+.rv-note { margin-top: 6px !important; font-size: 12.5px; color: var(--soft) !important; }
+.rv-ev:empty { display: none; }
+.bg-dark .rv-tip { color: rgba(255, 255, 255, 0.55); }
 .rv-moves { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .rv-summary [data-links] .action-links { justify-content: center; }
 .play.review .side > [data-tools][hidden] { display: none; }
