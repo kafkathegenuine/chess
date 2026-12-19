@@ -6,6 +6,7 @@ import { icon } from '../ui/icons.js';
 import { mountProfileEditor } from '../ui/profile-editor.js';
 import { mountGameHistory } from '../ui/game-history.js';
 import { mountSettingsCard, mountDataCard, mountThemeList } from '../ui/settings-panel.js';
+import { refractGlass } from '../ui/glass-refraction.js';
 
 const LICENSE_URL = 'https://creativecommons.org/licenses/by/4.0/';
 const SOUND_URL = 'https://freesound.org/people/Imrius/sounds/792571/';
@@ -36,6 +37,30 @@ export function mount(container, params = {}) {
     return el;
   };
   const offs = [];
+
+  // 카드·뒤로 버튼은 리퀴드 글라스(.glass + SVG 굴절). 로그인 상태에 따라 나중에 생기거나 바뀌는 카드도 있어서
+  // 화면 안에 생기는 대로 걸고, 빠지면 거둔다
+  const glasses = new Map();
+  const glassify = () => {
+    for (const el of root.querySelectorAll('.pf-card, .pf-back')) {
+      if (glasses.has(el)) continue;
+      el.classList.add('glass');
+      glasses.set(el, refractGlass(el));
+    }
+    for (const [el, g] of glasses) {
+      if (!root.contains(el)) {
+        g.destroy();
+        glasses.delete(el);
+      }
+    }
+  };
+  const glassWatch = new MutationObserver(glassify);
+  glassWatch.observe(root, { childList: true, subtree: true });
+  offs.push(() => {
+    glassWatch.disconnect();
+    for (const g of glasses.values()) g.destroy();
+    glasses.clear();
+  });
 
   if (page === 'edit') offs.push(mountProfileEditor(body));
   else if (page === 'background' || page === 'board') mountThemeList(card(), page);
@@ -76,6 +101,8 @@ export function mount(container, params = {}) {
     lic.innerHTML = `<span class="pf-ic">${icon('info')}</span><span class="pf-label">라이선스</span>${chev}`;
     card().append(lic);
   }
+
+  glassify();
 
   return () => {
     document.body.classList.remove('on-profile');

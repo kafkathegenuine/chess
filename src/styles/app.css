@@ -1023,7 +1023,17 @@ button.set-row { width: 100%; border-width: 0 0 1px; background: none; color: va
 .pf-head h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .pf-back { position: absolute; left: 0; top: 2px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: var(--text); background: var(--card); box-shadow: var(--card-shadow); }
 .pf-card { margin-bottom: 18px; padding: 0 16px; border-radius: 26px; background: var(--card); box-shadow: var(--card-shadow); }
-.bg-dark .pf-card, .bg-dark .pf-back { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+/* 카드·뒤로 버튼은 리퀴드 글라스(profile.js가 .glass와 굴절을 건다). 밝은 배경은 .glass 그대로, 어두운 배경은 대국 패널과 같은 어두운 유리 */
+.pf-card { position: relative; } /* 뒤로 버튼은 이미 absolute */
+.profile-page .pf-card.glass { border-radius: 26px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.08), 0 2px 5px rgba(0, 0, 0, 0.05), inset 0 0 10px rgba(255, 255, 255, 0.7); }
+.profile-page .pf-back.glass { border-radius: 50%; }
+.profile-page .glass { background: linear-gradient(180deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.34)); } /* .pf-card의 흰 바탕(--card)이 유리 바탕을 덮지 않게 */
+.profile-page .glass::after { opacity: 0.45; }
+.bg-dark .profile-page .glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04)), rgba(10, 10, 12, 0.28);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.3), 0 2px 5px rgba(0, 0, 0, 0.2), inset 0 0 10px rgba(255, 255, 255, 0.06);
+}
+.bg-dark .profile-page .glass::after { opacity: 0.15; }
 .pf-card.pf-history { padding-top: 8px; }
 .pf-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 0; border: 0; border-bottom: 1px solid var(--card-line); background: none; color: var(--text); font: inherit; font-size: 15px; text-align: left; text-decoration: none; cursor: pointer; }
 .pf-card > .pf-row:last-of-type, .pf-card > .pf-row:last-child { border-bottom: 0; }
