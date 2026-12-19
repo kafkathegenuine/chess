@@ -47,6 +47,30 @@ describe('classifyMove', () => {
     expect(['best', 'excellent', 'good']).toContain(g);
   });
 
+  it('calls a move that lets the opponent force mate a blunder even when already lost', () => {
+    // 실제 대국: -17.0에서 Nd7이 최선인데 Rxa5로 메이트 1수를 허용
+    const g = classifyMove({ before: ev(1703, 'b8d7'), after: { cp: null, mate: 1 }, mover: 'black', played: 'a8a5' });
+    expect(g).toBe('blunder');
+  });
+
+  it('grades moves inside a forced mate by how much they hasten or delay it', () => {
+    const black = (from, to) => classifyMove({ before: { cp: null, mate: from, best: 'x' }, after: { cp: null, mate: to }, mover: 'black', played: 'y' });
+    expect(black(3, 3)).toBe('best'); // 당하는 쪽 최선: 수 그대로
+    expect(black(3, 2)).toBe('inaccuracy');
+    expect(black(3, 1)).toBe('mistake');
+    const white = (from, to) => classifyMove({ before: { cp: null, mate: from, best: 'x' }, after: { cp: null, mate: to }, mover: 'white', played: 'y' });
+    expect(white(3, 2)).toBe('best'); // 메이트하는 쪽 최선: 한 수 줄어든다
+    expect(white(3, 4)).toBe('excellent');
+    expect(white(3, 6)).toBe('good');
+  });
+
+  it('does not call a big centipawn loss best just because the game is already decided', () => {
+    const g = (after) => classifyMove({ before: ev(2368, 'h5h6'), after: ev(after), mover: 'white', played: 'd2a5' });
+    expect(g(2300)).toBe('best');
+    expect(g(2100)).toBe('excellent');
+    expect(g(1700)).toBe('good');
+  });
+
   it('returns null when an eval is missing', () => {
     expect(classifyMove({ before: null, after: ev(0), mover: 'white', played: 'e2e4' })).toBeNull();
     expect(classifyMove({ before: ev(0), after: null, mover: 'white', played: 'e2e4' })).toBeNull();

@@ -33,6 +33,12 @@ describe('explainMove', () => {
     expect(text).toBe('이 수 다음에 상대가 메이트할 수 있어요. 더 좋은 수: e4');
   });
 
+  it('says the mate could have been delayed when it was already coming', () => {
+    const pos = lastMove(['f3', 'e5', 'g4']);
+    const text = explainMove({ grade: 'mistake', mover: 'white', ...pos, before: { cp: null, mate: -3, best: 'e2e4' }, after: { cp: null, mate: -1 } });
+    expect(text).toBe('메이트를 더 늦출 수 있었어요. 더 좋은 수: e4');
+  });
+
   it('names a piece left hanging with the right particle', () => {
     const pos = lastMove(['e4', 'e5', 'Nf3', 'Nc6', 'Ng5']); // 나이트를 퀸 d8이 그냥 잡는다
     const text = explainMove({ grade: 'mistake', mover: 'white', ...pos, before: ev(30, 'f1c4'), after: ev(-280) });

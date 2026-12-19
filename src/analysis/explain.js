@@ -42,7 +42,11 @@ export function explainMove({ grade, mover, fenBefore, fenAfter, played, before,
   const better = `더 좋은 수: ${bestSan}`;
 
   if (mateFor(before, mover) > 0 && !(mateFor(after, mover) > 0)) return `메이트할 수 있었어요: ${bestSan}`;
-  if (mateFor(after, mover) < 0) return `이 수 다음에 상대가 메이트할 수 있어요. ${better}`;
+  if (mateFor(after, mover) < 0) {
+    // 이미 메이트를 당하는 중이었으면 '앞당겼다', 아니면 '피할 수 없게 됐다'
+    if (mateFor(before, mover) < 0) return `메이트를 더 늦출 수 있었어요. ${better}`;
+    return `이 수 다음에 상대가 메이트할 수 있어요. ${better}`;
+  }
 
   const hanging = fenAfter && played ? newlyHanging({ fenBefore, fenAfter, mover, played })[0] : null;
   if (hanging) {
