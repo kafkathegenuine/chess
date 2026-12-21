@@ -1,45 +1,53 @@
-import { joinRoom } from 'trystero';
-import { getProfile, DEFAULT_PROFILE } from '../profile.js';
+import { getProfile } from '../profile.js';
 import { onlineTabState, onOnlineTabChange } from './online-tab.js';
+import { cloudEnabled, getClient } from './cloud.js';
+import { peopleFromPresence, messageFor, publicName, publicAvatar } from './lobby-people.js';
+
+export { publicName };
 
 /**
- * 접속자 목록(로비). 서버 없이 Trystero(공개 Nostr 릴레이로 서로 찾은 뒤 WebRTC로 직접 연결)를 쓴다.
- * - 앱을 연 사람은 모두 같은 방(lobby)에 들어온다
- * - 각자 자기 상태(닉네임·프로필 이미지·대국 중 여부)를 올리고, 지금 연결된 사람만 목록에 보인다
- * - 메시지는 action 하나('m')에 { t: 종류, ...내용 } 형태로 보낸다
+ * 접속자 목록(로비). Supabase 실시간 채널 하나에 모두 들어온다.
+ * - 각자 자기 상태(닉네임·프로필 이미지·대국 중 여부·연 방)를 채널의 접속 상태(presence)로 올린다
+ * - 메시지는 채널 방송(broadcast) 'm'에 { from, to, data: { t: 종류, ...내용 } }로 보낸다. to가 없으면 모두에게
+ * 예전엔 Trystero(기기끼리 직접 연결, WebRTC)를 썼는데 휴대폰 통신망(LTE)에선 직접 연결이 막혀 서로 안 보였다.
+ * 채널은 Supabase 서버가 전달해 주니 어떤 망에서도 닿는다.
  *
  * userId는 브라우저마다 고정이라(같은 브라우저의 탭끼리는 같다) 새로고침해도 같은 사람으로 본다.
  */
-const APP_ID = 'archess.chess.kafkathegenuine';
-// 개발 서버는 다른 방을 써서 배포된 사이트의 접속자 목록에 섞이지 않게 한다
-const ROOM_ID = import.meta.env.DEV ? 'lobby-dev' : 'lobby';
-const PHOTO_MAX_CHARS = 40000; // 사진 프로필이 너무 크면 로고로 보낸다
-const NICK_MAX = 20;
+// 개발 서버는 다른 채널을 써서 배포된 사이트의 접속자 목록에 섞이지 않게 한다
+const CHANNEL = import.meta.env.DEV ? 'archess-lobby-dev' : 'archess-lobby';
+const ID_KEY = 'chess.lobbyId';
 
-let room = null;
-let presence = null;
-let msgAction = null;
+let channel = null;
 let selfId = null;
 let status = 'off'; // 'off' | 'connecting' | 'ready' | 'error'. 다른 탭이 온라인을 쓰면 getStatus()는 'elsewhere'
+let wasReady = false;
 let busy = false;
 let roomInfo = null; // 내가 연 방 { id, title, full }. 접속자들의 방 목록에 보인다
 let people = [];
+let onlineIds = new Set();
 const peopleListeners = new Set();
 const messageHandlers = new Map(); // t → Set<fn>
 
-/** 다른 사람에게 보이는 이름. 닉네임을 정하지 않았으면(기본 '나') 'Guest-Ne5h' */
-export function publicName(nickname, userId) {
-  const n = String(nickname ?? '').trim();
-  if (n && n !== DEFAULT_PROFILE.nickname) return n.slice(0, NICK_MAX);
-  const tag = String(userId ?? '').replace(/[^0-9a-z]/gi, '').slice(0, 4);
-  return tag ? `Guest-${tag}` : 'Guest';
+function newUserId() {
+  const abc = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+  const bytes = crypto.getRandomValues(new Uint8Array(22));
+  return Array.from(bytes, (b) => abc[b % abc.length]).join('');
 }
 
-/** 상대에게 보낼 프로필 이미지: 사진이 크면 로고 */
-function publicAvatar(avatar) {
-  if (avatar?.type === 'photo') return avatar.dataUrl?.length <= PHOTO_MAX_CHARS ? avatar : { type: 'logo' };
-  if (avatar?.type === 'piece') return { type: 'piece', role: String(avatar.role) };
-  return { type: 'logo' };
+/** 브라우저마다 고정된 내 id. 개발 중 주소에 ?newid 를 붙이면 탭마다 다른 사람이 된다(한 브라우저에서 두 사람 흉내) */
+function loadUserId() {
+  if (import.meta.env.DEV && new URLSearchParams(location.search).has('newid')) return newUserId();
+  try {
+    let id = localStorage.getItem(ID_KEY);
+    if (!id) {
+      id = newUserId();
+      localStorage.setItem(ID_KEY, id);
+    }
+    return id;
+  } catch {
+    return newUserId();
+  }
 }
 
 function myPresence() {
@@ -47,86 +55,66 @@ function myPresence() {
   return { nickname: p.nickname, avatar: publicAvatar(p.avatar), busy, room: roomInfo };
 }
 
-/** 남이 올린 방 정보 검사 */
-function cleanRoom(r) {
-  if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !r.id || r.id.length > 64) return null;
-  const title = String(r.title ?? '').replace(/\p{Cc}/gu, ' ').trim().slice(0, 30);
-  return { id: r.id, title, full: Boolean(r.full) };
+function track() {
+  if (status === 'ready') channel.track(myPresence()).catch(() => {});
 }
 
-function validPresence(v) {
-  return v && typeof v === 'object' && typeof v.nickname === 'string' && v.nickname.length <= 100;
-}
-
-function rebuildPeople() {
-  if (!room || !presence) {
-    people = [];
-  } else {
-    const online = room.getUsers();
-    const all = presence.getAll();
-    people = Object.keys(online)
-      .filter((id) => id !== selfId && validPresence(all[id]))
-      .map((id) => ({
-        userId: id,
-        nickname: publicName(all[id].nickname, id),
-        avatar: publicAvatar(all[id].avatar),
-        busy: Boolean(all[id].busy),
-        room: all[id].busy ? null : cleanRoom(all[id].room),
-      }))
-      .sort((a, b) => a.nickname.localeCompare(b.nickname, 'ko'));
-  }
+function notifyPeople() {
   for (const fn of peopleListeners) fn(people);
+}
+
+/** 채널의 접속 상태가 바뀌면: 목록을 다시 만들고, 새로 온 사람·떠난 사람을 알린다 */
+function syncPeople() {
+  const state = channel?.presenceState() ?? {};
+  const next = new Set(Object.keys(state).filter((id) => id !== selfId && state[id]?.length));
+  const joined = [...next].filter((id) => !onlineIds.has(id));
+  const left = [...onlineIds].filter((id) => !next.has(id));
+  onlineIds = next;
+  people = peopleFromPresence(state, selfId);
+  notifyPeople();
+  for (const id of joined) emit('user-join', id, {});
+  for (const id of left) emit('user-leave', id, {});
 }
 
 /** 앱을 열 때 한 번 부른다 */
 export function startLobby() {
-  if (room) return;
-  status = 'connecting';
-  try {
-    // 개발 중 한 브라우저에서 두 사람을 흉내 낼 때: 주소에 ?newid 를 붙이면 탭마다 다른 사람이 된다
-    const testIdentity = import.meta.env.DEV && new URLSearchParams(location.search).has('newid');
-    room = joinRoom({ appId: APP_ID, ...(testIdentity ? { identity: 'none' } : {}) }, ROOM_ID);
-  } catch (err) {
-    console.error('로비에 들어가지 못했어요', err);
+  if (status !== 'off') return;
+  if (!cloudEnabled) {
     status = 'error';
-    rebuildPeople();
+    notifyPeople();
     return;
   }
-  presence = room.makeUserState('p', null, { maxBytes: 65536, validate: (v) => v === null || validPresence(v) });
-  msgAction = room.makeAction('m');
-
-  presence.onChange(rebuildPeople);
-  room.onUserJoin((ctx) => {
-    rebuildPeople();
-    emit('user-join', ctx.userId, {});
-  });
-  room.onUserLeave((ctx) => {
-    rebuildPeople();
-    emit('user-leave', ctx.userId, {});
-  });
-  room.onError((err) => console.warn('로비 오류', err));
-  msgAction.onMessage((data, ctx) => {
-    if (!data || typeof data !== 'object' || typeof data.t !== 'string') return;
-    emit(data.t, ctx.userId, data);
-  });
-
-  room
-    .getSelf()
-    .then((self) => {
-      selfId = self.userId;
-      status = 'ready';
-      presence.set(myPresence()).catch(() => {});
-      rebuildPeople();
+  status = 'connecting';
+  selfId = loadUserId();
+  getClient()
+    .then((client) => {
+      channel = client.channel(CHANNEL, { config: { presence: { key: selfId }, broadcast: { self: false } } });
+      channel.on('presence', { event: 'sync' }, syncPeople);
+      channel.on('broadcast', { event: 'm' }, ({ payload }) => {
+        const m = messageFor(payload, selfId);
+        if (m) emit(m.data.t, m.from, m.data);
+      });
+      // 다시 연결될 때마다(앱이 뒤로 갔다 돌아오는 등) SUBSCRIBED가 다시 오고, 그때 내 상태를 다시 올린다
+      channel.subscribe((s, err) => {
+        if (s === 'SUBSCRIBED') {
+          status = 'ready';
+          wasReady = true;
+          track();
+          syncPeople();
+        } else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') {
+          if (err) console.warn('로비 연결 오류', err);
+          status = wasReady ? 'connecting' : 'error';
+          notifyPeople();
+        }
+      });
     })
     .catch((err) => {
       console.error('로비 연결 실패', err);
       status = 'error';
-      rebuildPeople();
+      notifyPeople();
     });
 
-  window.addEventListener('profile-changed', () => {
-    if (status === 'ready') presence.set(myPresence()).catch(() => {});
-  });
+  window.addEventListener('profile-changed', track);
 }
 
 function emit(t, from, data) {
@@ -143,25 +131,24 @@ function emit(t, from, data) {
 export function setBusy(on) {
   if (busy === on) return;
   busy = on;
-  if (status === 'ready') presence.set(myPresence()).catch(() => {});
+  track();
 }
 
 /** 내가 연 방을 목록에 올린다. null이면 내린다(rooms.js) */
 export function setRoomInfo(info) {
   roomInfo = info ? { id: info.id, title: info.title, full: Boolean(info.full) } : null;
-  if (status === 'ready') presence.set(myPresence()).catch(() => {});
+  track();
 }
 
-export const getSelfId = () => selfId;
+/** 내 id. 채널에 들어가기 전에는 null(rooms.js는 이것으로 '아직 연결하는 중'을 안다) */
+export const getSelfId = () => (wasReady ? selfId : null);
 export const getStatus = () => (status === 'off' && onlineTabState() === 'elsewhere' ? 'elsewhere' : status);
 export const getPeople = () => people;
 export const findPerson = (userId) => people.find((p) => p.userId === userId) ?? null;
-export const isOnline = (userId) => Boolean(room && userId && room.getUsers()[userId]);
+export const isOnline = (userId) => Boolean(userId && onlineIds.has(userId));
 
 // 온라인을 쓰는 탭이 바뀌면(다른 탭 ↔ 이 탭) 상태를 보는 화면들을 다시 그리게 한다
-onOnlineTabChange(() => {
-  for (const fn of peopleListeners) fn(people);
-});
+onOnlineTabChange(notifyPeople);
 
 /** @returns 해제 함수. 바로 한 번 부른다 */
 export function onPeopleChange(fn) {
@@ -180,14 +167,18 @@ export function onMessage(t, fn) {
   return () => messageHandlers.get(t).delete(fn);
 }
 
-/** 한 사람에게 보낸다. 연결이 없으면 조용히 실패한다 */
-export function sendTo(userId, t, data = {}) {
-  if (!msgAction || !userId) return Promise.resolve();
-  return msgAction.send({ ...data, t }, { target: userId }).catch((err) => console.warn('보내지 못했어요', t, err));
+function send(to, t, data) {
+  if (!channel || !selfId) return Promise.resolve();
+  return channel
+    .send({ type: 'broadcast', event: 'm', payload: { from: selfId, to, data: { ...data, t } } })
+    .then((r) => {
+      if (r !== 'ok') console.warn('보내지 못했어요', t, r);
+    })
+    .catch((err) => console.warn('보내지 못했어요', t, err));
 }
 
-/** 방에 있는 모두에게 보낸다 */
-export function sendAll(t, data = {}) {
-  if (!msgAction) return Promise.resolve();
-  return msgAction.send({ ...data, t }).catch((err) => console.warn('보내지 못했어요', t, err));
-}
+/** 한 사람에게 보낸다. 연결이 없으면 조용히 실패한다 */
+export const sendTo = (userId, t, data = {}) => (userId ? send(userId, t, data) : Promise.resolve());
+
+/** 채널에 있는 모두에게 보낸다 */
+export const sendAll = (t, data = {}) => send(null, t, data);

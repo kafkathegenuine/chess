@@ -1,6 +1,6 @@
 # Archess — 작업 규칙
 
-개인용 체스 웹앱. vanilla JS + Vite, chess.js, chessground, Stockfish(Web Worker), Trystero(P2P 온라인), Supabase(기기 동기화).
+개인용 체스 웹앱. vanilla JS + Vite, chess.js, chessground, Stockfish(Web Worker), Supabase(기기 동기화, 온라인 로비·대국은 실시간 채널).
 자세한 설계·결정 기록은 `docs/design.md`(날짜별 기록이라 옛 내용이 섞여 있다. 이 파일과 다르면 이 파일이 맞다).
 
 ## 대화·작업 습관
