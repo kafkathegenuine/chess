@@ -23,7 +23,7 @@ let selfId = null;
 let status = 'off'; // 'off' | 'connecting' | 'ready' | 'error'. 다른 탭이 온라인을 쓰면 getStatus()는 'elsewhere'
 let wasReady = false;
 let busy = false;
-let roomInfo = null; // 내가 연 방 { id, title, full }. 접속자들의 방 목록에 보인다
+let roomInfo = null; // 내가 연 방 { id, title, full, time }. 접속자들의 방 목록에 보인다
 let people = [];
 let onlineIds = new Set();
 const peopleListeners = new Set();
@@ -136,7 +136,7 @@ export function setBusy(on) {
 
 /** 내가 연 방을 목록에 올린다. null이면 내린다(rooms.js) */
 export function setRoomInfo(info) {
-  roomInfo = info ? { id: info.id, title: info.title, full: Boolean(info.full) } : null;
+  roomInfo = info ? { id: info.id, title: info.title, full: Boolean(info.full), time: info.time ?? null } : null;
   track();
 }
 

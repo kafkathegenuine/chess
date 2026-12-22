@@ -39,6 +39,8 @@ import { openingName } from '../analysis/openings.js';
 import { coachPortrait } from '../ui/portrait.js';
 import { refractGlass, refractGlassAll } from '../ui/glass-refraction.js';
 import { botLine, botEndLine } from '../bot/bot-talk.js';
+import { formatClock, LOW_TIME_MS } from '../core/time-control.js';
+import { stashClock, withStashedClock } from '../ui/clock-stash.js';
 import { endMarksFor } from '../core/end-marks.js';
 import { gradeCounts, highlights, outcomeFor } from '../analysis/game-summary.js';
 
@@ -48,7 +50,8 @@ const STEP_MS = 280;
 // 봇이 수마다 '생각하는' 최소 시간(ms). 엔진 탐색 시간도 여기에 포함된다
 const BOT_THINK_MIN_MS = 500;
 const BOT_THINK_MAX_MS = 1500;
-const EXTERNAL_ENDS = ['resign', 'draw-agreed', 'abandoned', 'left'];
+const EXTERNAL_ENDS = ['resign', 'draw-agreed', 'abandoned', 'left', 'timeout'];
+const CLOCK_TICK_MS = 100;
 const COACH_DEPTH = 16;
 // 코치가 둔 수가 좋지 않을 때 카드에 보이는 말(무엇을 둘지는 알려 주지 않는다)
 // 코치전: 내 수의 등급이 나올 때까지 코치는 이만큼 기다린다(그 뒤엔 평가를 기다리지 않고 둔다)
@@ -83,7 +86,8 @@ export function mount(container, { id }) {
   };
 }
 
-function mountGame(container, initialRecord) {
+function mountGame(container, savedRecord) {
+  const initialRecord = savedRecord.mode === 'online' ? savedRecord : withStashedClock(savedRecord);
   const isOnline = initialRecord.mode === 'online';
   // 온라인 대국은 수 보내기·받기·저장을 online-game.js가 맡고, 여기서는 같은 세션을 그리기만 한다
   const session = isOnline ? online.attach(initialRecord) : sessionFromRecord(initialRecord);
@@ -205,6 +209,7 @@ function mountGame(container, initialRecord) {
   narrow.addEventListener('change', onNarrow);
 
   // ----- 봇 -----
+  const botTimeLeft = () => session.clock?.remaining(botColor) ?? Infinity;
   let bot = null;
   if (vsBot) {
     const level = getLevel(session.botElo);
@@ -214,7 +219,8 @@ function mountGame(container, initialRecord) {
     bot = createBotPlayer({
       engine,
       level,
-      minDelayMs: () => BOT_THINK_MIN_MS + Math.random() * (BOT_THINK_MAX_MS - BOT_THINK_MIN_MS),
+      // 시계가 있으면 남은 시간이 적을수록 서두른다
+      minDelayMs: () => Math.min(BOT_THINK_MIN_MS + Math.random() * (BOT_THINK_MAX_MS - BOT_THINK_MIN_MS), botTimeLeft() / 30),
       onEngineError: () => showToast('엔진을 불러오지 못해 봇이 아무 수나 두고 있어요.'),
     });
   }
@@ -472,7 +478,8 @@ function mountGame(container, initialRecord) {
     thinking = true;
     render();
     const fen = session.fen;
-    const move = await bot.chooseMove(fen, session.legalMoves());
+    const left = botTimeLeft();
+    const move = await bot.chooseMove(fen, session.legalMoves(), left < LOW_TIME_MS ? { movetime: Math.max(30, Math.round(left / 40)) } : {});
     thinking = false;
     if (disposed) return;
     if (move && session.fen === fen && session.move(move.from, move.to, move.promotion)) return; // render는 이벤트로
@@ -744,7 +751,7 @@ function mountGame(container, initialRecord) {
   async function newGame() {
     if (isOnline) return navigate('#/online'); // 다음 판은 방 목록에서
     if (!isLocal) return navigate(`#/setup/${session.mode}`);
-    const id = await startGame({ mode: 'local' });
+    const id = await startGame({ mode: 'local', time: session.time });
     if (id) navigate(`#/game/${id}`);
   }
 
@@ -786,7 +793,34 @@ function mountGame(container, initialRecord) {
     const bottom = board.orientation;
     stripBottom.render(info(bottom));
     stripTop.render(info(bottom === 'white' ? 'black' : 'white'));
+    renderClocks();
   }
+
+  // ----- 시계 -----
+  function renderClocks() {
+    const { clock } = session;
+    if (!clock) return;
+    const show = (color) => {
+      const ms = clock.remaining(color);
+      return { text: formatClock(ms), running: clock.side === color, low: ms < LOW_TIME_MS };
+    };
+    const bottom = board.orientation;
+    stripBottom.setClock(show(bottom));
+    stripTop.setClock(show(bottom === 'white' ? 'black' : 'white'));
+  }
+
+  function tickClock() {
+    // 온라인은 시간 초과도 online-game.js가 정한다(이 화면을 떠나 있어도)
+    const out = isOnline || discarded ? null : session.clock.flagged();
+    if (out) session.flag(out);
+    else renderClocks();
+  }
+
+  /** 봇·로컬: 떠나는 순간의 시계를 남긴다. 돌아오면 거기서 이어진다 */
+  function keepClock() {
+    if (!isOnline && !discarded && session.clock && session.status === 'ongoing') stashClock(session);
+  }
+  const onHide = () => document.hidden && keepClock();
 
   /** 기보. 코치 모드는 양쪽 수 모두 등급 표시 */
   function renderMoves() {
@@ -902,7 +936,7 @@ function mountGame(container, initialRecord) {
   }
 
   async function rematch() {
-    const id = await startGame({ mode: session.mode, myColor, botElo: session.botElo });
+    const id = await startGame({ mode: session.mode, myColor, botElo: session.botElo, time: session.time });
     if (id) navigate(`#/game/${id}`);
   }
 
@@ -1108,9 +1142,20 @@ function mountGame(container, initialRecord) {
   const initial = hasOpponent ? myColor : settings.autoFlip ? session.turn : 'white';
   board.setOrientation(initial);
   evalBar.setOrientation(initial);
+  let clockTimer = null;
+  if (session.clock) {
+    if (!isOnline) session.runClock(); // 저장된 게임은 멈춰 있다: 화면을 연 지금부터 흐른다
+    clockTimer = setInterval(tickClock, CLOCK_TICK_MS);
+    window.addEventListener('pagehide', keepClock);
+    document.addEventListener('visibilitychange', onHide);
+  }
   render();
 
   return () => {
+    keepClock();
+    clearInterval(clockTimer);
+    window.removeEventListener('pagehide', keepClock);
+    document.removeEventListener('visibilitychange', onHide);
     disposed = true;
     clearTimeout(flipTimer);
     clearTimeout(stepTimer);

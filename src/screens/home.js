@@ -1,5 +1,4 @@
 import { navigate } from '../router.js';
-import { startGame } from '../game-start.js';
 import { getStatus, onPeopleChange } from '../net/lobby.js';
 import { homeBackground } from '../ui/home-backgrounds.js';
 import { getPref } from '../prefs.js';
@@ -47,10 +46,8 @@ export function mount(container) {
     if (busy || !alive) return; // 진행 중인 동작이 있으면 두 번째 누름은 무시
     busy = true;
     try {
-      if (i === 0) {
-        const id = await startGame({ mode: 'local' });
-        if (id && alive) navigate(`#/game/${id}`);
-      } else if (i === 1) navigate('#/setup/bot');
+      if (i === 0) navigate('#/setup/local');
+      else if (i === 1) navigate('#/setup/bot');
       else if (i === 2) navigate('#/setup/coach');
       else if (i === ONLINE) navigate('#/online');
     } finally {

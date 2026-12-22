@@ -9,6 +9,10 @@ const DEFAULTS = {
   showEvalBarCoach: true, // 코치 모드는 배우는 자리라 기본으로 켬
   botElo: 800,
   botColor: 'white', // 'white' | 'black' | 'random'
+  // 시간 설정('3+2', core/time-control.js). null이면 제한 없음. 모드마다 따로 기억한다
+  timeBot: null,
+  timeLocal: null,
+  timeOnline: null,
   boardTheme: 'mono', // ui/board-themes.js
   showCoords: true,
   moveSound: true,

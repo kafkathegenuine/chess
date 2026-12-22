@@ -3,6 +3,8 @@ import { beginOnlineGame } from './online-game.js';
 import { closeOngoingGame } from '../game-start.js';
 import { getProfile } from '../profile.js';
 import { navigate } from '../router.js';
+import { cleanTime } from '../core/time-control.js';
+import { getPref, setPref } from '../prefs.js';
 import { showToast } from '../ui/toast.js';
 
 const inRoomScreen = (id) => location.hash === `#/online/${id}`;
@@ -15,16 +17,16 @@ function roomToast(text) {
 
 /**
  * 온라인 대국 방. 서버가 없으니 방은 방장 브라우저에만 있고, 방장의 접속 상태(presence.room)로 목록에 보인다.
- * 방장이 색(·나중엔 시간)을 정하고, 손님이 들어오면 '시작'으로 대국을 연다. 시작하면 방은 닫힌다.
+ * 방장이 색과 시간을 정하고, 손님이 들어오면 '시작'으로 대국을 연다. 시작하면 방은 닫힌다.
  * 방 화면을 떠나도 방은 열려 있다('방 닫기'·'방 나가기'로만 나간다). 봇·코치·로컬 게임을 새로 시작하면 나간다.
  *
  * 메시지(t):
  *  rm-join {roomId}                         손님 → 방장: 들어가고 싶어요
  *  rm-deny {roomId, reason}                 방장 → 손님: 못 들어와요('full' | 'gone')
- *  rm-state {roomId, title, hostColor}      방장 → 손님: 들어왔어요 / 설정이 바뀌었어요
+ *  rm-state {roomId, title, hostColor, time}      방장 → 손님: 들어왔어요 / 설정이 바뀌었어요
  *  rm-leave {roomId}                        손님 → 방장: 나갈게요
  *  rm-close {roomId}                        방장 → 손님: 방을 닫았어요
- *  rm-start {roomId, gameId, color, createdAt}  방장 → 손님: 대국 시작(color는 손님 색). 답을 받을 때까지 몇 번 다시 보낸다
+ *  rm-start {roomId, gameId, color, createdAt, time}  방장 → 손님: 대국 시작(color는 손님 색). 답을 받을 때까지 몇 번 다시 보낸다
  *  rm-started {gameId}                      손님 → 방장: 시작 받았어요
  */
 const JOIN_TIMEOUT_MS = 8000;
@@ -34,7 +36,7 @@ export const HOST_COLORS = ['white', 'black', 'random'];
 
 /**
  * 지금 있는 방.
- * { id, title, role: 'host'|'guest', hostColor, host: person, guest: person|null }
+ * { id, title, role: 'host'|'guest', hostColor, time: '3+2'|null, host: person, guest: person|null }
  * person = { userId, nickname, avatar }
  */
 let room = null;
@@ -79,7 +81,7 @@ function me() {
 export function listRooms() {
   return getPeople()
     .filter((p) => p.room)
-    .map((p) => ({ id: p.room.id, title: p.room.title || `${p.nickname}님의 방`, full: p.room.full, host: p }));
+    .map((p) => ({ id: p.room.id, title: p.room.title || `${p.nickname}님의 방`, full: p.room.full, time: p.room.time, host: p }));
 }
 
 /** 방 목록이 바뀔 때. @returns 해제 함수 */
@@ -94,13 +96,13 @@ export function myColorIn(r = room) {
 }
 
 function publish() {
-  if (room?.role === 'host') setRoomInfo({ id: room.id, title: room.title, full: Boolean(room.guest) });
+  if (room?.role === 'host') setRoomInfo({ id: room.id, title: room.title, full: Boolean(room.guest), time: room.time });
   else setRoomInfo(null);
 }
 
 function sendState() {
   if (room?.role !== 'host' || !room.guest) return;
-  sendTo(room.guest.userId, 'rm-state', { roomId: room.id, title: room.title, hostColor: room.hostColor });
+  sendTo(room.guest.userId, 'rm-state', { roomId: room.id, title: room.title, hostColor: room.hostColor, time: room.time });
 }
 
 // ----- 방장 -----
@@ -111,7 +113,7 @@ export async function createRoom() {
   if (room) return navigate(`#/online/${room.id}`);
   if (!(await closeOngoingGame())) return;
   const self = me();
-  room = { id: newId(), title: `${self.nickname}님의 방`, role: 'host', hostColor: 'random', host: self, guest: null };
+  room = { id: newId(), title: `${self.nickname}님의 방`, role: 'host', hostColor: 'random', time: cleanTime(getPref('timeOnline')), host: self, guest: null };
   publish();
   notify();
   navigate(`#/online/${room.id}`);
@@ -125,6 +127,17 @@ export function setHostColor(color) {
   notify();
 }
 
+/** 방장: 시간 바꾸기('3+2', 제한 없으면 null). 다음 방에도 기억한다 */
+export function setHostTime(value) {
+  const time = cleanTime(value);
+  if (room?.role !== 'host' || room.time === time) return;
+  room = { ...room, time };
+  setPref('timeOnline', time);
+  publish(); // 방 목록에도 보인다
+  sendState();
+  notify();
+}
+
 /** 방장: 대국 시작 */
 export async function startRoomGame() {
   const r = room;
@@ -134,8 +147,8 @@ export async function startRoomGame() {
   const gameId = newId();
   const createdAt = new Date().toISOString();
   closeRoom(false);
-  sendStart(r.guest.userId, { roomId: r.id, gameId, color: other(myColor), createdAt });
-  await beginOnlineGame({ id: gameId, myColor, opponent: r.guest, createdAt });
+  sendStart(r.guest.userId, { roomId: r.id, gameId, color: other(myColor), createdAt, time: r.time });
+  await beginOnlineGame({ id: gameId, myColor, opponent: r.guest, createdAt, time: r.time });
 }
 
 /** 시작 신호는 놓치면 손님이 방에 갇힌다: 손님이 답할 때까지 몇 번 다시 보낸다 */
@@ -219,7 +232,7 @@ function onState(data, from) {
   clearPending();
   const hostColor = HOST_COLORS.includes(data.hostColor) ? data.hostColor : 'random';
   const title = String(data.title ?? '').slice(0, 30);
-  room = { id: data.roomId, title, role: 'guest', hostColor, host: room?.host ?? person(from), guest: me() };
+  room = { id: data.roomId, title, role: 'guest', hostColor, time: cleanTime(data.time), host: room?.host ?? person(from), guest: me() };
   notify();
   if (joining) navigate(`#/online/${room.id}`);
 }
@@ -248,7 +261,7 @@ async function onStart(data, from) {
   startedGameId = data.gameId;
   sendTo(from, 'rm-started', { gameId: data.gameId });
   notify();
-  await beginOnlineGame({ id: data.gameId, myColor: data.color, opponent: host, createdAt: data.createdAt });
+  await beginOnlineGame({ id: data.gameId, myColor: data.color, opponent: host, createdAt: data.createdAt, time: cleanTime(data.time) });
 }
 
 // ----- 공통 -----

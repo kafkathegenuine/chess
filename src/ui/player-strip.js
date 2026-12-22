@@ -7,13 +7,22 @@ const ROLE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };
  */
 export function createPlayerStrip(el) {
   el.classList.add('player-strip');
-  el.innerHTML = `<span class="turn-dot" aria-hidden="true"></span><span class="player-portrait"></span><span class="player-name"></span><span class="player-sub"></span><span class="player-material"></span><div class="strip-end"></div>`;
+  el.innerHTML = `<span class="turn-dot" aria-hidden="true"></span><span class="player-portrait"></span><span class="player-name"></span><span class="player-sub"></span><span class="player-material"></span><div class="strip-end"><span class="clock" role="timer" hidden></span></div>`;
   const nameEl = el.querySelector('.player-name');
   const subEl = el.querySelector('.player-sub');
   const portraitEl = el.querySelector('.player-portrait');
+  const clockEl = el.querySelector('.clock');
   const material = el.querySelector('.player-material');
 
   return {
+    /** 남은 시간. null이면 시계가 없는 대국 */
+    setClock(c) {
+      clockEl.hidden = !c;
+      if (!c) return;
+      if (clockEl.textContent !== c.text) clockEl.textContent = c.text;
+      clockEl.classList.toggle('running', c.running);
+      clockEl.classList.toggle('low', c.low);
+    },
     /** 버튼 등을 넣을 오른쪽 끝 자리 */
     end: el.querySelector('.strip-end'),
     /**

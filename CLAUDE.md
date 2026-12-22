@@ -53,3 +53,4 @@
 - 코치전은 수마다 말풍선(내 수 반응 + 코치 수 설명, `src/coach/coach-talk.js`)과 보드 위 등급 아이콘. 큰 실수면 코치가 멈추고 '계속 두기 / 다시 두기'를 묻는다.
 - 분석 엔진(`getAnalysisEngine()`)을 두 곳에서 동시에 부르면 서로 탐색을 취소한다. 봇·코치전은 형세 막대·힌트도 코치 분석기(`createCoachAnalyzer`)의 평가를 쓴다.
 - 온라인: 같은 브라우저에서 온라인 기능은 한 탭만(`src/net/online-tab.js`). 개발 중에는 `lobby-dev` 방, `?newid`로 탭마다 다른 사람.
+- 시계: 봇·로컬·온라인만(코치전은 없음). 시간 설정은 `'3+2'` 글자 하나, `null`이면 제한 없음(`src/core/time-control.js`). 시계는 `GameSession`이 들고(`src/core/clock.js`) 백의 첫 수부터 흐른다. 무르기·힌트를 써도 시간은 계속 흐르고 쓴 시간은 돌아오지 않는다. 온라인은 자기 남은 시간을 수와 함께 보내고, 시간 초과는 다 쓴 쪽이 스스로 알린다(`src/net/online-game.js`의 `watchClock`).

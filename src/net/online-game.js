@@ -5,7 +5,7 @@ import { navigate } from '../router.js';
 import { openModal, button } from '../ui/dialog.js';
 import { showToast } from '../ui/toast.js';
 import { avatarPortrait } from '../ui/portrait.js';
-import { onMessage, sendTo, setBusy, isOnline } from './lobby.js';
+import { onMessage, sendTo, setBusy, isOnline, getStatus } from './lobby.js';
 import { planSync, parseLan, cleanChat, takebackPlies, validTakeback, CHAT_MAX } from './sync.js';
 
 /**
@@ -14,17 +14,21 @@ import { planSync, parseLan, cleanChat, takebackPlies, validTakeback, CHAT_MAX }
  *
  * 메시지(t):
  *  (대국을 여는 방 메시지는 rooms.js)
- *  move {gameId, ply, lan}       한 수. ply는 이 수의 순번(0부터)
- *  end {gameId, termination, result}   기권·중단
+ *  move {gameId, ply, lan, clk}  한 수. ply는 이 수의 순번(0부터), clk은 둔 사람의 남은 시간(ms, 시계가 있을 때)
+ *  end {gameId, termination, result}   기권·중단·시간 초과
  *  draw {gameId} / draw-re {gameId, accept}   무승부 제안과 답
  *  tb {gameId, len, plies} / tb-re {gameId, len, accept}   무르기 요청과 답. len은 요청할 때의 수 개수, plies는 되돌릴 수(1~2)
- *  sync {gameId, moves, end, reply}    다시 만났을 때 서로의 수 목록을 맞춘다
+ *  sync {gameId, moves, clock, end, reply}    다시 만났을 때 서로의 수 목록을 맞춘다
  *  chat {gameId, text}           대국 중 채팅(끝난 뒤에도 다음 게임 전까지 가능)
  */
 export { CHAT_MAX };
 const CHAT_KEEP = 300; // 게임마다 남기는 메시지 수
 // 상대의 연결이 이만큼 끊겨 있으면 남은 쪽이 승리로 끝낼 수 있다(지는 쪽이 창을 닫아 패배를 피하지 못하게)
 export const CLAIM_AFTER_MS = 60_000;
+// 시간 초과는 시간을 다 쓴 쪽이 스스로 알린다. 상대가 알려 오지 않으면(창을 닫음) 이만큼 더 기다렸다가 내가 끝낸다:
+// 마지막 순간에 둔 수가 오는 중일 수 있다
+export const FLAG_GRACE_MS = 3000;
+const RESYNC_MS = 8000; // 끊겼다 다시 만나 수를 맞추는 데 넉넉한 시간
 
 let current = null; // adopt()가 만드는 진행 중 온라인 게임 상태(필드 설명은 adopt 안에)
 const listeners = new Set();
@@ -53,6 +57,7 @@ function oppName(c = current) {
 function release() {
   if (current?.chatSave) persist(current); // 미뤄 둔 채팅 저장을 마친다
   clearTimeout(current?.claimTimer);
+  clearTimeout(current?.flagTimer);
   current?.off();
   current = null;
 }
@@ -84,15 +89,36 @@ function adopt(record) {
     tb: Number.isInteger(record.takebacks) ? record.takebacks : 0, // 이 대국에서 무르기를 한 횟수
     conflict: false, // 두 쪽의 기보가 서로 다르게 갈라졌다(맞출 수 없다)
     offlineSince: null, // 상대의 연결이 끊긴 때(ms)
+    flagTimer: null, // 시간이 다 되는 때
+    flagHold: 0, // 이때까지는 상대를 시간 초과로 끝내지 않는다
     claimTimer: null, // 승리로 끝낼 수 있게 되는 때에 화면을 다시 그린다
     off: null,
   };
   current.off = session.on(onSessionChange);
   setBusy(session.status === 'ongoing');
+  watchClock(current);
   if (session.status === 'ongoing' && isOnline(current.opponent?.userId)) sendSync(false);
   else if (session.status === 'ongoing') markOffline(current); // 열었을 때 이미 상대가 없다
   notify();
   return session;
+}
+
+/** 흐르는 쪽의 시간이 다 되는 때에 끝낸다. 내 시간은 바로, 상대 시간은 FLAG_GRACE_MS 뒤에 */
+function watchClock(c) {
+  clearTimeout(c.flagTimer);
+  const { clock, myColor } = c.session;
+  const side = clock?.side;
+  if (!side || c.session.status !== 'ongoing') return;
+  const wait = clock.raw(side) + (side === myColor ? 0 : FLAG_GRACE_MS);
+  const again = (ms) => (c.flagTimer = setTimeout(() => watchClock(c), ms));
+  if (wait > 0) return again(Math.min(wait + 20, 60_000));
+  if (side !== myColor) {
+    // 끊겨 있던 쪽이 나일 수 있다(연결 끊김, 폰이 잠들었다 깸, 창을 다시 엶): 그사이 상대가 둔 수를 받을 시간을 준다
+    const late = !c.flagHold && wait < -2000;
+    if (getStatus() !== 'ready' || late) c.flagHold = Date.now() + RESYNC_MS;
+    if (Date.now() < c.flagHold) return again(1000);
+  }
+  c.session.flag(side); // onSessionChange가 상대에게 알린다
 }
 
 function onSessionChange(session) {
@@ -100,8 +126,16 @@ function onSessionChange(session) {
   if (!c || c.session !== session) return;
   const h = session.history;
   if (h.length === c.known + 1 && !c.remote && h[h.length - 1].color === session.myColor) {
-    sendTo(c.opponent.userId, 'move', { gameId: session.id, ply: h.length - 1, lan: h[h.length - 1].lan });
+    sendTo(c.opponent.userId, 'move', {
+      gameId: session.id,
+      ply: h.length - 1,
+      lan: h[h.length - 1].lan,
+      ...(session.clock ? { clk: session.clock.remaining(session.myColor) } : {}),
+    });
   }
+  c.flagHold = 0;
+  if (session.termination === 'timeout' && !c.remote) sendEnd(c);
+  watchClock(c);
   // 수가 바뀌면 걸려 있던 무승부 제안·무르기 요청은 없던 일이 된다
   if (h.length !== c.known) clearDraws(c);
   c.known = h.length;
@@ -359,7 +393,7 @@ export async function resignForNewGame(record) {
 function sendSync(reply) {
   const s = current.session;
   const end = s.status === 'finished' ? { termination: s.termination, result: s.result } : null;
-  sendTo(current.opponent.userId, 'sync', { gameId: s.id, moves: s.history.map((m) => m.lan), tb: current.tb, end, reply });
+  sendTo(current.opponent.userId, 'sync', { gameId: s.id, moves: s.history.map((m) => m.lan), tb: current.tb, ...(s.clock ? { clock: s.clock.toJSON() } : {}), end, reply });
 }
 
 // ----- 받은 메시지 -----
@@ -375,7 +409,7 @@ function onMove(data, from) {
   if (data.ply > len) return sendTo(from, 'sync-req', { gameId: s.id }); // 중간 수를 놓쳤다
   if (data.ply !== len || s.turn === s.myColor || s.status !== 'ongoing') return;
   const m = parseLan(data.lan);
-  if (!m || !applyRemote(() => s.move(m.from, m.to, m.promotion))) return sendSync(false);
+  if (!m || !applyRemote(() => s.move(m.from, m.to, m.promotion, { remote: true, left: data.clk }))) return sendSync(false);
   if (!viewing(s.id)) showToast(`${oppName()}님이 수를 뒀어요.`);
 }
 
@@ -388,7 +422,9 @@ function onEnd(data, from) {
   applyRemote(() => s.endExternally({ termination: data.termination, result: data.result }));
   if (data.left && viewing(s.id)) return;
   if (data.left) showToast(`${oppName()}님이 나갔어요. 기권승했어요.`);
-  else if (data.termination === 'left') showToast(`연결이 끊긴 사이 ${oppName()}님이 승리로 끝냈어요.`);
+  else if (data.termination === 'timeout') {
+    if (!viewing(s.id)) showToast(`${oppName()}님과의 대국이 시간 초과로 끝났어요.`); // 보고 있으면 결과 창이 알려 준다
+  } else if (data.termination === 'left') showToast(`연결이 끊긴 사이 ${oppName()}님이 승리로 끝냈어요.`);
   else showToast(`${oppName()}님이 ${data.termination === 'resign' ? '기권했어요' : '대국을 중단했어요'}.`);
 }
 
@@ -475,9 +511,15 @@ async function onSync(data, from) {
     applyRemote(() => {
       for (const lan of plan.add) {
         const m = parseLan(lan);
-        if (!m || !s.move(m.from, m.to, m.promotion)) break;
+        if (!m || !s.move(m.from, m.to, m.promotion, { remote: true })) break;
       }
     });
+  }
+  // 상대가 더 최근 국면을 알고 있었으면 시계도 상대 것에 맞춘다
+  if ((plan.add.length || tookBack) && s.clock && s.status === 'ongoing') {
+    s.clock.adopt(data.clock);
+    watchClock(c);
+    if (!tookBack) persist(c);
   }
   if (tookBack) {
     persist(c);
@@ -595,9 +637,9 @@ export function inOnlineGame() {
  * 방장은 id 없이 불러 새 id를 받고, 손님은 방장이 보낸 id·만든 시각으로 부른다.
  * @returns {Promise<GameSession>}
  */
-export async function beginOnlineGame({ id, myColor, opponent, createdAt }) {
+export async function beginOnlineGame({ id, myColor, opponent, createdAt, time = null }) {
   const at = createdAt && !Number.isNaN(Date.parse(createdAt)) ? createdAt : undefined;
-  const session = new GameSession({ id, mode: 'online', myColor, opponent, createdAt: at });
+  const session = new GameSession({ id, mode: 'online', myColor, opponent, createdAt: at, time });
   const record = await saveGame(recordFromSession(session));
   adopt(record);
   navigate(`#/game/${session.id}`);

@@ -1,4 +1,5 @@
 import { DEFAULT_PROFILE } from '../profile.js';
+import { cleanTime } from '../core/time-control.js';
 
 /**
  * 로비의 순수 계산들: Supabase 실시간 채널의 접속 상태(presence)로 접속자 목록을 만들고, 받은 메시지를 고른다.
@@ -26,7 +27,7 @@ export function publicAvatar(avatar) {
 function cleanRoom(r) {
   if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !r.id || r.id.length > 64) return null;
   const title = String(r.title ?? '').replace(/\p{Cc}/gu, ' ').trim().slice(0, 30);
-  return { id: r.id, title, full: Boolean(r.full) };
+  return { id: r.id, title, full: Boolean(r.full), time: cleanTime(r.time) };
 }
 
 const validPresence = (v) => v && typeof v === 'object' && typeof v.nickname === 'string' && v.nickname.length <= 100;

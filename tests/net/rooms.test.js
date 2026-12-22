@@ -17,6 +17,8 @@ const begin = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('../../src/net/online-game.js', () => ({ beginOnlineGame: begin }));
 vi.mock('../../src/game-start.js', () => ({ closeOngoingGame: async () => true }));
 vi.mock('../../src/profile.js', () => ({ getProfile: () => ({ nickname: '나', avatar: { type: 'logo' } }) }));
+const prefs = vi.hoisted(() => ({ timeOnline: null }));
+vi.mock('../../src/prefs.js', () => ({ getPref: (k) => prefs[k], setPref: (k, v) => (prefs[k] = v) }));
 vi.mock('../../src/router.js', () => ({ navigate: () => {} }));
 vi.mock('../../src/ui/toast.js', () => ({ showToast: () => {} }));
 
@@ -42,10 +44,24 @@ describe('방장', () => {
   it('방을 만들면 목록에 올리고, 손님이 들어오면 꽉 찼다고 알린다', async () => {
     await rooms.createRoom();
     const id = rooms.getRoom().id;
-    expect(lobby.roomInfo).toEqual({ id, title: '나님의 방', full: false });
+    expect(lobby.roomInfo).toEqual({ id, title: '나님의 방', full: false, time: null });
     recv('rm-join', { roomId: id }, 'guest');
     expect(lobby.roomInfo.full).toBe(true);
     expect(sentOf('rm-state')[0]).toMatchObject({ to: 'guest', roomId: id, hostColor: 'random' });
+  });
+
+  it('시간을 바꾸면 목록·손님에게 알리고 시작 신호에 담는다', async () => {
+    await rooms.createRoom();
+    const id = rooms.getRoom().id;
+    recv('rm-join', { roomId: id }, 'guest');
+    rooms.setHostTime('3+2');
+    expect(lobby.roomInfo.time).toBe('3+2');
+    expect(sentOf('rm-state').at(-1).time).toBe('3+2');
+    await rooms.startRoomGame();
+    expect(sentOf('rm-start')[0].time).toBe('3+2');
+    expect(begin.mock.calls[0][0].time).toBe('3+2');
+    recv('rm-started', { gameId: sentOf('rm-start')[0].gameId }, 'guest');
+    prefs.timeOnline = null;
   });
 
   it('꽉 찬 방에 다른 사람이 오면 거절', async () => {

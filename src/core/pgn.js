@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js';
 import { GameSession } from './game-session.js';
 import { recordFromSession, movesFromPgn } from './record.js';
+import { cleanTime, parseTime } from './time-control.js';
 import { playerName, pgnDate, isoFromPgnDate } from './players.js';
 
 /**
@@ -9,7 +10,7 @@ import { playerName, pgnDate, isoFromPgnDate } from './players.js';
  */
 
 const MODES = ['local', 'bot', 'coach', 'online', 'imported'];
-const EXTERNAL_ENDS = ['resign', 'draw-agreed', 'abandoned', 'left'];
+const EXTERNAL_ENDS = ['resign', 'draw-agreed', 'abandoned', 'left', 'timeout'];
 
 function header(name, value) {
   return `[${name} "${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"]`;
@@ -34,6 +35,8 @@ export function exportPgn(record) {
   lines.push(header('GameId', record.id), header('Mode', record.mode));
   if (record.botElo != null) lines.push(header('BotElo', record.botElo));
   if (record.myColor) lines.push(header('MyColor', record.myColor));
+  const time = parseTime(record.time);
+  if (time) lines.push(header('TimeControl', `${time.minutes * 60}+${time.increment}`)); // PGN 표준: 초+추가 초
   if (record.termination) lines.push(header('Termination', record.termination));
   lines.push(header('CreatedAt', record.createdAt));
 
@@ -93,9 +96,13 @@ function parseOne(text) {
     startFen: h.SetUp === '1' && h.FEN ? h.FEN : null,
     createdAt,
   });
+  const tc = /^(\d+)(?:\+(\d+))?$/.exec(h.TimeControl ?? '');
   for (const m of moves) {
     if (!s.move(m.from, m.to, m.promotion)) throw new Error(`둘 수 없는 수: ${m.san}`);
   }
+  // 남은 시간은 PGN에 없다: 시간 설정만 되살린다
+  const time = tc ? cleanTime(`${Number(tc[1]) / 60}+${Number(tc[2] ?? 0)}`) : null;
+  if (time && mode !== 'imported') s.setClock(time);
   // 판에서 끝나지 않은 게임은 헤더의 결과로 끝낸다. 가져온 게임은 이어서 두지 않는다.
   if (s.status === 'ongoing') {
     const result = ['1-0', '0-1', '1/2-1/2'].includes(h.Result) ? h.Result : '*';

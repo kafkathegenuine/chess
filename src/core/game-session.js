@@ -1,5 +1,7 @@
 import { Chess, SQUARES } from 'chess.js';
 import { playerName, pgnDate } from './players.js';
+import { GameClock, canMate } from './clock.js';
+import { cleanTime } from './time-control.js';
 
 const COLOR = { w: 'white', b: 'black' };
 
@@ -13,7 +15,7 @@ function newId() {
  * DOM을 모른다.
  */
 export class GameSession {
-  constructor({ id, mode = 'local', myColor = null, botElo = null, opponent = null, startFen = null, createdAt } = {}) {
+  constructor({ id, mode = 'local', myColor = null, botElo = null, opponent = null, startFen = null, createdAt, time = null } = {}) {
     this.id = id ?? newId();
     this.mode = mode;
     this.myColor = myColor;
@@ -21,6 +23,10 @@ export class GameSession {
     this.opponent = opponent; // 온라인 상대: { userId, nickname, avatar }
     this.startFen = startFen;
     this.createdAt = createdAt ?? new Date().toISOString();
+
+    this.time = null; // 시간 설정 '3+2', 제한 없으면 null
+    this.clock = null; // GameClock
+    if (cleanTime(time)) this.setClock(cleanTime(time));
 
     this._chess = startFen ? new Chess(startFen) : new Chess();
     this._externalEnd = null; // { termination: 'resign' | 'draw-agreed' | 'abandoned' | null, result }
@@ -112,9 +118,37 @@ export class GameSession {
       .some((m) => m.to === to && m.promotion);
   }
 
-  /** @returns 둔 수, 불법이거나 게임이 끝났으면 null */
-  move(from, to, promotion) {
+  /** 시계를 단다. 저장된 값(saved)이 있으면 거기서 이어 간다 */
+  setClock(time, saved = null, keepRunning = false) {
+    this.time = time;
+    this.clock = saved ? GameClock.restore(time, saved, keepRunning) : new GameClock(time);
+  }
+
+  /** 시계를 지금 차례에 맞춘다: 첫 수 전이나 끝난 뒤에는 멈춘다. 이어하기로 연 화면도 이것으로 다시 흐르게 한다 */
+  runClock() {
+    if (!this.clock) return;
+    const on = this.status === 'ongoing' && this._chess.history().length > 0;
+    this.clock.run(on ? this.turn : null);
+  }
+
+  /** color가 시간을 다 썼다: 상대의 승리. 상대가 메이트할 기물이 없으면 무승부 */
+  flag(color) {
+    const other = color === 'white' ? 'black' : 'white';
+    const win = other === 'white' ? '1-0' : '0-1';
+    this.endExternally({ termination: 'timeout', result: canMate(this.fen, other) ? win : '1/2-1/2' });
+  }
+
+  /**
+   * @param {{ remote?: boolean, left?: number }} opts 온라인에서 상대가 둔 수면 remote(시간이 다 됐는지는 상대가 판단), left는 상대가 알려 준 남은 시간
+   * @returns 둔 수, 불법이거나 게임이 끝났으면 null
+   */
+  move(from, to, promotion, { remote = false, left } = {}) {
     if (this.status === 'finished') return null;
+    if (!remote && this.clock?.flagged()) {
+      this.flag(this.clock.flagged()); // 화면이 알아채기 전에 시간이 끝났다
+      return null;
+    }
+    const first = this._chess.history().length === 0;
     let m;
     try {
       m = this._chess.move({ from, to, promotion: promotion ?? 'q' });
@@ -122,6 +156,8 @@ export class GameSession {
       return null;
     }
     this._redo = [];
+    this.clock?.moved(COLOR[m.color], first, left);
+    this.runClock();
     this._emit();
     return toMove(m);
   }
@@ -165,13 +201,19 @@ export class GameSession {
     const m = this._chess.undo();
     if (!m) return null;
     this._redo.push(m);
+    this.clock?.tookBack(COLOR[m.color], this._chess.history().length === 0);
+    this.runClock();
     return toMove(m);
   }
 
   _redoOne() {
     if (!this.canRedo) return null;
     const m = this._redo.pop();
-    return toMove(this._chess.move({ from: m.from, to: m.to, promotion: m.promotion }));
+    const first = this._chess.history().length === 0;
+    const done = this._chess.move({ from: m.from, to: m.to, promotion: m.promotion });
+    this.clock?.moved(COLOR[done.color], first);
+    this.runClock();
+    return toMove(done);
   }
 
   resign(color) {
@@ -194,6 +236,7 @@ export class GameSession {
   endExternally({ termination, result }) {
     if (this.status === 'finished') return;
     this._externalEnd = { termination, result };
+    this.runClock(); // 멈춘다
     this._emit();
   }
 

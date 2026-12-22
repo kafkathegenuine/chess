@@ -367,31 +367,55 @@ body.on-home .app-bg::after { opacity: 0; } /* 홈은 막 없이(그림은 이 �
 .setup h1 { margin: 8px 0 34px; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; }
 .setup section { margin-bottom: 34px; }
 .setup-label { margin: 0 0 12px; font-size: 11px; font-weight: 600; letter-spacing: 0.24em; color: var(--soft); }
-.option-row.colors { display: flex; gap: 26px; }
-.colors .option { padding: 0 0 6px; border: 0; background: none; color: var(--soft); font-size: 15px; cursor: pointer; }
-.colors .option:hover { color: var(--text); }
-.colors .option[aria-checked='true'] { color: var(--text); font-weight: 700; box-shadow: inset 0 -2px var(--text); }
 .option-row.levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 /* 봇·코치 준비 화면(레퍼런스: 둥근 묶음 카드). 색은 퀸 타일 셋, 레이팅은 카드 하나 안의 3×2 칸 */
 .setup-bot h1 { margin-bottom: 12px; }
+.setup-bot section { margin-bottom: 18px; }
+.setup-bot section:first-of-type { margin-bottom: 12px; }
 .setup-stars { display: flex; align-items: flex-start; gap: 10px; margin: 0 2px 26px; font-size: 13px; line-height: 1.5; color: var(--caption); }
 .setup-stars .star-count { flex: none; padding: 1px 9px 1px 7px; border-radius: 999px; background: rgba(233, 181, 44, 0.12); }
 .bg-dark .setup-stars { color: rgba(255, 255, 255, 0.72); }
 .setup-bot .setup-label, .setup-coach .setup-label { margin: 0 0 10px 2px; font-size: 14px; font-weight: 600; letter-spacing: 0; color: var(--caption); }
 .setup { --card: rgba(17, 17, 17, 0.045); --card-line: rgba(17, 17, 17, 0.06); --pick: #111; --pick-text: #fff; --pick-soft: rgba(255, 255, 255, 0.62); }
 .bg-dark .setup { --card: rgba(255, 255, 255, 0.08); --card-line: rgba(255, 255, 255, 0.1); --pick: #f3f3f1; --pick-text: #111; --pick-soft: rgba(17, 17, 17, 0.55); }
-.option-row.queens { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.queens .option {
-  height: 56px; display: grid; place-items: center; padding: 0;
-  position: relative; border: 0; border-radius: 16px; /* 바탕·테두리는 .glass(setup.js가 굴절을 건다) */
-  color: var(--text); cursor: pointer; transition: box-shadow 0.18s, background-color 0.18s, transform 0.12s;
-}
-.queens .option:active { transform: scale(0.96); }
-.queens .option[aria-checked='true'] { box-shadow: inset 0 0 0 2px var(--text), 0 10px 26px rgba(0, 0, 0, 0.1); }
+/* 내 색: 왼쪽 백 · 오른쪽 흑 · 가운데 무작위(color-tiles.js). 고른 쪽 기물 아래에 짧은 막대, 무작위는 동그라미가 검게 찬다 */
+.color-split { position: relative; display: grid; grid-template-columns: 1fr 1fr; height: 60px; overflow: hidden; isolation: isolate; border-radius: 20px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--card-line); }
+.color-split .option { position: relative; display: grid; place-items: center; padding: 0; border: 0; cursor: pointer; }
+.color-split .option:disabled { cursor: default; }
+.color-split .option:focus-visible { outline-offset: -4px; }
+.color-split .option:nth-child(1) { padding-right: 26px; background: linear-gradient(180deg, #fff, #eeeeec); color: #111; }
+.color-split .option:nth-child(2) { padding-left: 26px; background: linear-gradient(180deg, #37373a, #131314); color: #fff; outline-color: #fff; }
+.color-split .option:nth-child(3) { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: #111; font-size: 18px; font-weight: 700; line-height: 1; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); }
+.color-split .option:nth-child(3)[aria-checked='true'] { background: #111; color: #fff; box-shadow: 0 0 0 3px #fff, 0 3px 10px rgba(0, 0, 0, 0.4); }
+.color-split .option:nth-child(-n + 2)::after { content: ''; position: absolute; bottom: 6px; left: 50%; width: 16px; height: 3px; margin-left: -8px; border-radius: 3px; background: currentColor; opacity: 0; transition: opacity 0.18s; }
+.color-split .option:nth-child(1)::after { translate: -13px; }
+.color-split .option:nth-child(2)::after { translate: 13px; }
+.color-split .option[aria-checked='true']::after { opacity: 1; }
+.color-split .queen-ico { transition: opacity 0.18s; }
+.color-split .option[aria-checked='false'] .queen-ico { opacity: 0.5; }
 .queen-ico.cg-wrap { display: block; position: relative; width: 34px; height: 34px; }
 .queen-ico piece { position: absolute; inset: 0; width: 100%; height: 100%; transform: none; background-size: cover; will-change: auto; }
-.bg-dark .queen-ico piece.black { filter: drop-shadow(0 0 0.8px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.5)); }
-.random-ico { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1.6px solid currentColor; font-size: 17px; font-weight: 700; line-height: 1; }
+/* 검은 절반 위의 검은 퀸: 밝은 테두리 */
+.color-split .queen-ico piece.black { filter: drop-shadow(0 0 0.8px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.6)); }
+/* 시간(time-picker.js): 줄 하나짜리 카드, 그리고 시간 창·로컬 준비 화면의 목록 */
+.time-card, .time-panel { position: relative; border-radius: 22px; }
+.setup .time-card.glass, .setup .time-panel.glass { border-radius: 22px; }
+.time-row { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 52px; padding: 0 12px 0 16px; border: 0; border-radius: inherit; background: none; color: var(--text); font-size: 15px; font-weight: 600; cursor: pointer; }
+.time-row:disabled { padding-right: 16px; cursor: default; }
+.time-value { margin-left: auto; font-variant-numeric: tabular-nums; }
+.time-row svg { color: var(--soft); }
+.time-list { padding: 4px; }
+.time-list h3 { margin: 10px 12px 2px; font-size: 12px; font-weight: 600; color: var(--soft); }
+.time-list button { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 44px; padding: 0 14px 0 12px; border: 0; border-radius: 16px; background: none; color: inherit; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color 0.18s; }
+.time-list button:hover { background: color-mix(in srgb, currentColor 4%, transparent); }
+.time-list .option svg { visibility: hidden; }
+.time-list .option[aria-checked='true'], .time-list .time-custom.on { background: color-mix(in srgb, currentColor 7%, transparent); font-weight: 700; }
+.time-list .option[aria-checked='true'] svg { visibility: visible; }
+.time-custom-value { display: flex; align-items: center; gap: 4px; }
+.time-custom-value svg { color: var(--soft); }
+.time-scroll { position: relative; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.time-scroll::-webkit-scrollbar { display: none; }
+.time-panel .time-scroll { max-height: clamp(230px, calc(100svh - 420px), 430px); border-radius: inherit; }
 .setup-bot .levels, .setup-coach .levels { position: relative; gap: 4px; padding: 4px; border-radius: 22px; } /* 묶음 카드는 .glass */
 .levels .option { height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 0; border-radius: 18px; background: none; color: var(--text); cursor: pointer; transition: background-color 0.18s, color 0.18s; }
 .levels .option:hover { background: var(--card); }
@@ -418,9 +442,6 @@ body.on-home .app-bg::after { opacity: 0; } /* 홈은 막 없이(그림은 이 �
 .room-mine { display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 10px 12px 10px 14px; --pt: 34px; }
 .room-mine .room-text small { color: var(--caption); }
 .room-mine .room-mine-leave { flex: none; }
-.colors .option:disabled { cursor: default; }
-.colors .option:disabled:hover { color: var(--soft); }
-.colors .option[aria-checked='true']:disabled:hover { color: var(--text); }
 /* 봇: 수준별 묶음 목록(한 줄 = 얼굴·이름·레이팅). 올리면 살짝, 고르면 조금 더 칠하고 체크. 카드는 .glass */
 .bot-list { position: relative; padding: 6px 4px 4px; border-radius: 22px; }
 .bot-group { margin: 6px 12px 2px; font-size: 12px; font-weight: 600; color: var(--soft); }
@@ -442,12 +463,18 @@ body.on-home .app-bg::after { opacity: 0; } /* 홈은 막 없이(그림은 이 �
   .setup { flex-direction: column; gap: 8px; }
   .setup-stage { width: 100%; height: 260px; }
   /* 봇·코치 준비: 스크롤 없이 한 화면에(시작 버튼이 네비게이션 바에 가리지 않게). 남는 높이만큼만 3D 기물 */
-  .setup-bot, .setup-coach { min-height: 100svh; justify-content: flex-start; gap: 4px; }
+  .setup-bot, .setup-coach, .setup-local { min-height: 100svh; justify-content: flex-start; gap: 4px; }
   .setup-bot .setup-stage, .setup-coach .setup-stage { height: clamp(90px, calc(100svh - 610px), 260px); }
-  .setup-bot h1, .setup-coach h1 { margin: 0 0 18px; font-size: 28px; }
+  .setup-bot h1, .setup-coach h1, .setup-local h1 { margin: 0 0 18px; font-size: 28px; }
   .setup-bot section, .setup-coach section { margin-bottom: 20px; }
   /* 봇 목록은 길어서 줄을 조금 낮추고, 3D 기물은 남는 높이가 있을 때만 */
-  .setup-bot .setup-stage { height: clamp(0px, calc(100svh - 740px), 220px); }
+  .setup-bot .setup-stage { height: clamp(0px, calc(100svh - 860px), 220px); }
+  .setup .setup-inner section:has(+ section > [data-time-row]) { margin-bottom: 12px; }
+  /* 온라인 방: 시작·방 닫기까지 네비게이션 바 위에 */
+  .setup-online .setup-stage { height: clamp(60px, calc(100svh - 660px), 260px); }
+  .setup-online h1 { margin-bottom: 18px; }
+  .setup-online section { margin-bottom: 18px; }
+  .setup-local .setup-stage { height: clamp(90px, calc(100svh - 700px), 220px); }
   .setup-bot h1 { margin-bottom: 8px; }
   .setup-stars { margin-bottom: 16px; }
   .bot-list .option { height: 46px; }
@@ -575,6 +602,14 @@ body.on-home .app-bg::after { opacity: 0; } /* 홈은 막 없이(그림은 이 �
 /* 어두운 배경: 잡은 흑 기물(검은 몸통)이 바탕에 묻히지 않게 흰 테두리 빛을 두른다 */
 .bg-dark .captured.cg-wrap piece.black { filter: drop-shadow(0 0 0.6px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 1.2px rgba(255, 255, 255, 0.55)); }
 .strip-end { margin-left: auto; display: flex; align-items: center; gap: 2px; }
+/* 시계: 흐르는 쪽만 진하게 채운다. 20초 아래는 빨갛게 */
+.clock { min-width: 74px; padding: 5px 10px; border-radius: 11px; background: rgba(17, 17, 17, 0.06); color: var(--soft); font-size: 19px; font-weight: 650; line-height: 1.2; letter-spacing: -0.01em; text-align: center; font-variant-numeric: tabular-nums; transition: background-color 0.18s, color 0.18s; }
+.clock.running { background: #111; color: #fff; }
+.bg-dark .clock { background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.6); }
+.bg-dark .clock.running { background: #f3f3f1; color: #111; }
+.clock.low { color: var(--loss); }
+.clock.low.running, .bg-dark .clock.low.running { background: var(--loss); color: #fff; }
+.bg-dark .clock.low:not(.running) { color: #ff8a75; }
 
 /* 형세 막대: 흰 부분이 백의 형세, 아래가 보드 아래쪽 색. 앞선 쪽 끝에 수치 */
 .eval-bar { position: relative; overflow: hidden; border-radius: 3px; background: #111; }
@@ -838,6 +873,30 @@ button.move:hover:not(.current) { color: var(--text); background: #f5f5f4; }
 .modal p { margin: 0 0 20px; color: var(--soft); }
 .modal-actions { display: flex; justify-content: flex-end; align-items: center; gap: 20px; margin-top: 20px; }
 .modal-actions .btn-primary { height: 44px; border-radius: 12px; font-size: 14px; }
+
+/* 시간 창: 목록 또는 직접 설정. 글이 많아 다른 확인창보다 바탕을 짙게 */
+.modal.time-sheet { width: min(400px, calc(100vw - 20px)); padding: 14px 12px 16px; border-radius: 28px; }
+.modal.time-sheet.glass { background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.9)); }
+.bg-dark .modal.time-sheet.glass { background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05)), rgba(22, 22, 26, 0.93); }
+.time-sheet header { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; margin-bottom: 6px; text-align: center; }
+.time-sheet header h2 { margin: 0; font-size: 16px; }
+.time-sheet header button, .time-step button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, currentColor 7%, transparent); color: inherit; cursor: pointer; }
+.time-sheet .time-scroll { max-height: min(560px, 66svh); }
+.time-step { display: flex; align-items: center; justify-content: space-between; min-height: 72px; padding: 0 8px; font-size: 15px; font-weight: 600; }
+.time-step + .time-step { border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
+.time-step > div { display: flex; align-items: center; gap: 6px; }
+.time-step button { width: 44px; height: 44px; font-size: 22px; line-height: 1; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.time-step button:disabled { opacity: 0.35; cursor: default; }
+.time-step output { width: 84px; text-align: center; font-variant-numeric: tabular-nums; }
+.time-step output b { font-size: 24px; }
+.time-step output small { margin-left: 1px; font-size: 14px; }
+.time-sheet .btn-wide { margin-top: 12px; }
+@media (max-width: 899px) {
+  .modal-overlay:has(> .time-sheet) { place-items: end center; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .time-sheet { animation: sheet-in 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+}
+@keyframes sheet-in { from { translate: 0 40px; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .time-sheet { animation: none; } }
 
 .promotion { width: auto; }
 .promotion-choices { display: flex; gap: 8px; }

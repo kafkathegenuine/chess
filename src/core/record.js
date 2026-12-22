@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js';
 import { GameSession } from './game-session.js';
+import { cleanTime } from './time-control.js';
 
 /**
  * 게임 기록(design.md 5장) ↔ GameSession 변환.
@@ -52,6 +53,7 @@ export function recordFromSession(session, prev) {
     result: session.result,
     termination: session.termination,
     startFen: session.startFen,
+    ...(session.clock ? { time: session.time, clock: session.clock.toJSON() } : {}), // 시간 설정('3+2')과 남은 시간
     pgn: session.pgn(),
     evals: keepPrefix(prev?.evals, same + 1, plies + 1), // 국면 0..same은 같다
     grades: keepPrefix(prev?.grades, same, plies),
@@ -84,6 +86,9 @@ export function sessionFromRecord(record) {
   for (const m of movesFromPgn(record.pgn)) {
     if (!s.move(m.from, m.to, m.promotion)) throw new Error(`기록의 수를 둘 수 없어요: ${m.san}`);
   }
+  // 수를 다 되살린 뒤에 시계를 단다. 온라인은 자리를 비운 동안에도 흐르고, 봇·로컬은 멈춘 채 화면이 열리길 기다린다(runClock)
+  const time = cleanTime(record.time);
+  if (time) s.setClock(time, record.clock, record.mode === 'online' && record.status === 'ongoing');
   if (record.status === 'finished' && s.status === 'ongoing') {
     s.endExternally({ termination: record.termination, result: record.result });
   }

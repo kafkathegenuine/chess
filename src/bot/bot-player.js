@@ -44,16 +44,17 @@ export function createBotPlayer({ engine, level, random = Math.random, minDelayM
     /**
      * @param {string} fen
      * @param {Array<{ from, to, promotion? }>} legalMoves
+     * @param {{ movetime?: number }} [opts] movetime: 시계가 얼마 안 남았을 때 엔진에 줄 시간(ms). 없으면 level.depth까지
      * @returns {Promise<{ from, to, promotion?, source: 'engine'|'random' } | null>} 취소되면 null
      */
-    async chooseMove(fen, legalMoves) {
+    async chooseMove(fen, legalMoves, { movetime } = {}) {
       const my = ++token;
       const started = Date.now();
       const wait = typeof minDelayMs === 'function' ? minDelayMs() : minDelayMs;
       let move = null;
 
       try {
-        const res = await engine.analyze({ fen, depth: level.depth, multipv: level.multipv });
+        const res = await engine.analyze({ fen, ...(movetime ? { movetime } : { depth: level.depth }), multipv: level.multipv });
         if (my !== token) return null;
         if (res === null) return null; // 취소됨
         const turn = fen.split(' ')[1] === 'b' ? 'black' : 'white';

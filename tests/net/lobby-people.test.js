@@ -13,7 +13,7 @@ describe('peopleFromPresence', () => {
     expect(peopleFromPresence(state, 'me')[0].nickname).toBe('새 이름');
   });
   test('대국 중이면 방을 보이지 않는다', () => {
-    const room = { id: 'r', title: '방', full: false };
+    const room = { id: 'r', title: '방', full: false, time: '3+2' };
     const state = { a: [meta({ room })], b: [meta({ busy: true, room })] };
     const [a, b] = peopleFromPresence(state, 'me');
     expect(a.room).toEqual(room);

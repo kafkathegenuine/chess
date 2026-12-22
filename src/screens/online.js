@@ -9,6 +9,7 @@ import {
   onRoomsChange,
   joiningRoomId,
   setHostColor,
+  setHostTime,
   startRoomGame,
   myColorIn,
   getRoom,
@@ -17,6 +18,8 @@ import { avatarPortrait } from '../ui/portrait.js';
 import { radioGroup } from '../ui/radio-group.js';
 import { mountOnlineElsewhere, onlineHere } from '../ui/online-elsewhere.js';
 import { COLOR_TILES } from '../ui/color-tiles.js';
+import { mountTimeRow } from '../ui/time-picker.js';
+import { timeLabel } from '../core/time-control.js';
 import { refractGlassAll } from '../ui/glass-refraction.js';
 
 const COLOR_NAME = { white: '백', black: '흑', random: '무작위' };
@@ -135,7 +138,7 @@ function mountList(inner) {
       const title = document.createElement('strong');
       title.textContent = r.title;
       const host = document.createElement('small');
-      host.textContent = r.host.nickname;
+      host.textContent = `${r.host.nickname} · ${timeLabel(r.time)}`;
       text.append(title, host);
       const b = document.createElement('button');
       b.type = 'button';
@@ -173,8 +176,9 @@ function mountRoom(inner, roomId) {
     </section>
     <section>
       <h2 class="setup-label" id="room-color">${host ? '내 색' : '내 색 (방장이 정해요)'}</h2>
-      <div class="option-row colors queens" role="radiogroup" aria-labelledby="room-color" data-colors></div>
+      <div class="color-split" role="radiogroup" aria-labelledby="room-color" data-colors></div>
     </section>
+    <section><div class="glass" data-time-row></div></section>
     <button type="button" class="btn btn-primary btn-wide" data-start></button>
     <button type="button" class="btn room-leave" data-leave>${host ? '방 닫기' : '방 나가기'}</button>`;
   const $ = (sel) => inner.querySelector(sel);
@@ -186,8 +190,9 @@ function mountRoom(inner, roomId) {
     (v) => setHostColor(v),
   );
   if (!host) colors.disable(true);
-  // 플레이어 카드와 색 타일은 리퀴드 글라스
-  const glass = refractGlassAll([$('[data-seats]'), ...inner.querySelectorAll('[data-colors] .option')]);
+  const timeRow = mountTimeRow($('[data-time-row]'), { time: r0.time, onChange: setHostTime, readOnly: !host });
+  // 플레이어·시간 카드는 리퀴드 글라스
+  const glass = refractGlassAll([$('[data-seats]'), $('[data-time-row]')]);
 
   const start = $('[data-start]');
   start.addEventListener('click', async () => {
@@ -223,6 +228,7 @@ function mountRoom(inner, roomId) {
     const seats = $('[data-seats]');
     seats.replaceChildren(seat(r.host, `방장 · ${hostLabel}`), seat(r.guest, r.guest ? guestLabel : ''));
     colors.set(myColorIn(r));
+    timeRow.set(r.time);
     if (host) {
       start.hidden = false;
       start.disabled = !r.guest;

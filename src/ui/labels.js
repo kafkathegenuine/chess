@@ -14,6 +14,7 @@ export const TERMINATION_LABEL = {
   resign: '기권',
   'draw-agreed': '합의 무승부',
   abandoned: '중단',
+  timeout: '시간 초과',
   left: '연결 끊김', // 온라인: 상대가 돌아오지 않아 남은 쪽이 승리로 끝냄
 };
 
