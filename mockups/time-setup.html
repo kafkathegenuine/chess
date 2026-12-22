@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>시안 · 시간과 기물 색 고르기</title>
+<style>
+  /* ---- 시안 페이지 틀 ---- */
+  .mk-bar { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 12px 8px; }
+  .mk-seg { position: relative; display: flex; gap: 2px; padding: 4px; border-radius: 999px; }
+  .mk-seg button { height: 32px; padding: 0 13px; border: 0; border-radius: 999px; background: none; font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer; }
+  .mk-seg button[aria-pressed='true'] { background: var(--ink); color: var(--ink-on); }
+  .mk { display: flex; justify-content: center; align-items: flex-start; gap: 56px; padding: 24px 24px 60px; }
+  .mk-col { width: 380px; }
+  .mk-tag { margin: 0 0 4px; font-size: 15px; font-weight: 700; color: var(--text); }
+  .mk-note { margin: 0 0 20px; min-height: 60px; font-size: 13px; line-height: 1.5; color: var(--caption); }
+  body { --ink: #111; --ink-on: #fff; --fill: rgba(17,17,17,.055); --hair: rgba(17,17,17,.08); }
+  body.bg-dark { --ink: #f3f3f1; --ink-on: #111; --fill: rgba(255,255,255,.1); --hair: rgba(255,255,255,.12); }
+  .mk .setup { display: block; min-height: 0; padding: 0; position: relative; }
+  .mk .setup h1 { margin: 0 0 10px; font-size: 28px; color: var(--text); }
+  .mk .setup-stars { margin: 0 2px 18px; }
+  .mk section { margin: 0 0 18px; }
+  .mk .lab { margin: 0 0 8px 2px; font-size: 14px; font-weight: 600; color: var(--caption); }
+  .mk .card { position: relative; border-radius: 22px; }
+  .mk button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .mk .btn-primary { width: 100%; }
+  .num { font-variant-numeric: tabular-nums; }
+  .mini.queen-ico.cg-wrap { width: 26px; height: 26px; }
+  .q { display: grid; place-items: center; font-weight: 700; line-height: 1; }
+
+  /* 온라인 자리 카드 */
+  .seats { padding: 2px 14px; }
+  .seat { display: flex; align-items: center; gap: 12px; min-height: 54px; font-size: 14px; font-weight: 600; color: var(--text); --pt: 34px; }
+  .seat + .seat { border-top: 1px solid var(--hair); }
+  .seat span:nth-child(2) { flex: 1; }
+  .seat small { font-size: 12px; font-weight: 500; color: var(--soft); }
+  .portrait.none { background: var(--hair); }
+
+  /* ---- A. 설정 줄 + 아래에서 올라오는 목록 ---- */
+  .rows { padding: 4px 6px 4px 16px; }
+  .row { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 52px; padding: 0; border: 0; background: none; color: var(--text); font-size: 15px; font-weight: 600; }
+  .row + .row { border-top: 1px solid var(--hair); }
+  button.row { cursor: pointer; }
+  .row .val { display: flex; align-items: center; gap: 4px; padding-right: 6px; }
+  .row .val svg { color: var(--soft); }
+  .seg3 { display: flex; padding: 3px; border-radius: 14px; background: var(--fill); }
+  .seg3 button { width: 50px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 11px; background: none; color: var(--text); cursor: pointer; }
+  .seg3 button[aria-checked='true'] { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+  .bg-dark .seg3 button[aria-checked='true'] { background: rgba(255,255,255,.26); }
+  .seg3 .q { font-size: 17px; }
+  .plist { max-height: 430px; overflow-y: auto; padding: 4px; scrollbar-width: none; }
+  .plist h3 { margin: 10px 12px 2px; font-size: 12px; font-weight: 600; color: var(--soft); }
+  .plist button { width: 100%; height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px 0 12px; border: 0; border-radius: 14px; background: none; color: var(--text); font-size: 15px; font-weight: 600; cursor: pointer; }
+  .plist button svg { visibility: hidden; }
+  .plist button.go svg { visibility: visible; color: var(--soft); }
+  .plist button[aria-checked='true'] { background: var(--fill); font-weight: 700; }
+  .plist button[aria-checked='true'] svg { visibility: visible; color: var(--text); }
+
+  /* ---- B. 한눈에 보는 판 ---- */
+  .faces { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; padding: 8px 6px; }
+  .faces button { display: grid; justify-items: center; gap: 3px; padding: 6px 0; border: 0; border-radius: 16px; background: none; color: var(--soft); font-size: 11px; font-weight: 600; cursor: pointer; --pt: 42px; }
+  .faces button .portrait { margin: 0; }
+  .faces button[aria-checked='true'] { background: var(--fill); color: var(--text); }
+  .faces b { font-size: 12px; color: var(--text); }
+  .split { display: grid; grid-template-columns: 1fr 1fr; height: 60px; overflow: hidden; isolation: isolate; border-radius: 20px; position: relative; box-shadow: 0 10px 26px rgba(0,0,0,.12), 0 0 0 1px var(--hair); }
+  .split > button { display: grid; place-items: center; border: 0; padding: 0; cursor: pointer; transition: opacity .2s; }
+  .split .w { background: linear-gradient(180deg, #fff, #eeeeec); padding-right: 26px; }
+  .split .b { background: linear-gradient(180deg, #37373a, #131314); padding-left: 26px; }
+  .split .r { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: #111; font-size: 18px; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+  .split .dot { position: absolute; bottom: 6px; width: 16px; height: 3px; border-radius: 3px; background: currentColor; opacity: 0; }
+  .split .w, .split .b { position: relative; }
+  .split .w { color: #111; } .split .b { color: #fff; }
+  .split .w .dot { left: calc(50% - 21px); } .split .b .dot { right: calc(50% - 21px); }
+  .split [aria-checked='true'] .dot { opacity: 1; }
+  .split [aria-checked='false']:not(.r) .queen-ico { opacity: .5; }
+  .split .r[aria-checked='true'] { background: #111; color: #fff; box-shadow: 0 0 0 3px #fff, 0 3px 10px rgba(0,0,0,.4); }
+  .split .queen-ico.cg-wrap { width: 34px; height: 34px; transition: opacity .2s; }
+  .grid { padding: 10px; display: grid; gap: 6px; }
+  .gline { display: grid; grid-template-columns: 46px repeat(4, 1fr); gap: 6px; align-items: center; }
+  .gline > span { padding-left: 4px; font-size: 12px; font-weight: 600; color: var(--soft); }
+  .tile { height: 46px; padding: 0; border: 0; border-radius: 13px; background: var(--fill); color: var(--text); font-size: 17px; font-weight: 650; cursor: pointer; }
+  .tile small { margin-left: 1px; font-size: 13px; font-weight: 600; opacity: .6; }
+  .tile[aria-checked='true'] { background: var(--ink); color: var(--ink-on); }
+  .tile.two { grid-column: span 2; font-size: 14px; }
+
+  /* ---- C. 마주 놓인 시계 ---- */
+  .clock { position: relative; display: grid; gap: 8px; }
+  .plate { position: relative; display: flex; align-items: center; gap: 12px; height: 104px; padding: 0 20px 0 16px; border-radius: 26px; --pt: 48px; transition: background .25s, color .25s; }
+  .mk .plate.glass::before { opacity: .6; }
+  .mk .plate.white { background: linear-gradient(180deg, rgba(255,255,255,.94), rgba(244,244,242,.86)); color: #111; }
+  .mk .plate.black { background: linear-gradient(180deg, rgba(48,48,52,.92), rgba(14,14,16,.94)); color: #fff; }
+  .mk .plate.black::after { opacity: .12; }
+  .mk .plate.random { background: linear-gradient(105deg, rgba(250,250,248,.95) 0 49.8%, rgba(24,24,26,.94) 50.2%); color: #111; }
+  .plate.random .t { color: #fff; }
+  .plate .portrait { margin: 0; flex: none; }
+  .plate .portrait.none { background: rgba(128,128,128,.3); }
+  .plate .who { flex: 1; min-width: 0; font-size: 15px; font-weight: 650; line-height: 1.35; }
+  .plate .who small { display: block; font-size: 12px; font-weight: 500; opacity: .6; }
+  .plate .t { font-size: 38px; font-weight: 650; letter-spacing: -.03em; }
+  .seam { position: absolute; z-index: 2; left: 50%; top: 50%; translate: -50% -50%; display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: #fff; color: #111; box-shadow: 0 4px 14px rgba(0,0,0,.28); }
+  .seam button { width: 38px; height: 38px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 17px; cursor: pointer; }
+  .seam button[aria-checked='true'] { background: #111; color: #fff; }
+  .seam button:active svg { rotate: 180deg; } .seam svg { transition: rotate .25s; }
+  .dialbox { padding: 12px 0 10px; text-align: center; overflow: hidden; }
+  .dial { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 0 calc(50% - 38px); position: relative;
+    -webkit-mask: linear-gradient(90deg, transparent, #000 28%, #000 72%, transparent); mask: linear-gradient(90deg, transparent, #000 28%, #000 72%, transparent); }
+  .dial::-webkit-scrollbar { display: none; }
+  .dial button { flex: 0 0 76px; height: 56px; scroll-snap-align: center; padding: 0; border: 0; background: none; color: var(--text); font-size: 21px; font-weight: 600; opacity: .45; cursor: pointer; transition: opacity .2s, scale .2s; white-space: nowrap; }
+  .dial button small { font-size: .68em; opacity: .7; }
+  .dial button.word { font-size: 14px; }
+  .dial button[aria-checked='true'] { opacity: 1; scale: 1.3; font-weight: 700; }
+  .dialbox .cap { margin: 2px 0 0; font-size: 13px; font-weight: 600; color: var(--caption); }
+  .dialbox .tickm { width: 3px; height: 7px; margin: 0 auto 2px; border-radius: 3px; background: var(--text); }
+
+  /* ---- 시간 창(공통) ---- */
+  .veil { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,.32); display: grid; place-items: center; animation: fade .2s; }
+  .sheet { position: relative; width: min(400px, 100%); padding: 16px 14px 18px; border-radius: 28px; color: var(--text); }
+  .veil .sheet.glass { background: linear-gradient(180deg, rgba(255,255,255,.97), rgba(255,255,255,.93)); }
+  .bg-dark .veil .sheet.glass { background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.05)), rgba(22,22,26,.95); }
+  .sheet header { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; margin-bottom: 8px; font-size: 16px; font-weight: 700; text-align: center; }
+  .sheet header button { width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--fill); color: var(--text); cursor: pointer; }
+  .sheet .plist { max-height: min(560px, 66svh); }
+  .step { display: flex; align-items: center; justify-content: space-between; min-height: 72px; padding: 0 6px; font-size: 15px; font-weight: 600; }
+  .step + .step { border-top: 1px solid var(--hair); }
+  .step div { display: flex; align-items: center; gap: 6px; }
+  .step output { width: 84px; text-align: center; font-size: 24px; font-weight: 700; }
+  .step output small { font-size: 14px; font-weight: 600; }
+  .step button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--fill); color: var(--text); font-size: 22px; line-height: 1; cursor: pointer; }
+  .sheet .btn-primary { margin-top: 12px; width: 100%; }
+  .bg-dark .sheet .btn-primary { background: #f3f3f1; color: #111; }
+  /* .glass의 기본 둥글림(알약)보다 우선 */
+  .mk .plate.glass { border-radius: 26px; }
+  .veil .sheet.glass { border-radius: 28px; }
+  .mk .setup:not(.setup-bot) h1 { margin-bottom: 20px; }
+  /* 검은 판 위의 검은 퀸: 어두운 배경에서처럼 밝은 테두리 */
+  .split .b piece.black, .plate.black piece.black { filter: drop-shadow(0 0 .8px rgba(255,255,255,.95)) drop-shadow(0 0 1.5px rgba(255,255,255,.6)); }
+  .split .w piece.white, .plate.white piece.white { filter: none; }
+  .plate .mini.queen-ico.cg-wrap { width: 40px; height: 40px; }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes rise { from { translate: 0 40px; } }
+  [data-tabs] { display: none; }
+  @media (max-width: 1299px) {
+    [data-tabs] { display: flex; }
+    .mk-bar { gap: 5px; padding-inline: 6px; }
+    .mk-seg { padding: 3px; }
+    .mk-seg button { padding: 0 9px; font-size: 12.5px; }
+    .mk { padding: 10px 20px 40px; }
+    .mk-col { width: min(380px, 100%); display: none; }
+    .mk-col.on { display: block; }
+    .mk-note { min-height: 0; margin-bottom: 14px; }
+  }
+  @media (max-width: 899px) {
+    .veil { place-items: end center; }
+    .sheet { margin-bottom: max(10px, env(safe-area-inset-bottom)); width: calc(100% - 20px); animation: rise .25s cubic-bezier(.2,.8,.2,1); }
+  }
+  @media (prefers-reduced-motion: reduce) { .sheet, .veil { animation: none; } }
+</style>
+</head>
+<body>
+<div id="bg" class="app-bg" aria-hidden="true"></div>
+<div id="app">
+  <div class="mk-bar">
+    <div class="mk-seg glass" data-tabs>
+      <button data-tab="a">A</button><button data-tab="b">B</button><button data-tab="c">C</button>
+    </div>
+    <div class="mk-seg glass">
+      <button data-mode="bot">봇</button><button data-mode="local">로컬</button><button data-mode="online">온라인</button>
+    </div>
+    <div class="mk-seg glass">
+      <button data-tone="white">밝게</button><button data-tone="golden">어둡게</button>
+    </div>
+  </div>
+  <div class="mk">
+    <article class="mk-col" data-col="a"><p class="mk-tag">A. 설정 줄 + 시간 창</p><p class="mk-note">지금 화면에서 가장 적게 바뀜. 시간 줄을 누르면 참고 이미지 같은 목록이 열리고, 색은 같은 카드의 작은 토글로.</p><div data-v></div></article>
+    <article class="mk-col" data-col="b"><p class="mk-tag">B. 한눈에 보는 판</p><p class="mk-note">창을 열지 않고 모든 시간이 다 보임. 봇은 얼굴 한 줄로 줄이고, 색은 백·흑 반반 막대(가운데 ?는 무작위).</p><div data-v></div></article>
+    <article class="mk-col" data-col="c"><p class="mk-tag">C. 마주 놓인 시계</p><p class="mk-note">체스 시계가 곧 설정 화면. 판의 색이 내 색이고 가운데 버튼으로 맞바꿈. 시간은 다이얼을 좌우로 돌려서.</p><div data-v></div></article>
+  </div>
+</div>
+<script type="module">
+  import 'chessground/assets/chessground.base.css';
+  import '../src/styles/pieces.css';
+  import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+  import '../src/styles/app.css';
+  import { refractGlassAll } from '../src/ui/glass-refraction.js';
+  import { botPortrait, avatarPortrait } from '../src/ui/portrait.js';
+  import { icon } from '../src/ui/icons.js';
+  import { BOTS_MOCK } from './time-setup-data.js';
+
+  const GROUPS = [
+    ['불릿', ['1+0', '1+1', '2+1']],
+    ['블리츠', ['3+0', '3+2', '5+0', '5+5']],
+    ['래피드', ['10+0', '15+10', '20+0', '30+0']],
+  ];
+  const PRESETS = GROUPS.flatMap((g) => g[1]);
+  const st = { mode: 'bot', color: 'white', time: '3+2', elo: 800, custom: null };
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const split = (t) => t.split('+').map(Number);
+  const long = (t) => (t === 'none' ? '제한 없음' : split(t)[1] ? `${split(t)[0]}분 | ${split(t)[1]}초` : `${split(t)[0]}분`);
+  const short = (t) => { const [m, s] = split(t); return s ? `${m}<small>+${s}</small>` : `${m}`; };
+  const kind = (t) => { if (t === 'none') return '시계 없이 천천히'; const [m, s] = split(t); const e = m + (s * 40) / 60; return `${e < 3 ? '불릿' : e < 10 ? '블리츠' : '래피드'} · ${long(t)}`; };
+  const queen = (c) => `<span class="cg-wrap queen-ico mini" aria-hidden="true"><piece class="queen ${c}"></piece></span>`;
+  const opt = (k, v, label, html, cls = '') => `<button type="button" role="radio" class="${cls}" data-k="${k}" data-val="${v}" aria-label="${label}">${html}</button>`;
+  const none = '<span class="portrait none" aria-hidden="true"></span>';
+  const me = avatarPortrait(null);
+  const bot = () => BOTS_MOCK.find((b) => b.elo === st.elo);
+
+  const title = () => `<h1>${{ bot: '봇과 플레이', local: '둘이서 플레이', online: '온라인 대국' }[st.mode]}</h1>` +
+    (st.mode === 'bot' ? `<p class="setup-stars"><span class="star-count">${icon('starFill', 16)}<b>7</b></span><span>힌트 없이 이기면 스타 5개, 힌트마다 1개씩 줄어요.</span></p>` : '');
+  const start = '<button type="button" class="btn btn-primary">시작</button>';
+  const seats = `<section><p class="lab">플레이어</p><div class="card glass seats"><div class="seat">${me}<span>나</span><small>방장</small></div><div class="seat">${none}<span>상대를 기다리는 중…</span></div></div></section>`;
+  const plist = () => `<button type="button" class="go" data-custom>직접 설정${icon('next', 18)}</button>` +
+    opt('time', 'none', '제한 없음', `제한 없음${icon('check', 18)}`) +
+    GROUPS.map(([n, ts]) => `<h3>${n}</h3>` + ts.map((t) => opt('time', t, long(t), `<span class="num">${long(t)}</span>${icon('check', 18)}`)).join('')).join('');
+
+  const V = {
+    a: () => {
+      const color = `<div class="row"><span>내 색</span><div class="seg3" role="radiogroup" aria-label="내 색">${opt('color', 'white', '백', queen('white'))}${opt('color', 'black', '흑', queen('black'))}${opt('color', 'random', '무작위', '<span class="q">?</span>')}</div></div>`;
+      const time = `<button type="button" class="row" data-open><span>시간</span><span class="val"><span class="num" data-t="long"></span>${icon('next', 18)}</span></button>`;
+      if (st.mode === 'local') return `<section><p class="lab">시간</p><div class="card glass plist">${plist()}</div></section>`;
+      const bots = `<section><p class="lab">상대</p><div class="bot-list glass">${BOTS_MOCK.map((b) => opt('elo', b.elo, b.name, `${botPortrait(b.elo)}<span class="bot-name">${b.name}</span><span class="bot-elo">${b.elo}</span><span class="bot-tick">${icon('check', 18)}</span>`, 'option')).join('')}</div></section>`;
+      return `<section><div class="card glass rows">${time}${color}</div></section>` + (st.mode === 'bot' ? bots : seats);
+    },
+    b: () => {
+      const faces = `<section><p class="lab">상대</p><div class="card glass faces" role="radiogroup" aria-label="상대">${BOTS_MOCK.map((b) => opt('elo', b.elo, `${b.name} ${b.elo}`, `${botPortrait(b.elo)}<b>${b.name}</b><span class="num">${b.elo}</span>`)).join('')}</div></section>`;
+      const color = `<section><p class="lab">내 색</p><div class="split" role="radiogroup" aria-label="내 색">${opt('color', 'white', '백', queen('white') + '<i class="dot"></i>', 'w')}${opt('color', 'black', '흑', queen('black') + '<i class="dot"></i>', 'b')}${opt('color', 'random', '무작위', '?', 'r q')}</div></section>`;
+      const grid = `<section><p class="lab">시간</p><div class="card glass grid" role="radiogroup" aria-label="시간">${GROUPS.map(([n, ts]) => `<div class="gline"><span>${n}</span>${ts.map((t) => opt('time', t, long(t), short(t), 'tile num')).join('')}</div>`).join('')}<div class="gline"><span></span>${opt('time', 'none', '제한 없음', '제한 없음', 'tile two')}<button type="button" class="tile two num" data-custom data-ctile>직접 설정</button></div></div></section>`;
+      return (st.mode === 'bot' ? faces : st.mode === 'online' ? seats : '') + (st.mode === 'local' ? '' : color) + grid;
+    },
+    c: () => {
+      const plate = (side) => `<div class="plate glass" data-plate="${side}"><span data-face></span><div class="who"></div><span class="t num" data-t="clock"></span></div>`;
+      const seam = st.mode === 'local' ? '' : `<div class="seam"><button type="button" data-swap aria-label="색 맞바꾸기">${icon('flip', 20)}</button><button type="button" role="radio" class="q" data-rand aria-label="무작위">?</button></div>`;
+      const faces = st.mode === 'bot' ? `<section><div class="card glass faces" role="radiogroup" aria-label="상대">${BOTS_MOCK.map((b) => opt('elo', b.elo, `${b.name} ${b.elo}`, `${botPortrait(b.elo)}<span class="num">${b.elo}</span>`)).join('')}</div></section>` : '';
+      const dial = `<section><div class="card glass dialbox"><div class="tickm"></div><div class="dial" role="radiogroup" aria-label="시간">${opt('time', 'none', '제한 없음', '없음', 'word')}${PRESETS.map((t) => opt('time', t, long(t), short(t), 'num')).join('')}<button type="button" class="word" data-custom data-cdial>직접</button></div><p class="cap num" data-t="kind"></p></div></section>`;
+      return faces + `<section><div class="clock">${plate('top')}${seam}${plate('me')}</div></section>` + dial;
+    },
+  };
+
+  let glass = null;
+  function build() {
+    glass?.destroy();
+    for (const k of 'abc') document.querySelector(`[data-col="${k}"] [data-v]`).innerHTML = `<div class="setup setup-${st.mode}">${title()}${V[k]()}${start}</div>`;
+    glass = refractGlassAll($$('#app .glass'));
+    sync();
+    centerDial('instant');
+  }
+
+  function sync() {
+    $$('[data-k]').forEach((b) => b.setAttribute('aria-checked', String(String(st[b.dataset.k]) === b.dataset.val)));
+    const T = { long: long(st.time), kind: kind(st.time), clock: st.time === 'none' ? '∞' : `${split(st.time)[0]}:00` };
+    $$('[data-t]').forEach((e) => (e.textContent = T[e.dataset.t]));
+    const custom = st.time !== 'none' && !PRESETS.includes(st.time);
+    $$('[data-ctile], [data-cdial]').forEach((e) => {
+      e.setAttribute('aria-checked', String(custom));
+      e.innerHTML = custom ? short(st.time) : 'ctile' in e.dataset ? '직접 설정' : '직접';
+      if ('cdial' in e.dataset) e.classList.toggle('word', !custom);
+    });
+    $$('[data-rand]').forEach((e) => e.setAttribute('aria-checked', String(st.color === 'random')));
+    const other = { white: 'black', black: 'white', random: 'random' };
+    const color = st.mode === 'local' ? 'white' : st.color;
+    const names = { white: '백', black: '흑', random: '무작위' };
+    $$('[data-plate]').forEach((p) => {
+      const mine = p.dataset.plate === 'me';
+      const c = mine ? color : other[color];
+      p.classList.remove('white', 'black', 'random');
+      p.classList.add(c);
+      const local = st.mode === 'local';
+      p.querySelector('[data-face]').innerHTML = local ? queen(c) : mine ? me : st.mode === 'bot' ? botPortrait(st.elo) : none;
+      p.querySelector('.who').innerHTML = local ? names[c] : `${mine ? '나' : st.mode === 'bot' ? bot().name : '기다리는 중…'}<small>${names[c]}</small>`;
+    });
+    $$('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === st.mode)));
+  }
+
+  // 다이얼: 고른 칸을 가운데로. 손으로 돌려 멈추면 가운데 칸을 고른다
+  let auto = 0;
+  function centerDial(behavior = 'smooth') {
+    const d = document.querySelector('.dial');
+    const on = d?.querySelector('[aria-checked="true"]');
+    if (!on || !d.clientWidth) return;
+    auto = performance.now() + (behavior === 'smooth' ? 600 : 80);
+    d.scrollTo({ left: on.offsetLeft + on.offsetWidth / 2 - d.clientWidth / 2, behavior });
+  }
+  let dialTimer = 0;
+  document.addEventListener('scroll', (e) => {
+    if (!e.target.classList?.contains('dial') || performance.now() < auto) return;
+    clearTimeout(dialTimer);
+    dialTimer = setTimeout(() => {
+      const d = e.target;
+      const mid = d.scrollLeft + d.clientWidth / 2;
+      const near = [...d.children].reduce((a, b) => (Math.abs(b.offsetLeft + b.offsetWidth / 2 - mid) < Math.abs(a.offsetLeft + a.offsetWidth / 2 - mid) ? b : a));
+      if (near.dataset.val) { st.time = near.dataset.val; sync(); }
+    }, 90);
+  }, true);
+
+  // 시간 창: 목록(A) 또는 직접 설정(공통)
+  function sheet(custom, fromList = false) {
+    document.querySelector('.veil')?.remove();
+    let [m, s] = st.time === 'none' ? [10, 0] : split(st.time);
+    const veil = document.createElement('div');
+    veil.className = 'veil';
+    veil.innerHTML = `<div class="sheet glass" role="dialog" aria-modal="true" aria-label="시간"><header>${fromList ? `<button type="button" data-back aria-label="뒤로">${icon('back', 20)}</button>` : '<span></span>'}<span>${custom ? '직접 설정' : '시간'}</span><button type="button" data-close aria-label="닫기">${icon('close', 18)}</button></header>${custom
+      ? `<div class="step"><span>각자 시간</span><div><button type="button" data-d="m-1" aria-label="1분 줄이기">−</button><output class="num" data-m></output><button type="button" data-d="m1" aria-label="1분 늘리기">+</button></div></div><div class="step"><span>수마다 추가</span><div><button type="button" data-d="s-1" aria-label="1초 줄이기">−</button><output class="num" data-s></output><button type="button" data-d="s1" aria-label="1초 늘리기">+</button></div></div><button type="button" class="btn btn-primary" data-ok>이 시간으로</button>`
+      : `<div class="plist">${plist()}</div>`}</div>`;
+    document.querySelector('#app').append(veil);
+    const g = refractGlassAll(veil.querySelectorAll('.glass'));
+    const close = () => { g.destroy(); veil.remove(); removeEventListener('keydown', esc); };
+    const esc = (e) => e.key === 'Escape' && close();
+    addEventListener('keydown', esc);
+    const draw = () => { if (custom) { veil.querySelector('[data-m]').innerHTML = `${m}<small>분</small>`; veil.querySelector('[data-s]').innerHTML = `${s}<small>초</small>`; } };
+    draw();
+    sync();
+    veil.querySelector('.plist [aria-checked="true"]')?.scrollIntoView({ block: 'center' });
+    veil.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (e.target === veil || b?.matches('[data-close]')) return close();
+      if (!b) return;
+      if (b.dataset.d) {
+        const v = Number(b.dataset.d.slice(1));
+        if (b.dataset.d[0] === 'm') m = Math.min(180, Math.max(1, m + v)); else s = Math.min(60, Math.max(0, s + v));
+        draw();
+      } else if (b.matches('[data-ok]')) { st.time = `${m}+${s}`; close(); sync(); centerDial(); }
+      else if (b.matches('[data-back]')) { e.stopPropagation(); close(); sheet(false); }
+      else if (b.dataset.k) setTimeout(close, 160);
+    });
+  }
+
+  function tab(k) {
+    $$('[data-col]').forEach((c) => c.classList.toggle('on', c.dataset.col === k));
+    $$('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === k)));
+    centerDial('instant');
+  }
+  function tone(id) {
+    document.getElementById('bg').dataset.bg = id;
+    document.body.classList.toggle('bg-dark', id !== 'white');
+    $$('[data-tone]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tone === id)));
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const d = b.dataset;
+    if (d.tab) tab(d.tab);
+    else if (d.mode) { st.mode = d.mode; build(); }
+    else if (d.tone) tone(d.tone);
+    else if (d.k) { st[d.k] = d.k === 'elo' ? Number(d.val) : d.val; sync(); if (d.k === 'time') centerDial(); }
+    else if ('open' in d) sheet(false);
+    else if ('custom' in d) sheet(true, Boolean(b.closest('.sheet')));
+    else if ('swap' in d) { st.color = st.color === 'white' ? 'black' : 'white'; sync(); }
+    else if ('rand' in d) { st.color = st.color === 'random' ? 'white' : 'random'; sync(); }
+  });
+  const q = new URLSearchParams(location.search);
+  if (q.get('mode')) st.mode = q.get('mode');
+  tone(q.get('tone') ?? 'white');
+  tab(q.get('v') ?? 'a');
+  build();
+</script>
+</body>
+</html>
